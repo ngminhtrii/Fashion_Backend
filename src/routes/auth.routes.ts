@@ -3,6 +3,9 @@ import {
   register,
   verifyOtp,
   login,
+  getMe,
+  updateMe,
+  deleteMe,
   logout,
   refreshToken,
   forgotPassword,
@@ -18,6 +21,9 @@ const router = Router();
 router.post('/register', register);
 router.post('/verify-otp', verifyOtp);
 router.post('/login', login);
+router.get('/me', authenticate, getMe);
+router.patch('/me', authenticate, updateMe);
+router.delete('/me', authenticate, deleteMe);
 router.delete('/logout', logout);
 router.post('/refresh-token', refreshToken);
 router.post('/forgot-password', forgotPassword);

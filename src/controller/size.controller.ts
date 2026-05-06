@@ -7,7 +7,7 @@ import { getPaginationParams } from '../common/utils/pagination';
 import { readPathParam } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
 
-const CATEGORY_TYPES = ['CLOTHING', 'FOOTWEAR', 'HEADWEAR', 'BAG', 'BELT'] as const satisfies readonly PrismaCategoryType[];
+const CATEGORY_TYPES = ['clothing', 'footwear', 'headwear', 'bag', 'belt'] as const satisfies readonly PrismaCategoryType[];
 type RouteCategoryType = (typeof CATEGORY_TYPES)[number];
 
 export const getSizes = async (req: Request, res: Response, next: NextFunction): Promise<void> => {

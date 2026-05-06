@@ -27,7 +27,31 @@ export const verifyOtp = asyncHandler(async (req: Request, res: Response): Promi
 export const login = asyncHandler(async (req: Request, res: Response): Promise<void> => {
   const result = await authService.login(req.body, (req.headers['user-agent'] as string) || '', req.ip);
   setRefreshTokenCookie(res, result.data.refreshToken);
-  successResponse(res, { accessToken: result.data.accessToken, user: result.data.user }, result.message);
+  successResponse(
+    res,
+    {
+      accessToken: result.data.accessToken,
+      refreshToken: result.data.refreshToken,
+      user: result.data.user,
+    },
+    result.message,
+  );
+});
+
+export const getMe = asyncHandler(async (req: AuthRequest, res: Response): Promise<void> => {
+  const result = await authService.getMe(req.user!.id);
+  successResponse(res, result.data, result.message);
+});
+
+export const updateMe = asyncHandler(async (req: AuthRequest, res: Response): Promise<void> => {
+  const result = await authService.updateMe(req.user!.id, req.body);
+  successResponse(res, result.data, result.message);
+});
+
+export const deleteMe = asyncHandler(async (req: AuthRequest, res: Response): Promise<void> => {
+  const result = await authService.deleteMe(req.user!.id);
+  res.clearCookie('refreshToken');
+  successResponse(res, result.data, result.message);
 });
 
 export const logout = asyncHandler(async (req: AuthRequest, res: Response): Promise<void> => {

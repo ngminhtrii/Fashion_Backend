@@ -52,6 +52,14 @@ const changePasswordSchema = z.object({
   path: ['confirmPassword'],
 });
 
+const updateProfileSchema = z.object({
+  name: z.string().min(2).max(100).optional(),
+  phone: z.string().min(8).max(20).optional().nullable(),
+  avatarUrl: z.string().url().optional().nullable(),
+}).refine((d) => Object.keys(d).length > 0, {
+  message: 'At least one field is required',
+});
+
 export const authService = {
   async register(payload: unknown) {
     const { name, email, password } = registerSchema.parse(payload);
@@ -65,10 +73,24 @@ export const authService = {
     await authRepository.createOtp({
       email,
       code: otp,
-      type: 'EMAIL_VERIFY',
+      type: 'email_verify',
       expiresAt: new Date(Date.now() + 15 * 60 * 1000),
     });
-    await sendOtpEmail(email, otp, 'verify');
+    try {
+      await sendOtpEmail(email, otp, 'verify');
+    } catch (error) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new AppError('Registration failed because verification email could not be sent', 500);
+      }
+
+      // In development we allow progress even when SMTP is not configured.
+      await authRepository.verifyUserByEmail(email);
+      return {
+        statusCode: 201,
+        message: 'Registration successful (development fallback: email service unavailable, account auto-verified).',
+        data: { user: toAuthUserDto({ ...user, isVerified: true }) },
+      };
+    }
 
     return {
       statusCode: 201,
@@ -111,6 +133,28 @@ export const authService = {
     };
   },
 
+  async getMe(userId: string) {
+    const user = await authRepository.findProfileById(userId);
+    if (!user) throw new AppError('User not found', 404);
+    return { message: 'Profile retrieved', data: toAuthUserDto(user) };
+  },
+
+  async updateMe(userId: string, payload: unknown) {
+    const data = updateProfileSchema.parse(payload);
+    const user = await authRepository.findUserById(userId);
+    if (!user) throw new AppError('User not found', 404);
+
+    const updated = await authRepository.updateUserProfile(userId, data);
+    return { message: 'Profile updated successfully', data: toAuthUserDto(updated) };
+  },
+
+  async deleteMe(userId: string) {
+    const user = await authRepository.findUserById(userId);
+    if (!user) throw new AppError('User not found', 404);
+    await authRepository.deactivateUserAndSessions(userId);
+    return { message: 'Account deactivated successfully', data: null };
+  },
+
   async logout(refreshToken: string | undefined) {
     if (refreshToken) {
       await authRepository.deactivateSessionsByRefreshToken(refreshToken);
@@ -145,7 +189,7 @@ export const authService = {
       await authRepository.createOtp({
         email,
         code: otp,
-        type: 'PASSWORD_RESET',
+        type: 'password_reset',
         expiresAt: new Date(Date.now() + 15 * 60 * 1000),
       });
       await sendOtpEmail(email, otp, 'reset');

@@ -16,7 +16,7 @@ const generateOrderCode = (): string => {
 
 const applyCouponDiscount = (subTotal: number, coupon: { type: string; value: Decimal; maxDiscount: Decimal | null }): number => {
   let discount = 0;
-  if (coupon.type === 'PERCENT') {
+  if (coupon.type === 'percent') {
     discount = (subTotal * Number(coupon.value)) / 100;
     if (coupon.maxDiscount) discount = Math.min(discount, Number(coupon.maxDiscount));
   } else {
@@ -28,7 +28,7 @@ const applyCouponDiscount = (subTotal: number, coupon: { type: string; value: De
 export const getOrders = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { page, limit, skip } = getPaginationParams(req);
-    const isAdmin = req.user!.role === 'ADMIN';
+    const isAdmin = req.user!.role === 'admin';
     const status = firstQueryString(req.query.status);
     const paymentStatus = firstQueryString(req.query.paymentStatus);
     const search = firstQueryString(req.query.search);
@@ -59,7 +59,7 @@ export const getOrders = async (req: AuthRequest, res: Response, next: NextFunct
 
 const createOrderSchema = z.object({
   addressId: z.string().cuid(),
-  paymentMethod: z.enum(['COD', 'VNPAY']),
+  paymentMethod: z.enum(['cod', 'vnpay']),
   note: z.string().max(500).optional(),
   couponCode: z.string().optional(),
 });
@@ -103,7 +103,7 @@ export const createOrder = async (req: AuthRequest, res: Response, next: NextFun
 
     if (couponCode) {
       const coupon = await prisma.coupon.findFirst({
-        where: { code: couponCode, status: 'ACTIVE', startDate: { lte: new Date() }, endDate: { gte: new Date() } },
+        where: { code: couponCode, status: 'active', startDate: { lte: new Date() }, endDate: { gte: new Date() } },
       });
 
       if (!coupon) { errorResponse(res, 'Invalid or expired coupon', 400); return; }
@@ -171,10 +171,10 @@ export const createOrder = async (req: AuthRequest, res: Response, next: NextFun
             })),
           },
           statusHistory: {
-            create: { status: 'PENDING', note: 'Order placed', updatedById: userId },
+            create: { status: 'pending', note: 'Order placed', updatedById: userId },
           },
           paymentHistory: {
-            create: { status: 'PENDING', method: paymentMethod },
+            create: { status: 'pending', method: paymentMethod },
           },
         },
         include: { items: true },
@@ -221,7 +221,7 @@ export const createOrder = async (req: AuthRequest, res: Response, next: NextFun
 
 export const getOrderById = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const isAdmin = req.user!.role === 'ADMIN';
+    const isAdmin = req.user!.role === 'admin';
     const orderId = readPathParam(req.params.id, 'order id');
     const where = { id: orderId, ...(isAdmin ? {} : { userId: req.user!.id }) };
 
@@ -256,21 +256,21 @@ export const cancelOrder = async (req: AuthRequest, res: Response, next: NextFun
     const order = await prisma.order.findFirst({ where: { id, userId } });
     if (!order) { errorResponse(res, 'Order not found', 404); return; }
 
-    if (order.status === 'CANCELLED') { errorResponse(res, 'Order already cancelled', 400); return; }
-    if (['DELIVERED', 'SHIPPING'].includes(order.status)) {
+    if (order.status === 'cancelled') { errorResponse(res, 'Order already cancelled', 400); return; }
+    if (['delivered', 'shipping'].includes(order.status)) {
       errorResponse(res, 'Cannot cancel a delivered or shipping order', 400);
       return;
     }
 
-    if (order.status === 'PENDING') {
+    if (order.status === 'pending') {
       await prisma.$transaction(async (tx: any) => {
         await tx.order.update({
           where: { id },
-          data: { status: 'CANCELLED', cancelReason: reason, cancelledAt: new Date() },
+          data: { status: 'cancelled', cancelReason: reason, cancelledAt: new Date() },
         });
 
         await tx.orderStatusHistory.create({
-          data: { orderId: id, status: 'CANCELLED', note: reason, updatedById: userId },
+          data: { orderId: id, status: 'cancelled', note: reason, updatedById: userId },
         });
 
         if (order.inventoryDeducted) {
@@ -293,7 +293,7 @@ export const cancelOrder = async (req: AuthRequest, res: Response, next: NextFun
       });
 
       successResponse(res, null, 'Order cancelled');
-    } else if (order.status === 'CONFIRMED') {
+    } else if (order.status === 'confirmed') {
       const existingRequest = await prisma.cancelRequest.findUnique({ where: { orderId: id } });
       if (existingRequest) { errorResponse(res, 'Cancel request already submitted', 409); return; }
 
@@ -326,7 +326,7 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response, next: N
   try {
     const id = readPathParam(req.params.id, 'order id');
     const { status, note } = z.object({
-      status: z.enum(['CONFIRMED', 'SHIPPING', 'DELIVERED']),
+      status: z.enum(['confirmed', 'shipping', 'delivered']),
       note: z.string().optional(),
     }).parse(req.body);
 
@@ -334,9 +334,9 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response, next: N
     if (!order) { errorResponse(res, 'Order not found', 404); return; }
 
     const validTransitions: Record<string, string[]> = {
-      PENDING: ['CONFIRMED'],
-      CONFIRMED: ['SHIPPING'],
-      SHIPPING: ['DELIVERED'],
+      pending: ['confirmed'],
+      confirmed: ['shipping'],
+      shipping: ['delivered'],
     };
 
     if (!validTransitions[order.status]?.includes(status)) {
@@ -345,9 +345,9 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response, next: N
     }
 
     const updateData: Record<string, unknown> = { status };
-    if (status === 'CONFIRMED') updateData.confirmedAt = new Date();
-    if (status === 'SHIPPING') updateData.shippingAt = new Date();
-    if (status === 'DELIVERED') updateData.deliveredAt = new Date();
+    if (status === 'confirmed') updateData.confirmedAt = new Date();
+    if (status === 'shipping') updateData.shippingAt = new Date();
+    if (status === 'delivered') updateData.deliveredAt = new Date();
 
     await prisma.$transaction([
       prisma.order.update({ where: { id }, data: updateData }),
@@ -389,7 +389,7 @@ export const processCancelRequest = async (req: AuthRequest, res: Response, next
   try {
     const requestId = readPathParam(req.params.requestId, 'request id');
     const { status, adminResponse } = z.object({
-      status: z.enum(['APPROVED', 'REJECTED']),
+      status: z.enum(['approved', 'rejected']),
       adminResponse: z.string().optional(),
     }).parse(req.body);
 
@@ -398,7 +398,7 @@ export const processCancelRequest = async (req: AuthRequest, res: Response, next
     });
 
     if (!cancelReq) { errorResponse(res, 'Cancel request not found', 404); return; }
-    if (cancelReq.status !== 'PENDING') { errorResponse(res, 'Request already processed', 400); return; }
+    if (cancelReq.status !== 'pending') { errorResponse(res, 'Request already processed', 400); return; }
 
     const order = await prisma.order.findUnique({ where: { id: cancelReq.orderId } });
     if (!order) { errorResponse(res, 'Order not found', 404); return; }
@@ -409,20 +409,20 @@ export const processCancelRequest = async (req: AuthRequest, res: Response, next
         data: { status, adminResponse, resolvedAt: new Date() },
       });
 
-      if (status === 'APPROVED') {
+      if (status === 'approved') {
         await tx.order.update({
           where: { id: cancelReq.orderId },
           data: {
-            status: 'CANCELLED',
+            status: 'cancelled',
             cancelReason: cancelReq.reason,
             cancelledAt: new Date(),
             hasCancelRequest: false,
-            ...(order.paymentStatus === 'PAID' && { paymentStatus: 'FAILED' }),
+            ...(order.paymentStatus === 'paid' && { paymentStatus: 'failed' }),
           },
         });
 
         await tx.orderStatusHistory.create({
-          data: { orderId: cancelReq.orderId, status: 'CANCELLED', note: `Cancel request approved: ${adminResponse}`, updatedById: req.user!.id },
+          data: { orderId: cancelReq.orderId, status: 'cancelled', note: `Cancel request approved: ${adminResponse}`, updatedById: req.user!.id },
         });
 
         if (order.inventoryDeducted) {
@@ -452,7 +452,7 @@ export const repayOrder = async (req: AuthRequest, res: Response, next: NextFunc
     const id = readPathParam(req.params.id, 'order id');
 
     const order = await prisma.order.findFirst({
-      where: { id, userId: req.user!.id, paymentMethod: 'VNPAY', paymentStatus: 'FAILED' },
+      where: { id, userId: req.user!.id, paymentMethod: 'vnpay', paymentStatus: 'failed' },
     });
 
     if (!order) { errorResponse(res, 'Order not found or not eligible for repayment', 404); return; }
@@ -527,7 +527,7 @@ export const vnpayCallback = async (req: Request, res: Response, next: NextFunct
         prisma.order.update({
           where: { id: orderId },
           data: {
-            paymentStatus: isSuccess ? 'PAID' : 'FAILED',
+            paymentStatus: isSuccess ? 'paid' : 'failed',
             paymentTransactionId: transactionId,
             paidAt: isSuccess ? new Date() : null,
           },
@@ -535,10 +535,10 @@ export const vnpayCallback = async (req: Request, res: Response, next: NextFunct
         prisma.orderPaymentHistory.create({
           data: {
             orderId,
-            status: isSuccess ? 'PAID' : 'FAILED',
+            status: isSuccess ? 'paid' : 'failed',
             transactionId,
             amount,
-            method: 'VNPAY',
+            method: 'vnpay',
             responseData: query,
           },
         }),
@@ -576,20 +576,20 @@ export const vnpayIpn = async (req: Request, res: Response, next: NextFunction):
 
     const order = await prisma.order.findUnique({ where: { id: orderId } });
     if (!order) { res.json({ RspCode: '01', Message: 'Order not found' }); return; }
-    if (order.paymentStatus === 'PAID') { res.json({ RspCode: '02', Message: 'Order already paid' }); return; }
+    if (order.paymentStatus === 'paid') { res.json({ RspCode: '02', Message: 'Order already paid' }); return; }
 
     const isSuccess = responseCode === '00';
     await prisma.$transaction([
       prisma.order.update({
         where: { id: orderId },
         data: {
-          paymentStatus: isSuccess ? 'PAID' : 'FAILED',
+          paymentStatus: isSuccess ? 'paid' : 'failed',
           paymentTransactionId: transactionId,
           paidAt: isSuccess ? new Date() : null,
         },
       }),
       prisma.orderPaymentHistory.create({
-        data: { orderId, status: isSuccess ? 'PAID' : 'FAILED', transactionId, amount, method: 'VNPAY', responseData: query },
+        data: { orderId, status: isSuccess ? 'paid' : 'failed', transactionId, amount, method: 'vnpay', responseData: query },
       }),
     ]);
 

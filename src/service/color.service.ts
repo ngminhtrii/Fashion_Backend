@@ -8,7 +8,7 @@ const colorSchema = z.object({
   name: z.string().min(2).max(100),
   code: z.string().optional(),
   colors: z.array(z.string()).min(1),
-  type: z.enum(['SOLID', 'HALF']).optional().default('SOLID'),
+  type: z.enum(['solid', 'half']).optional().default('solid'),
 });
 
 export const colorService = {

@@ -12,10 +12,10 @@ export const getOverview = async (_req: Request, res: Response, next: NextFuncti
       costData,
     ] = await Promise.all([
       prisma.product.count({ where: { deletedAt: null } }),
-      prisma.user.count({ where: { role: 'USER' } }),
-      prisma.order.count({ where: { status: { not: 'CANCELLED' } } }),
+      prisma.user.count({ where: { role: 'user' } }),
+      prisma.order.count({ where: { status: { not: 'cancelled' } } }),
       prisma.order.aggregate({
-        where: { status: 'DELIVERED', paymentStatus: 'PAID' },
+        where: { status: 'delivered', paymentStatus: 'paid' },
         _sum: { totalAfterDiscountAndShipping: true },
       }),
       prisma.$queryRaw<{ total: bigint }[]>`
@@ -23,7 +23,7 @@ export const getOverview = async (_req: Request, res: Response, next: NextFuncti
         FROM "OrderItem" oi
         JOIN "Variant" v ON oi."variantId" = v.id
         JOIN "Order" o ON oi."orderId" = o.id
-        WHERE o.status = 'DELIVERED' AND o."paymentStatus" = 'PAID'
+        WHERE o.status = 'delivered' AND o."paymentStatus" = 'paid'
       `,
     ]);
 
@@ -56,8 +56,8 @@ export const getDailyRevenue = async (req: Request, res: Response, next: NextFun
         COALESCE(SUM("totalAfterDiscountAndShipping"), 0) AS revenue,
         COUNT(*) AS orders
       FROM "Order"
-      WHERE status = 'DELIVERED'
-        AND "paymentStatus" = 'PAID'
+      WHERE status = 'delivered'
+        AND "paymentStatus" = 'paid'
         AND "createdAt" >= ${start}
         AND "createdAt" <= ${end}
       GROUP BY DATE("createdAt")
@@ -84,8 +84,8 @@ export const getMonthlyRevenue = async (req: Request, res: Response, next: NextF
         COALESCE(SUM("totalAfterDiscountAndShipping"), 0) AS revenue,
         COUNT(*) AS orders
       FROM "Order"
-      WHERE status = 'DELIVERED'
-        AND "paymentStatus" = 'PAID'
+      WHERE status = 'delivered'
+        AND "paymentStatus" = 'paid'
         AND EXTRACT(YEAR FROM "createdAt") = ${year}
       GROUP BY EXTRACT(MONTH FROM "createdAt")
       ORDER BY month ASC
@@ -126,7 +126,7 @@ export const getTopSellingProducts = async (req: Request, res: Response, next: N
       JOIN "Variant" v ON oi."variantId" = v.id
       JOIN "Product" p ON v."productId" = p.id
       JOIN "Order" o ON oi."orderId" = o.id
-      WHERE o.status = 'DELIVERED'
+      WHERE o.status = 'delivered'
         AND o."createdAt" >= ${start}
         AND o."createdAt" <= ${end}
       GROUP BY p.id, p.name

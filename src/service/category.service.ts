@@ -6,17 +6,17 @@ import { toCategoryDto } from '../mapper/category.mapper';
 import { categoryRepository } from '../repository/category.repository';
 
 const CategoryType = {
-  CLOTHING: 'CLOTHING',
-  FOOTWEAR: 'FOOTWEAR',
-  HEADWEAR: 'HEADWEAR',
-  BAG: 'BAG',
-  BELT: 'BELT',
+  clothing: 'clothing',
+  footwear: 'footwear',
+  headwear: 'headwear',
+  bag: 'bag',
+  belt: 'belt',
 } as const;
 type CategoryType = typeof CategoryType[keyof typeof CategoryType];
 
 const categorySchema = z.object({
   name: z.string().min(2).max(100),
-  type: z.enum(['CLOTHING', 'FOOTWEAR', 'HEADWEAR', 'BAG', 'BELT']),
+  type: z.enum(['clothing', 'footwear', 'headwear', 'bag', 'belt']),
   description: z.string().max(500).optional(),
 });
 

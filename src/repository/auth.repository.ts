@@ -9,6 +9,24 @@ export const authRepository = {
     return prisma.user.findUnique({ where: { id } });
   },
 
+  findProfileById(id: string) {
+    return prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        isVerified: true,
+        avatarUrl: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+  },
+
   createRegisteredUser(data: {
     name: string;
     email: string;
@@ -29,7 +47,7 @@ export const authRepository = {
   createOtp(data: {
     email: string;
     code: string;
-    type: "EMAIL_VERIFY" | "PASSWORD_RESET";
+    type: "email_verify" | "password_reset";
     expiresAt: Date;
   }) {
     return prisma.otp.create({ data });
@@ -40,7 +58,7 @@ export const authRepository = {
       where: {
         email,
         code,
-        type: "EMAIL_VERIFY",
+        type: "email_verify",
         isUsed: false,
         expiresAt: { gt: new Date() },
       },
@@ -53,6 +71,13 @@ export const authRepository = {
       prisma.otp.update({ where: { id: otpId }, data: { isUsed: true } }),
       prisma.user.update({ where: { email }, data: { isVerified: true } }),
     ]);
+  },
+
+  verifyUserByEmail(email: string) {
+    return prisma.user.update({
+      where: { email },
+      data: { isVerified: true },
+    });
   },
 
   createSession(data: {
@@ -97,7 +122,7 @@ export const authRepository = {
       where: {
         email,
         code,
-        type: "PASSWORD_RESET",
+        type: "password_reset",
         isUsed: false,
         expiresAt: { gt: new Date() },
       },
@@ -133,6 +158,46 @@ export const authRepository = {
       where: { id: userId },
       data: { password: hashedPassword },
     });
+  },
+
+  updateUserProfile(
+    userId: string,
+    data: {
+      name?: string;
+      phone?: string | null;
+      avatarUrl?: string | null;
+    },
+  ) {
+    return prisma.user.update({
+      where: { id: userId },
+      data,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        isVerified: true,
+        avatarUrl: true,
+        isActive: true,
+      },
+    });
+  },
+
+  deactivateUserAndSessions(userId: string) {
+    return prisma.$transaction([
+      prisma.user.update({
+        where: { id: userId },
+        data: {
+          isActive: false,
+          blockedAt: new Date(),
+        },
+      }),
+      prisma.session.updateMany({
+        where: { userId },
+        data: { isActive: false },
+      }),
+    ]);
   },
 
   listActiveSessions(userId: string) {

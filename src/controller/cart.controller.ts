@@ -187,7 +187,7 @@ export const selectAllItems = async (req: AuthRequest, res: Response, next: Next
 
 const applyCouponDiscount = (subTotal: number, coupon: { type: string; value: Decimal; maxDiscount: Decimal | null }): number => {
   let discount = 0;
-  if (coupon.type === 'PERCENT') {
+  if (coupon.type === 'percent') {
     discount = (subTotal * Number(coupon.value)) / 100;
     if (coupon.maxDiscount) {
       discount = Math.min(discount, Number(coupon.maxDiscount));
@@ -230,7 +230,7 @@ export const previewOrder = async (req: AuthRequest, res: Response, next: NextFu
       const coupon = await prisma.coupon.findFirst({
         where: {
           code: couponCode,
-          status: 'ACTIVE',
+          status: 'active',
           startDate: { lte: new Date() },
           endDate: { gte: new Date() },
         },

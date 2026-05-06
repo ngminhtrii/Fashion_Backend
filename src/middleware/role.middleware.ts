@@ -12,7 +12,7 @@ export const requireAdmin = (
     return;
   }
 
-  if (req.user.role !== 'ADMIN') {
+  if (req.user.role !== 'admin') {
     errorResponse(res, 'Admin access required', 403);
     return;
   }

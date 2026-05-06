@@ -10,11 +10,11 @@ import { AuthRequest } from '../middleware/auth.middleware';
 export const getCoupons = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { page, limit, skip } = getPaginationParams(req);
-    const isAdmin = req.user?.role === 'ADMIN';
+    const isAdmin = req.user?.role === 'admin';
 
     const where = isAdmin
       ? {}
-      : { status: 'ACTIVE' as const, isPublic: true, startDate: { lte: new Date() }, endDate: { gte: new Date() } };
+      : { status: 'active' as const, isPublic: true, startDate: { lte: new Date() }, endDate: { gte: new Date() } };
 
     const [coupons, total] = await Promise.all([
       prisma.coupon.findMany({
@@ -40,7 +40,7 @@ export const getCouponById = async (req: AuthRequest, res: Response, next: NextF
 const couponSchema = z.object({
   code: z.string().min(3).max(50).toUpperCase(),
   description: z.string().min(5),
-  type: z.enum(['PERCENT', 'FIXED']),
+  type: z.enum(['percent', 'fixed']),
   value: z.number().positive(),
   maxDiscount: z.number().positive().optional(),
   minOrderValue: z.number().min(0),
@@ -111,7 +111,7 @@ export const deleteCoupon = async (req: AuthRequest, res: Response, next: NextFu
     const existing = await prisma.coupon.findUnique({ where: { id } });
     if (!existing) { errorResponse(res, 'Coupon not found', 404); return; }
 
-    await prisma.coupon.update({ where: { id }, data: { status: 'ARCHIVED' } });
+    await prisma.coupon.update({ where: { id }, data: { status: 'archived' } });
     successResponse(res, null, 'Coupon archived');
   } catch (err) { next(err); }
 };
@@ -122,7 +122,7 @@ export const collectCoupon = async (req: AuthRequest, res: Response, next: NextF
     const userId = req.user!.id;
 
     const coupon = await prisma.coupon.findFirst({
-      where: { code: code.toUpperCase(), status: 'ACTIVE', isPublic: true, startDate: { lte: new Date() }, endDate: { gte: new Date() } },
+      where: { code: code.toUpperCase(), status: 'active', isPublic: true, startDate: { lte: new Date() }, endDate: { gte: new Date() } },
     });
 
     if (!coupon) { errorResponse(res, 'Coupon not found or not available', 404); return; }
@@ -167,7 +167,7 @@ export const validateCoupon = async (req: AuthRequest, res: Response, next: Next
     const coupon = await prisma.coupon.findFirst({
       where: {
         code: code.toUpperCase(),
-        status: 'ACTIVE',
+        status: 'active',
         startDate: { lte: new Date() },
         endDate: { gte: new Date() },
       },
@@ -186,7 +186,7 @@ export const validateCoupon = async (req: AuthRequest, res: Response, next: Next
     }
 
     let discount = 0;
-    if (coupon.type === 'PERCENT') {
+    if (coupon.type === 'percent') {
       discount = (orderValue * Number(coupon.value)) / 100;
       if (coupon.maxDiscount) discount = Math.min(discount, Number(coupon.maxDiscount));
     } else {

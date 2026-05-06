@@ -8,63 +8,63 @@ datasource db {
 }
 
 enum Role {
-  USER
-  ADMIN
+  user
+  admin
 }
 
 enum OtpType {
-  EMAIL_VERIFY
-  PASSWORD_RESET
+  email_verify
+  password_reset
 }
 
 enum CategoryType {
-  CLOTHING
-  FOOTWEAR
-  HEADWEAR
-  BAG
-  BELT
+  clothing
+  footwear
+  headwear
+  bag
+  belt
 }
 
 enum ColorType {
-  SOLID
-  HALF
+  solid
+  half
 }
 
 enum OrderStatus {
-  PENDING
-  CONFIRMED
-  SHIPPING
-  DELIVERED
-  CANCELLED
+  pending
+  confirmed
+  shipping
+  delivered
+  cancelled
 }
 
 enum PaymentMethod {
-  COD
-  VNPAY
+  cod
+  vnpay
 }
 
 enum PaymentStatus {
-  PENDING
-  PAID
-  FAILED
+  pending
+  paid
+  failed
 }
 
 enum CouponType {
-  PERCENT
-  FIXED
+  percent
+  fixed
 }
 
 enum CouponStatus {
-  ACTIVE
-  INACTIVE
-  EXPIRED
-  ARCHIVED
+  active
+  inactive
+  expired
+  archived
 }
 
 enum CancelRequestStatus {
-  PENDING
-  APPROVED
-  REJECTED
+  pending
+  approved
+  rejected
 }
 
 model User {
@@ -73,7 +73,7 @@ model User {
   email          String    @unique
   password       String
   phone          String?
-  role           Role      @default(USER)
+  role           Role      @default(user)
   isVerified     Boolean   @default(false)
   isActive       Boolean   @default(true)
   blockedAt      DateTime?
@@ -185,7 +185,7 @@ model Color {
   name        String
   code        String?
   colors      String[]
-  type        ColorType @default(SOLID)
+  type        ColorType @default(solid)
   deletedAt   DateTime?
   deletedById String?
   createdAt   DateTime  @default(now())
@@ -355,7 +355,7 @@ model Order {
   shippingFee                   Decimal       @db.Decimal(12, 0) @default(30000)
   discount                      Decimal       @db.Decimal(12, 0) @default(0)
   totalAfterDiscountAndShipping Decimal       @db.Decimal(12, 0)
-  status                        OrderStatus   @default(PENDING)
+  status                        OrderStatus   @default(pending)
   inventoryDeducted             Boolean       @default(false)
   couponId                      String?
   couponCode                    String?
@@ -363,7 +363,7 @@ model Order {
   couponValue                   Decimal?      @db.Decimal(12, 0)
   couponMaxDiscount             Decimal?      @db.Decimal(12, 0)
   paymentMethod                 PaymentMethod
-  paymentStatus                 PaymentStatus @default(PENDING)
+  paymentStatus                 PaymentStatus @default(pending)
   paymentTransactionId          String?
   paidAt                        DateTime?
   hasCancelRequest              Boolean       @default(false)
@@ -438,7 +438,7 @@ model CancelRequest {
   userId        String
   user          User                @relation(fields: [userId], references: [id])
   reason        String
-  status        CancelRequestStatus @default(PENDING)
+  status        CancelRequestStatus @default(pending)
   adminResponse String?
   resolvedAt    DateTime?
   createdAt     DateTime            @default(now())
@@ -460,7 +460,7 @@ model Coupon {
   endDate       DateTime
   maxUses       Int?
   currentUses   Int          @default(0)
-  status        CouponStatus @default(ACTIVE)
+  status        CouponStatus @default(active)
   isPublic      Boolean      @default(true)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
