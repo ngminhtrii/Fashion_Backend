@@ -1,0 +1,64 @@
+import { Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
+import { Prisma } from '@prisma/client';
+import prisma from '../config/database';
+import { successResponse, errorResponse, paginatedResponse, buildPagination } from '../util/response';
+import { getPaginationParams } from '../util/pagination';
+import { AuthRequest } from '../middleware/auth.middleware';
+
+export const getAllReviews = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { page, limit, skip } = getPaginationParams(req);
+    const { search, isActive } = req.query;
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const where: any = { deletedAt: null };
+    if (isActive !== undefined) where.isActive = isActive === 'true';
+
+    const [reviews, total] = await Promise.all([
+      prisma.review.findMany({
+        where,
+        skip, take: limit,
+        include: {
+          user: { select: { id: true, name: true, email: true, avatarUrl: true } },
+          product: { select: { id: true, name: true, slug: true } },
+          orderItem: { select: { productName: true, image: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.review.count({ where }),
+    ]);
+
+    paginatedResponse(res, reviews, buildPagination(page, limit, total));
+  } catch (err) { next(err); }
+};
+
+export const getReviewById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const review = await prisma.review.findFirst({
+      where: { id: req.params.id, deletedAt: null },
+      include: {
+        user: { select: { id: true, name: true, avatarUrl: true } },
+        product: { select: { id: true, name: true, slug: true } },
+        orderItem: { select: { productName: true, image: true } },
+        likes: { select: { userId: true } },
+      },
+    });
+
+    if (!review) { errorResponse(res, 'Review not found', 404); return; }
+    successResponse(res, review, 'Review retrieved');
+  } catch (err) { next(err); }
+};
+
+export const toggleReviewStatus = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
+
+    const existing = await prisma.review.findFirst({ where: { id, deletedAt: null } });
+    if (!existing) { errorResponse(res, 'Review not found', 404); return; }
+
+    const review = await prisma.review.update({ where: { id }, data: { isActive } });
+    successResponse(res, review, `Review ${isActive ? 'activated' : 'deactivated'}`);
+  } catch (err) { next(err); }
+};

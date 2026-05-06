@@ -1,0 +1,12 @@
+# Overrides for local development (documentation only).
+# Copy keys into `.env` — this file is not loaded automatically by Express.
+
+spring:
+  profiles:
+    active: local
+
+server:
+  port: 5005
+
+logging:
+  level: debug

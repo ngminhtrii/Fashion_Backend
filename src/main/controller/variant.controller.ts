@@ -1,0 +1,279 @@
+import { Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
+import { Prisma } from '@prisma/client';
+import prisma from '../config/database';
+import { cloudinary } from '../config/cloudinary';
+import { successResponse, errorResponse, paginatedResponse, buildPagination } from '../util/response';
+import { getPaginationParams } from '../util/pagination';
+import { AuthRequest } from '../middleware/auth.middleware';
+
+export const getVariants = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { page, limit, skip } = getPaginationParams(req);
+
+    const [variants, total] = await Promise.all([
+      prisma.variant.findMany({
+        where: { deletedAt: null }, skip, take: limit,
+        include: {
+          color: true,
+          product: { select: { id: true, name: true, slug: true } },
+          images: { orderBy: { displayOrder: 'asc' } },
+          sizes: { include: { size: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.variant.count({ where: { deletedAt: null } }),
+    ]);
+
+    paginatedResponse(res, variants, buildPagination(page, limit, total));
+  } catch (err) { next(err); }
+};
+
+export const getDeletedVariants = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { page, limit, skip } = getPaginationParams(req);
+
+    const [variants, total] = await Promise.all([
+      prisma.variant.findMany({
+        where: { deletedAt: { not: null } }, skip, take: limit,
+        include: { color: true, product: { select: { id: true, name: true } } },
+        orderBy: { deletedAt: 'desc' },
+      }),
+      prisma.variant.count({ where: { deletedAt: { not: null } } }),
+    ]);
+
+    paginatedResponse(res, variants, buildPagination(page, limit, total));
+  } catch (err) { next(err); }
+};
+
+export const getVariantById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const variant = await prisma.variant.findFirst({
+      where: { id: req.params.id, deletedAt: null },
+      include: {
+        color: true,
+        product: { select: { id: true, name: true, slug: true } },
+        images: { orderBy: { displayOrder: 'asc' } },
+        sizes: { include: { size: true }, orderBy: { size: { value: 'asc' } } },
+      },
+    });
+
+    if (!variant) { errorResponse(res, 'Variant not found', 404); return; }
+    successResponse(res, variant, 'Variant retrieved');
+  } catch (err) { next(err); }
+};
+
+export const getVariantsByProduct = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const variants = await prisma.variant.findMany({
+      where: { productId: req.params.productId, deletedAt: null },
+      include: {
+        color: true,
+        images: { orderBy: { displayOrder: 'asc' } },
+        sizes: { include: { size: true }, orderBy: { size: { value: 'asc' } } },
+      },
+    });
+
+    successResponse(res, variants, 'Variants retrieved');
+  } catch (err) { next(err); }
+};
+
+const variantSizeSchema = z.object({
+  sizeId: z.string().cuid(),
+  quantity: z.number().int().min(0),
+  sku: z.string().optional(),
+});
+
+const variantSchema = z.object({
+  productId: z.string().cuid(),
+  colorId: z.string().cuid(),
+  price: z.number().positive(),
+  costPrice: z.number().positive(),
+  percentDiscount: z.number().int().min(0).max(100).optional().default(0),
+  sizes: z.array(variantSizeSchema).min(1),
+});
+
+export const createVariant = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const data = variantSchema.parse(req.body);
+
+    const [product, color] = await Promise.all([
+      prisma.product.findFirst({ where: { id: data.productId, deletedAt: null } }),
+      prisma.color.findFirst({ where: { id: data.colorId, deletedAt: null } }),
+    ]);
+
+    if (!product) { errorResponse(res, 'Product not found', 404); return; }
+    if (!color) { errorResponse(res, 'Color not found', 404); return; }
+
+    const variant = await prisma.variant.create({
+      data: {
+        productId: data.productId,
+        colorId: data.colorId,
+        price: data.price,
+        costPrice: data.costPrice,
+        percentDiscount: data.percentDiscount,
+        sizes: {
+          create: data.sizes.map((s) => ({
+            sizeId: s.sizeId,
+            quantity: s.quantity,
+            sku: s.sku,
+          })),
+        },
+      },
+      include: {
+        color: true,
+        images: true,
+        sizes: { include: { size: true } },
+      },
+    });
+
+    successResponse(res, variant, 'Variant created', 201);
+  } catch (err) { next(err); }
+};
+
+const updateVariantSchema = z.object({
+  colorId: z.string().cuid().optional(),
+  price: z.number().positive().optional(),
+  costPrice: z.number().positive().optional(),
+  percentDiscount: z.number().int().min(0).max(100).optional(),
+  sizes: z.array(z.object({
+    id: z.string().cuid().optional(),
+    sizeId: z.string().cuid(),
+    quantity: z.number().int().min(0),
+    sku: z.string().optional(),
+    isSizeAvailable: z.boolean().optional(),
+  })).optional(),
+});
+
+export const updateVariant = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const data = updateVariantSchema.parse(req.body);
+
+    const existing = await prisma.variant.findFirst({ where: { id, deletedAt: null } });
+    if (!existing) { errorResponse(res, 'Variant not found', 404); return; }
+
+    const variant = await prisma.$transaction(async (tx: any) => {
+      if (data.sizes) {
+        await tx.variantSize.deleteMany({ where: { variantId: id } });
+        await tx.variantSize.createMany({
+          data: data.sizes.map((s) => ({
+            variantId: id,
+            sizeId: s.sizeId,
+            quantity: s.quantity,
+            sku: s.sku,
+            isSizeAvailable: s.isSizeAvailable ?? true,
+          })),
+        });
+      }
+
+      return tx.variant.update({
+        where: { id },
+        data: {
+          colorId: data.colorId,
+          price: data.price,
+          costPrice: data.costPrice,
+          percentDiscount: data.percentDiscount,
+        },
+        include: {
+          color: true,
+          images: true,
+          sizes: { include: { size: true } },
+        },
+      });
+    });
+
+    successResponse(res, variant, 'Variant updated');
+  } catch (err) { next(err); }
+};
+
+export const deleteVariant = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const existing = await prisma.variant.findFirst({ where: { id, deletedAt: null } });
+    if (!existing) { errorResponse(res, 'Variant not found', 404); return; }
+
+    await prisma.variant.update({ where: { id }, data: { deletedAt: new Date(), deletedById: req.user!.id } });
+    successResponse(res, null, 'Variant deleted');
+  } catch (err) { next(err); }
+};
+
+export const restoreVariant = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const existing = await prisma.variant.findFirst({ where: { id, deletedAt: { not: null } } });
+    if (!existing) { errorResponse(res, 'Variant not found in trash', 404); return; }
+
+    const variant = await prisma.variant.update({ where: { id }, data: { deletedAt: null, deletedById: null } });
+    successResponse(res, variant, 'Variant restored');
+  } catch (err) { next(err); }
+};
+
+export const toggleVariantStatus = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
+
+    const existing = await prisma.variant.findFirst({ where: { id, deletedAt: null } });
+    if (!existing) { errorResponse(res, 'Variant not found', 404); return; }
+
+    const variant = await prisma.variant.update({ where: { id }, data: { isActive } });
+    successResponse(res, variant, `Variant ${isActive ? 'activated' : 'deactivated'}`);
+  } catch (err) { next(err); }
+};
+
+export const uploadVariantImages = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const files = req.files as (Express.Multer.File & { path: string; filename: string })[] | undefined;
+
+    if (!files?.length) { errorResponse(res, 'No files uploaded', 400); return; }
+
+    const existing = await prisma.variant.findFirst({ where: { id, deletedAt: null } });
+    if (!existing) { errorResponse(res, 'Variant not found', 404); return; }
+
+    const currentMaxOrder = await prisma.variantImage.findFirst({
+      where: { variantId: id },
+      orderBy: { displayOrder: 'desc' },
+    });
+
+    const startOrder = (currentMaxOrder?.displayOrder ?? -1) + 1;
+    const hasExistingMain = await prisma.variantImage.findFirst({ where: { variantId: id, isMain: true } });
+
+    const images = await prisma.variantImage.createMany({
+      data: files.map((f, i) => ({
+        variantId: id,
+        url: f.path,
+        publicId: f.filename,
+        isMain: !hasExistingMain && i === 0,
+        displayOrder: startOrder + i,
+      })),
+    });
+
+    const updatedImages = await prisma.variantImage.findMany({
+      where: { variantId: id },
+      orderBy: { displayOrder: 'asc' },
+    });
+
+    successResponse(res, updatedImages, 'Images uploaded', 201);
+  } catch (err) { next(err); }
+};
+
+export const deleteVariantImage = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id, imageId } = req.params;
+
+    const image = await prisma.variantImage.findFirst({ where: { id: imageId, variantId: id } });
+    if (!image) { errorResponse(res, 'Image not found', 404); return; }
+
+    await cloudinary.uploader.destroy(image.publicId).catch(() => {});
+    await prisma.variantImage.delete({ where: { id: imageId } });
+
+    if (image.isMain) {
+      const next = await prisma.variantImage.findFirst({ where: { variantId: id }, orderBy: { displayOrder: 'asc' } });
+      if (next) await prisma.variantImage.update({ where: { id: next.id }, data: { isMain: true } });
+    }
+
+    successResponse(res, null, 'Image deleted');
+  } catch (err) { next(err); }
+};

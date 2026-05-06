@@ -1,0 +1,326 @@
+import { Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
+import { Decimal } from '@prisma/client/runtime/library';
+import prisma from '../config/database';
+import { cloudinary } from '../config/cloudinary';
+import { successResponse, errorResponse, paginatedResponse, buildPagination } from '../util/response';
+import { getPaginationParams } from '../util/pagination';
+import { generateUniqueSlug } from '../util/slug';
+import { AuthRequest } from '../middleware/auth.middleware';
+
+type VariantForSummary = {
+  isActive: boolean;
+  deletedAt: Date | null;
+  price: Decimal;
+  percentDiscount: number;
+  color: { id: string; name: string };
+  sizes: { size: { id: string }; quantity: number }[];
+};
+
+const computeVariantSummary = (variants: VariantForSummary[]) => {
+  const activeVariants = variants.filter((v) => v.isActive && !v.deletedAt);
+  const prices = activeVariants.map((v) => Number(v.price));
+  const min = prices.length ? Math.min(...prices) : 0;
+  const max = prices.length ? Math.max(...prices) : 0;
+  const uniqueColors = [...new Map(activeVariants.map((v) => [v.color.id, v.color])).values()];
+  const allSizeIds = new Set(activeVariants.flatMap((v) => v.sizes.map((s) => s.size.id)));
+  const maxDiscount = activeVariants.reduce((acc, v) => Math.max(acc, v.percentDiscount), 0);
+  const totalQty = activeVariants.reduce((acc, v) => acc + v.sizes.reduce((a, s) => a + s.quantity, 0), 0);
+
+  return {
+    variantSummary: {
+      total: variants.length,
+      active: activeVariants.length,
+      colors: uniqueColors,
+      colorCount: uniqueColors.length,
+      sizeCount: allSizeIds.size,
+      priceRange: { min, max, isSinglePrice: min === max },
+      discount: { hasDiscount: maxDiscount > 0, maxPercent: maxDiscount },
+    },
+    totalQuantity: totalQty,
+    stockStatus: totalQty === 0 ? 'out_of_stock' : totalQty <= 10 ? 'low_stock' : 'in_stock',
+  };
+};
+
+export const getProducts = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { page, limit, skip } = getPaginationParams(req);
+    const { category, brand, search, minPrice, maxPrice, stockStatus, sort } = req.query;
+
+    const categoryId = Array.isArray(category) ? category[0] : category;
+    const brandId = Array.isArray(brand) ? brand[0] : brand;
+    const searchTerm = Array.isArray(search) ? search[0] : search;
+
+    const where: Record<string, unknown> = { deletedAt: null, isActive: true };
+
+    if (categoryId) where.categoryId = categoryId;
+    if (brandId) where.brandId = brandId;
+    if (searchTerm) where.name = { contains: searchTerm, mode: 'insensitive' };
+
+    const orderBy: Record<string, string> = {};
+    if (sort === 'price_asc') orderBy.id = 'asc';
+    else if (sort === 'newest') orderBy.createdAt = 'desc';
+    else if (sort === 'rating') orderBy.rating = 'desc';
+    else orderBy.createdAt = 'desc';
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where: where as any,
+        skip, take: limit, orderBy: orderBy as any,
+        include: {
+          category: { select: { id: true, name: true, slug: true, type: true } },
+          brand: { select: { id: true, name: true, slug: true, logoUrl: true } },
+          images: { where: { isMain: true }, take: 1 },
+          variants: {
+            where: { deletedAt: null },
+            select: {
+              id: true, price: true, percentDiscount: true, isActive: true, deletedAt: true,
+              color: { select: { id: true, name: true, code: true, colors: true, type: true } },
+              sizes: { select: { size: { select: { id: true, value: true } }, quantity: true } },
+            },
+          },
+        },
+      }),
+      prisma.product.count({ where: where as any }),
+    ]);
+
+    const minPriceVal = Array.isArray(minPrice) ? minPrice[0] : minPrice;
+    const maxPriceVal = Array.isArray(maxPrice) ? maxPrice[0] : maxPrice;
+    const stockStatusVal = Array.isArray(stockStatus) ? stockStatus[0] : stockStatus;
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let result: any[] = products.map((p: any) => {
+      const summary = computeVariantSummary(p.variants as VariantForSummary[]);
+      return { ...p, ...summary };
+    });
+
+    if (minPriceVal || maxPriceVal) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      result = result.filter((p: any) => {
+        const { min, max } = p.variantSummary.priceRange;
+        if (minPriceVal && max < Number(minPriceVal)) return false;
+        if (maxPriceVal && min > Number(maxPriceVal)) return false;
+        return true;
+      });
+    }
+
+    if (stockStatusVal) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      result = result.filter((p: any) => p.stockStatus === stockStatusVal);
+    }
+
+    paginatedResponse(res, result, buildPagination(page, limit, total));
+  } catch (err) { next(err); }
+};
+
+export const getDeletedProducts = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { page, limit, skip } = getPaginationParams(req);
+
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where: { deletedAt: { not: null } }, skip, take: limit,
+        orderBy: { deletedAt: 'desc' },
+        include: {
+          category: { select: { id: true, name: true } },
+          brand: { select: { id: true, name: true } },
+        },
+      }),
+      prisma.product.count({ where: { deletedAt: { not: null } } }),
+    ]);
+
+    paginatedResponse(res, products, buildPagination(page, limit, total));
+  } catch (err) { next(err); }
+};
+
+const getProductWithVariants = async (where: { id?: string; slug?: string }) => {
+  return prisma.product.findFirst({
+    where: { ...where, deletedAt: null },
+    include: {
+      category: { select: { id: true, name: true, slug: true, type: true } },
+      brand: { select: { id: true, name: true, slug: true, logoUrl: true } },
+      images: { orderBy: { displayOrder: 'asc' } },
+      variants: {
+        where: { deletedAt: null },
+        include: {
+          color: true,
+          images: { orderBy: { displayOrder: 'asc' } },
+          sizes: {
+            include: { size: true },
+            orderBy: { size: { value: 'asc' } },
+          },
+        },
+      },
+    },
+  });
+};
+
+export const getProductById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const product = await getProductWithVariants({ id: req.params.id as string });
+    if (!product) { errorResponse(res, 'Product not found', 404); return; }
+    const summary = computeVariantSummary(product.variants);
+    successResponse(res, { ...product, ...summary }, 'Product retrieved');
+  } catch (err) { next(err); }
+};
+
+export const getProductBySlug = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const product = await getProductWithVariants({ slug: req.params.slug as string });
+    if (!product) { errorResponse(res, 'Product not found', 404); return; }
+    const summary = computeVariantSummary(product.variants);
+    successResponse(res, { ...product, ...summary }, 'Product retrieved');
+  } catch (err) { next(err); }
+};
+
+const productSchema = z.object({
+  name: z.string().min(2).max(200),
+  description: z.string().min(1),
+  categoryId: z.string().cuid(),
+  brandId: z.string().cuid(),
+});
+
+export const createProduct = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const data = productSchema.parse(req.body);
+    const files = req.files as (Express.Multer.File & { path: string; filename: string })[] | undefined;
+
+    const [category, brand] = await Promise.all([
+      prisma.category.findFirst({ where: { id: data.categoryId, deletedAt: null } }),
+      prisma.brand.findFirst({ where: { id: data.brandId, deletedAt: null } }),
+    ]);
+
+    if (!category) { errorResponse(res, 'Category not found', 404); return; }
+    if (!brand) { errorResponse(res, 'Brand not found', 404); return; }
+
+    const slug = await generateUniqueSlug(data.name, 'product');
+
+    const product = await prisma.product.create({
+      data: {
+        ...data,
+        slug,
+        images: files?.length
+          ? {
+              create: files.map((f, i) => ({
+                url: f.path,
+                publicId: f.filename,
+                isMain: i === 0,
+                displayOrder: i,
+              })),
+            }
+          : undefined,
+      },
+      include: { images: true, category: true, brand: true },
+    });
+
+    successResponse(res, product, 'Product created', 201);
+  } catch (err) { next(err); }
+};
+
+export const updateProduct = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const data = productSchema.partial().parse(req.body);
+
+    const existing = await prisma.product.findFirst({ where: { id, deletedAt: null } });
+    if (!existing) { errorResponse(res, 'Product not found', 404); return; }
+
+    let slug = existing.slug;
+    if (data.name && data.name !== existing.name) {
+      slug = await generateUniqueSlug(data.name, 'product', id as string);
+    }
+
+    const product = await prisma.product.update({
+      where: { id },
+      data: { ...data, slug },
+      include: { images: true, category: true, brand: true },
+    });
+
+    successResponse(res, product, 'Product updated');
+  } catch (err) { next(err); }
+};
+
+export const deleteProduct = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const existing = await prisma.product.findFirst({ where: { id, deletedAt: null } });
+    if (!existing) { errorResponse(res, 'Product not found', 404); return; }
+
+    await prisma.product.update({ where: { id }, data: { deletedAt: new Date(), deletedById: req.user!.id } });
+    successResponse(res, null, 'Product deleted');
+  } catch (err) { next(err); }
+};
+
+export const restoreProduct = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const existing = await prisma.product.findFirst({ where: { id, deletedAt: { not: null } } });
+    if (!existing) { errorResponse(res, 'Product not found in trash', 404); return; }
+
+    const product = await prisma.product.update({ where: { id }, data: { deletedAt: null, deletedById: null } });
+    successResponse(res, product, 'Product restored');
+  } catch (err) { next(err); }
+};
+
+export const toggleProductStatus = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
+
+    const existing = await prisma.product.findFirst({ where: { id, deletedAt: null } });
+    if (!existing) { errorResponse(res, 'Product not found', 404); return; }
+
+    const product = await prisma.product.update({ where: { id }, data: { isActive } });
+    successResponse(res, product, `Product ${isActive ? 'activated' : 'deactivated'}`);
+  } catch (err) { next(err); }
+};
+
+export const getProductReviews = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { page, limit, skip } = getPaginationParams(req);
+    const rating = req.query.rating ? parseInt(req.query.rating as string) : undefined;
+
+    const where = {
+      productId: id,
+      deletedAt: null,
+      isActive: true,
+      ...(rating && { rating }),
+    };
+
+    const [reviews, total] = await Promise.all([
+      prisma.review.findMany({
+        where,
+        skip, take: limit,
+        include: {
+          user: { select: { id: true, name: true, avatarUrl: true } },
+          orderItem: { select: { productName: true, image: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.review.count({ where }),
+    ]);
+
+    paginatedResponse(res, reviews, buildPagination(page, limit, total));
+  } catch (err) { next(err); }
+};
+
+export const deleteProductImage = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const { id, imageId } = req.params;
+
+    const image = await prisma.productImage.findFirst({ where: { id: imageId, productId: id } });
+    if (!image) { errorResponse(res, 'Image not found', 404); return; }
+
+    await cloudinary.uploader.destroy(image.publicId as string).catch(() => {});
+    await prisma.productImage.delete({ where: { id: imageId } });
+
+    if (image.isMain) {
+      const nextImage = await prisma.productImage.findFirst({ where: { productId: id }, orderBy: { displayOrder: 'asc' } });
+      if (nextImage) await prisma.productImage.update({ where: { id: nextImage.id }, data: { isMain: true } });
+    }
+
+    successResponse(res, null, 'Image deleted');
+  } catch (err) { next(err); }
+};

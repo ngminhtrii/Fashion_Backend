@@ -1,0 +1,31 @@
+# Fashion Backend — runtime wiring (mirrors Spring Boot style).
+# This Node service reads env from `.env` / process.env. Use this file as a
+# documented checklist; copy values into `.env` for local development.
+
+app:
+  name: fashion-backend
+
+server:
+  port: ${PORT:5005}
+
+cors:
+  origin: ${CLIENT_URL:http://localhost:5173}
+
+database:
+  # Prisma: set DATABASE_URL in .env (see prisma/schema.prisma)
+  url: ${DATABASE_URL}
+
+jwt:
+  access_secret: ${JWT_ACCESS_SECRET}
+  refresh_secret: ${JWT_REFRESH_SECRET}
+
+cloudinary:
+  cloud_name: ${CLOUDINARY_CLOUD_NAME}
+  api_key: ${CLOUDINARY_API_KEY}
+  api_secret: ${CLOUDINARY_API_SECRET}
+
+email:
+  host: ${EMAIL_HOST}
+  port: ${EMAIL_PORT}
+  user: ${EMAIL_USER}
+  pass: ${EMAIL_PASS}
