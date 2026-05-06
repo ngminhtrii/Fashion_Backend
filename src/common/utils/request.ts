@@ -1,8 +1,18 @@
-import { AppError } from '../../exceptions/app-error';
+import { AppError } from "../../exceptions/app-error";
 
-export const readPathParam = (value: string | string[] | undefined, fieldName: string): string => {
+export const readPathParam = (
+  value: string | string[] | undefined,
+  fieldName: string,
+): string => {
   if (!value || Array.isArray(value)) {
     throw new AppError(`Invalid ${fieldName}`, 400);
   }
   return value;
+};
+
+/** First string from Express query (handles `string | string[]` widening). */
+export const firstQueryString = (raw: unknown): string | undefined => {
+  if (typeof raw === "string") return raw;
+  if (Array.isArray(raw) && typeof raw[0] === "string") return raw[0];
+  return undefined;
 };

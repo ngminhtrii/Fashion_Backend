@@ -1,9 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { successResponse, errorResponse, paginatedResponse, buildPagination } from '../common/utils/response';
 import { getPaginationParams } from '../common/utils/pagination';
+import { readPathParam } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
 
 export const getAllReviews = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -36,7 +36,7 @@ export const getAllReviews = async (req: Request, res: Response, next: NextFunct
 export const getReviewById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const review = await prisma.review.findFirst({
-      where: { id: req.params.id, deletedAt: null },
+      where: { id: readPathParam(req.params.id, 'review id'), deletedAt: null },
       include: {
         user: { select: { id: true, name: true, avatarUrl: true } },
         product: { select: { id: true, name: true, slug: true } },
@@ -52,7 +52,7 @@ export const getReviewById = async (req: Request, res: Response, next: NextFunct
 
 export const toggleReviewStatus = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'review id');
     const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
 
     const existing = await prisma.review.findFirst({ where: { id, deletedAt: null } });

@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
+import type { Prisma } from '@prisma/client';
 import prisma from '../config/database';
+import { readPathParam } from '../common/utils/request';
 import { successResponse, errorResponse, paginatedResponse, buildPagination } from '../common/utils/response';
 import { getPaginationParams } from '../common/utils/pagination';
 import { AuthRequest } from '../middleware/auth.middleware';
@@ -29,7 +31,7 @@ export const getCoupons = async (req: AuthRequest, res: Response, next: NextFunc
 
 export const getCouponById = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const coupon = await prisma.coupon.findUnique({ where: { id: req.params.id } });
+    const coupon = await prisma.coupon.findUnique({ where: { id: readPathParam(req.params.id, 'coupon id') } });
     if (!coupon) { errorResponse(res, 'Coupon not found', 404); return; }
     successResponse(res, coupon, 'Coupon retrieved');
   } catch (err) { next(err); }
@@ -57,10 +59,16 @@ export const createCoupon = async (req: AuthRequest, res: Response, next: NextFu
 
     const coupon = await prisma.coupon.create({
       data: {
-        ...data,
-        type: data.type as string,
-        startDate: new Date(data.startDate as string),
-        endDate: new Date(data.endDate as string),
+        code: data.code,
+        description: data.description,
+        type: data.type,
+        value: data.value,
+        maxDiscount: data.maxDiscount,
+        minOrderValue: data.minOrderValue,
+        startDate: new Date(data.startDate),
+        endDate: new Date(data.endDate),
+        maxUses: data.maxUses,
+        isPublic: data.isPublic,
       },
     });
 
@@ -70,20 +78,27 @@ export const createCoupon = async (req: AuthRequest, res: Response, next: NextFu
 
 export const updateCoupon = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'coupon id');
     const data = couponSchema.partial().parse(req.body);
 
     const existing = await prisma.coupon.findUnique({ where: { id } });
     if (!existing) { errorResponse(res, 'Coupon not found', 404); return; }
 
+    const patch: Prisma.CouponUpdateInput = {};
+    if (data.code !== undefined) patch.code = data.code;
+    if (data.description !== undefined) patch.description = data.description;
+    if (data.type !== undefined) patch.type = data.type;
+    if (data.value !== undefined) patch.value = data.value;
+    if (data.maxDiscount !== undefined) patch.maxDiscount = data.maxDiscount;
+    if (data.minOrderValue !== undefined) patch.minOrderValue = data.minOrderValue;
+    if (data.maxUses !== undefined) patch.maxUses = data.maxUses;
+    if (data.isPublic !== undefined) patch.isPublic = data.isPublic;
+    if (data.startDate !== undefined) patch.startDate = new Date(data.startDate);
+    if (data.endDate !== undefined) patch.endDate = new Date(data.endDate);
+
     const coupon = await prisma.coupon.update({
       where: { id },
-      data: {
-        ...data,
-        ...(data.type && { type: data.type as string }),
-        startDate: data.startDate ? new Date(data.startDate as string) : undefined,
-        endDate: data.endDate ? new Date(data.endDate as string) : undefined,
-      },
+      data: patch,
     });
 
     successResponse(res, coupon, 'Coupon updated');
@@ -92,7 +107,7 @@ export const updateCoupon = async (req: AuthRequest, res: Response, next: NextFu
 
 export const deleteCoupon = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'coupon id');
     const existing = await prisma.coupon.findUnique({ where: { id } });
     if (!existing) { errorResponse(res, 'Coupon not found', 404); return; }
 

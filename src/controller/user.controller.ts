@@ -1,8 +1,8 @@
 import { Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { successResponse, errorResponse } from '../common/utils/response';
+import { readPathParam } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
 
 export const getProfile = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
@@ -79,7 +79,7 @@ export const createAddress = async (req: AuthRequest, res: Response, next: NextF
 
 export const updateAddress = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'address id');
     const data = addressSchema.partial().parse(req.body);
     const userId = req.user!.id;
 
@@ -97,7 +97,7 @@ export const updateAddress = async (req: AuthRequest, res: Response, next: NextF
 
 export const deleteAddress = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'address id');
     const userId = req.user!.id;
 
     const existing = await prisma.address.findFirst({ where: { id, userId } });
@@ -167,7 +167,7 @@ export const addToWishlist = async (req: AuthRequest, res: Response, next: NextF
 
 export const removeFromWishlist = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'wishlist item id');
 
     const item = await prisma.wishlist.findFirst({ where: { id, userId: req.user!.id } });
     if (!item) { errorResponse(res, 'Wishlist item not found', 404); return; }
@@ -242,7 +242,7 @@ const updateReviewSchema = z.object({
 
 export const updateReview = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'review id');
     const data = updateReviewSchema.parse(req.body);
 
     const review = await prisma.review.findFirst({ where: { id, userId: req.user!.id, deletedAt: null } });
@@ -272,7 +272,7 @@ export const updateReview = async (req: AuthRequest, res: Response, next: NextFu
 
 export const deleteReview = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'review id');
     const userId = req.user!.id;
 
     const review = await prisma.review.findFirst({ where: { id, userId, deletedAt: null } });
@@ -298,7 +298,7 @@ export const deleteReview = async (req: AuthRequest, res: Response, next: NextFu
 
 export const toggleLikeReview = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'review id');
     const userId = req.user!.id;
 
     const review = await prisma.review.findFirst({ where: { id, deletedAt: null, isActive: true } });

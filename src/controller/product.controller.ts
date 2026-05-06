@@ -6,6 +6,7 @@ import { cloudinary } from '../config/cloudinary';
 import { successResponse, errorResponse, paginatedResponse, buildPagination } from '../common/utils/response';
 import { getPaginationParams } from '../common/utils/pagination';
 import { generateUniqueSlug } from '../common/utils/slug';
+import { readPathParam, firstQueryString } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
 
 type VariantForSummary = {
@@ -158,7 +159,7 @@ const getProductWithVariants = async (where: { id?: string; slug?: string }) => 
 
 export const getProductById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const product = await getProductWithVariants({ id: req.params.id as string });
+    const product = await getProductWithVariants({ id: readPathParam(req.params.id, 'product id') });
     if (!product) { errorResponse(res, 'Product not found', 404); return; }
     const summary = computeVariantSummary(product.variants);
     successResponse(res, { ...product, ...summary }, 'Product retrieved');
@@ -167,7 +168,7 @@ export const getProductById = async (req: Request, res: Response, next: NextFunc
 
 export const getProductBySlug = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const product = await getProductWithVariants({ slug: req.params.slug as string });
+    const product = await getProductWithVariants({ slug: readPathParam(req.params.slug, 'slug') });
     if (!product) { errorResponse(res, 'Product not found', 404); return; }
     const summary = computeVariantSummary(product.variants);
     successResponse(res, { ...product, ...summary }, 'Product retrieved');
@@ -220,7 +221,7 @@ export const createProduct = async (req: AuthRequest, res: Response, next: NextF
 
 export const updateProduct = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'product id');
     const data = productSchema.partial().parse(req.body);
 
     const existing = await prisma.product.findFirst({ where: { id, deletedAt: null } });
@@ -228,7 +229,7 @@ export const updateProduct = async (req: AuthRequest, res: Response, next: NextF
 
     let slug = existing.slug;
     if (data.name && data.name !== existing.name) {
-      slug = await generateUniqueSlug(data.name, 'product', id as string);
+      slug = await generateUniqueSlug(data.name, 'product', id);
     }
 
     const product = await prisma.product.update({
@@ -243,7 +244,7 @@ export const updateProduct = async (req: AuthRequest, res: Response, next: NextF
 
 export const deleteProduct = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'product id');
     const existing = await prisma.product.findFirst({ where: { id, deletedAt: null } });
     if (!existing) { errorResponse(res, 'Product not found', 404); return; }
 
@@ -254,7 +255,7 @@ export const deleteProduct = async (req: AuthRequest, res: Response, next: NextF
 
 export const restoreProduct = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'product id');
     const existing = await prisma.product.findFirst({ where: { id, deletedAt: { not: null } } });
     if (!existing) { errorResponse(res, 'Product not found in trash', 404); return; }
 
@@ -265,7 +266,7 @@ export const restoreProduct = async (req: AuthRequest, res: Response, next: Next
 
 export const toggleProductStatus = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'product id');
     const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
 
     const existing = await prisma.product.findFirst({ where: { id, deletedAt: null } });
@@ -278,9 +279,10 @@ export const toggleProductStatus = async (req: AuthRequest, res: Response, next:
 
 export const getProductReviews = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'product id');
     const { page, limit, skip } = getPaginationParams(req);
-    const rating = req.query.rating ? parseInt(req.query.rating as string) : undefined;
+    const ratingRaw = firstQueryString(req.query.rating);
+    const rating = ratingRaw ? parseInt(ratingRaw, 10) : undefined;
 
     const where = {
       productId: id,
@@ -308,7 +310,8 @@ export const getProductReviews = async (req: Request, res: Response, next: NextF
 
 export const deleteProductImage = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id, imageId } = req.params;
+    const id = readPathParam(req.params.id, 'product id');
+    const imageId = readPathParam(req.params.imageId, 'image id');
 
     const image = await prisma.productImage.findFirst({ where: { id: imageId, productId: id } });
     if (!image) { errorResponse(res, 'Image not found', 404); return; }

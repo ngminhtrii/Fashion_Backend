@@ -1,8 +1,8 @@
 import { Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { Prisma } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import prisma from '../config/database';
+import { readPathParam } from '../common/utils/request';
 import { successResponse, errorResponse } from '../common/utils/response';
 import { AuthRequest } from '../middleware/auth.middleware';
 
@@ -107,7 +107,7 @@ export const addItem = async (req: AuthRequest, res: Response, next: NextFunctio
 
 export const updateItem = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { itemId } = req.params;
+    const itemId = readPathParam(req.params.itemId, 'item id');
     const { quantity } = z.object({ quantity: z.number().int().min(1) }).parse(req.body);
 
     const cart = await prisma.cart.findUnique({ where: { userId: req.user!.id } });
@@ -134,7 +134,7 @@ export const updateItem = async (req: AuthRequest, res: Response, next: NextFunc
 
 export const removeItem = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { itemId } = req.params;
+    const itemId = readPathParam(req.params.itemId, 'item id');
     const cart = await prisma.cart.findUnique({ where: { userId: req.user!.id } });
     if (!cart) { errorResponse(res, 'Cart not found', 404); return; }
 
@@ -159,7 +159,7 @@ export const clearCart = async (req: AuthRequest, res: Response, next: NextFunct
 
 export const toggleSelectItem = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { itemId } = req.params;
+    const itemId = readPathParam(req.params.itemId, 'item id');
     const { isSelected } = z.object({ isSelected: z.boolean() }).parse(req.body);
 
     const cart = await prisma.cart.findUnique({ where: { userId: req.user!.id } });

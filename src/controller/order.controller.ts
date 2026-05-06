@@ -1,12 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import crypto from 'crypto';
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { Prisma } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import prisma from '../config/database';
 import { successResponse, errorResponse, paginatedResponse, buildPagination } from '../common/utils/response';
 import { getPaginationParams } from '../common/utils/pagination';
+import { readPathParam, firstQueryString } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
 
 const generateOrderCode = (): string => {
@@ -30,14 +29,16 @@ export const getOrders = async (req: AuthRequest, res: Response, next: NextFunct
   try {
     const { page, limit, skip } = getPaginationParams(req);
     const isAdmin = req.user!.role === 'ADMIN';
-    const { status, paymentStatus, search } = req.query;
+    const status = firstQueryString(req.query.status);
+    const paymentStatus = firstQueryString(req.query.paymentStatus);
+    const search = firstQueryString(req.query.search);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const where: any = {};
     if (!isAdmin) where.userId = req.user!.id;
     if (status) where.status = status;
     if (paymentStatus) where.paymentStatus = paymentStatus;
-    if (search && isAdmin) where.code = { contains: Array.isArray(search) ? search[0] : search, mode: 'insensitive' };
+    if (search && isAdmin) where.code = { contains: search, mode: 'insensitive' };
 
     const [orders, total] = await Promise.all([
       prisma.order.findMany({
@@ -173,7 +174,7 @@ export const createOrder = async (req: AuthRequest, res: Response, next: NextFun
             create: { status: 'PENDING', note: 'Order placed', updatedById: userId },
           },
           paymentHistory: {
-            create: { status: paymentMethod === 'COD' ? 'PENDING' : 'PENDING', method: paymentMethod },
+            create: { status: 'PENDING', method: paymentMethod },
           },
         },
         include: { items: true },
@@ -221,7 +222,8 @@ export const createOrder = async (req: AuthRequest, res: Response, next: NextFun
 export const getOrderById = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const isAdmin = req.user!.role === 'ADMIN';
-    const where = { id: req.params.id, ...(isAdmin ? {} : { userId: req.user!.id }) };
+    const orderId = readPathParam(req.params.id, 'order id');
+    const where = { id: orderId, ...(isAdmin ? {} : { userId: req.user!.id }) };
 
     const order = await prisma.order.findFirst({
       where,
@@ -247,7 +249,7 @@ export const getOrderById = async (req: AuthRequest, res: Response, next: NextFu
 
 export const cancelOrder = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'order id');
     const { reason } = z.object({ reason: z.string().min(5) }).parse(req.body);
     const userId = req.user!.id;
 
@@ -322,7 +324,7 @@ export const getUserCancelRequests = async (req: AuthRequest, res: Response, nex
 
 export const updateOrderStatus = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'order id');
     const { status, note } = z.object({
       status: z.enum(['CONFIRMED', 'SHIPPING', 'DELIVERED']),
       note: z.string().optional(),
@@ -361,7 +363,7 @@ export const updateOrderStatus = async (req: AuthRequest, res: Response, next: N
 export const getCancelRequests = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { page, limit, skip } = getPaginationParams(req);
-    const status = req.query.status as string | undefined;
+    const status = firstQueryString(req.query.status);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const where: any = { ...(status && { status }) };
@@ -385,7 +387,7 @@ export const getCancelRequests = async (req: AuthRequest, res: Response, next: N
 
 export const processCancelRequest = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { requestId } = req.params;
+    const requestId = readPathParam(req.params.requestId, 'request id');
     const { status, adminResponse } = z.object({
       status: z.enum(['APPROVED', 'REJECTED']),
       adminResponse: z.string().optional(),
@@ -393,13 +395,15 @@ export const processCancelRequest = async (req: AuthRequest, res: Response, next
 
     const cancelReq = await prisma.cancelRequest.findUnique({
       where: { id: requestId },
-      include: { order: true },
     });
 
     if (!cancelReq) { errorResponse(res, 'Cancel request not found', 404); return; }
     if (cancelReq.status !== 'PENDING') { errorResponse(res, 'Request already processed', 400); return; }
 
-    await prisma.$transaction(async (tx: any) => {
+    const order = await prisma.order.findUnique({ where: { id: cancelReq.orderId } });
+    if (!order) { errorResponse(res, 'Order not found', 404); return; }
+
+    await prisma.$transaction(async (tx) => {
       await tx.cancelRequest.update({
         where: { id: requestId },
         data: { status, adminResponse, resolvedAt: new Date() },
@@ -413,7 +417,7 @@ export const processCancelRequest = async (req: AuthRequest, res: Response, next
             cancelReason: cancelReq.reason,
             cancelledAt: new Date(),
             hasCancelRequest: false,
-            ...(cancelReq.order.paymentStatus === 'PAID' && { paymentStatus: 'FAILED' }),
+            ...(order.paymentStatus === 'PAID' && { paymentStatus: 'FAILED' }),
           },
         });
 
@@ -421,7 +425,7 @@ export const processCancelRequest = async (req: AuthRequest, res: Response, next
           data: { orderId: cancelReq.orderId, status: 'CANCELLED', note: `Cancel request approved: ${adminResponse}`, updatedById: req.user!.id },
         });
 
-        if (cancelReq.order.inventoryDeducted) {
+        if (order.inventoryDeducted) {
           const items = await tx.orderItem.findMany({ where: { orderId: cancelReq.orderId } });
           for (const item of items) {
             await tx.variantSize.update({
@@ -431,8 +435,8 @@ export const processCancelRequest = async (req: AuthRequest, res: Response, next
           }
         }
 
-        if (cancelReq.order.couponId) {
-          await tx.coupon.update({ where: { id: cancelReq.order.couponId }, data: { currentUses: { decrement: 1 } } });
+        if (order.couponId) {
+          await tx.coupon.update({ where: { id: order.couponId }, data: { currentUses: { decrement: 1 } } });
         }
       } else {
         await tx.order.update({ where: { id: cancelReq.orderId }, data: { hasCancelRequest: false } });
@@ -445,7 +449,7 @@ export const processCancelRequest = async (req: AuthRequest, res: Response, next
 
 export const repayOrder = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'order id');
 
     const order = await prisma.order.findFirst({
       where: { id, userId: req.user!.id, paymentMethod: 'VNPAY', paymentStatus: 'FAILED' },

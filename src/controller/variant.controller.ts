@@ -1,10 +1,10 @@
 import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { Prisma } from '@prisma/client';
 import prisma from '../config/database';
 import { cloudinary } from '../config/cloudinary';
 import { successResponse, errorResponse, paginatedResponse, buildPagination } from '../common/utils/response';
 import { getPaginationParams } from '../common/utils/pagination';
+import { readPathParam } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
 
 export const getVariants = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -49,7 +49,7 @@ export const getDeletedVariants = async (req: Request, res: Response, next: Next
 export const getVariantById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const variant = await prisma.variant.findFirst({
-      where: { id: req.params.id, deletedAt: null },
+      where: { id: readPathParam(req.params.id, 'variant id'), deletedAt: null },
       include: {
         color: true,
         product: { select: { id: true, name: true, slug: true } },
@@ -66,7 +66,7 @@ export const getVariantById = async (req: Request, res: Response, next: NextFunc
 export const getVariantsByProduct = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const variants = await prisma.variant.findMany({
-      where: { productId: req.params.productId, deletedAt: null },
+      where: { productId: readPathParam(req.params.productId, 'product id'), deletedAt: null },
       include: {
         color: true,
         images: { orderBy: { displayOrder: 'asc' } },
@@ -147,13 +147,13 @@ const updateVariantSchema = z.object({
 
 export const updateVariant = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'variant id');
     const data = updateVariantSchema.parse(req.body);
 
     const existing = await prisma.variant.findFirst({ where: { id, deletedAt: null } });
     if (!existing) { errorResponse(res, 'Variant not found', 404); return; }
 
-    const variant = await prisma.$transaction(async (tx: any) => {
+    const variant = await prisma.$transaction(async (tx) => {
       if (data.sizes) {
         await tx.variantSize.deleteMany({ where: { variantId: id } });
         await tx.variantSize.createMany({
@@ -189,7 +189,7 @@ export const updateVariant = async (req: AuthRequest, res: Response, next: NextF
 
 export const deleteVariant = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'variant id');
     const existing = await prisma.variant.findFirst({ where: { id, deletedAt: null } });
     if (!existing) { errorResponse(res, 'Variant not found', 404); return; }
 
@@ -200,7 +200,7 @@ export const deleteVariant = async (req: AuthRequest, res: Response, next: NextF
 
 export const restoreVariant = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'variant id');
     const existing = await prisma.variant.findFirst({ where: { id, deletedAt: { not: null } } });
     if (!existing) { errorResponse(res, 'Variant not found in trash', 404); return; }
 
@@ -211,7 +211,7 @@ export const restoreVariant = async (req: AuthRequest, res: Response, next: Next
 
 export const toggleVariantStatus = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'variant id');
     const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
 
     const existing = await prisma.variant.findFirst({ where: { id, deletedAt: null } });
@@ -224,7 +224,7 @@ export const toggleVariantStatus = async (req: AuthRequest, res: Response, next:
 
 export const uploadVariantImages = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id } = req.params;
+    const id = readPathParam(req.params.id, 'variant id');
     const files = req.files as (Express.Multer.File & { path: string; filename: string })[] | undefined;
 
     if (!files?.length) { errorResponse(res, 'No files uploaded', 400); return; }
@@ -261,7 +261,8 @@ export const uploadVariantImages = async (req: AuthRequest, res: Response, next:
 
 export const deleteVariantImage = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { id, imageId } = req.params;
+    const id = readPathParam(req.params.id, 'variant id');
+    const imageId = readPathParam(req.params.imageId, 'image id');
 
     const image = await prisma.variantImage.findFirst({ where: { id: imageId, variantId: id } });
     if (!image) { errorResponse(res, 'Image not found', 404); return; }
