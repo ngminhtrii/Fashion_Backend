@@ -27,6 +27,7 @@ export const toAuthUserDto = (user: UserEntity) => ({
   id: user.id,
   userCode: user.userCode,
   userCodeDisplay: user.userCode ? String(user.userCode).padStart(5, '0') : null,
+  userId: user.userCode ? `USR${String(user.userCode).padStart(5, '0')}` : null,
   name: user.name,
   email: user.email,
   phone: user.phone ?? null,

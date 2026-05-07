@@ -24,6 +24,7 @@ const formatProductCode = (code?: number | null) => (code ? String(code).padStar
 const withProductCodeDisplay = <T extends { productCode?: number | null }>(product: T) => ({
   ...product,
   productCodeDisplay: formatProductCode(product.productCode ?? null),
+  productId: product.productCode ? `PRD${String(product.productCode).padStart(5, '0')}` : null,
 });
 
 const computeVariantSummary = (variants: VariantForSummary[]) => {

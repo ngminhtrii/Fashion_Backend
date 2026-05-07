@@ -368,6 +368,7 @@ export const getAdminUsers = async (_req: AuthRequest, res: Response, next: Next
     const data = users.map((user) => ({
       ...user,
       userCodeDisplay: user.userCode ? String(user.userCode).padStart(5, '0') : null,
+      userId: user.userCode ? `USR${String(user.userCode).padStart(5, '0')}` : null,
     }));
 
     successResponse(res, data, 'Users retrieved');
@@ -399,6 +400,7 @@ export const getAdminUserById = async (req: AuthRequest, res: Response, next: Ne
       {
         ...user,
         userCodeDisplay: user.userCode ? String(user.userCode).padStart(5, '0') : null,
+        userId: user.userCode ? `USR${String(user.userCode).padStart(5, '0')}` : null,
       },
       'User retrieved'
     );
