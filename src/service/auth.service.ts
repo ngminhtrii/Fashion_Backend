@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import {
   generateAccessToken,
@@ -67,7 +68,22 @@ export const authService = {
     if (existingUser) throw new AppError('Email already registered', 409);
 
     const hashedPassword = await bcrypt.hash(password, 12);
-    const user = await authRepository.createRegisteredUser({ name, email, password: hashedPassword });
+    let user: Awaited<ReturnType<typeof authRepository.createRegisteredUser>> | null = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        user = await authRepository.createRegisteredUser({ name, email, password: hashedPassword });
+        break;
+      } catch (error) {
+        if (error instanceof Error && error.message === 'USER_CODE_LIMIT_REACHED') {
+          throw new AppError('User code limit reached (max 99999)', 500);
+        }
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          continue;
+        }
+        throw error;
+      }
+    }
+    if (!user) throw new AppError('Could not generate user code. Please try again.', 500);
 
     const otp = generateOtp();
     await authRepository.createOtp({

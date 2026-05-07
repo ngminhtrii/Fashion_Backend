@@ -1,5 +1,7 @@
 import prisma from "../config/database";
 
+const USER_CODE_MAX = 99999;
+
 export const authRepository = {
   findUserByEmail(email: string) {
     return prisma.user.findUnique({ where: { email } });
@@ -14,6 +16,7 @@ export const authRepository = {
       where: { id },
       select: {
         id: true,
+        userCode: true,
         name: true,
         email: true,
         phone: true,
@@ -32,15 +35,28 @@ export const authRepository = {
     email: string;
     password: string;
   }) {
-    return prisma.user.create({
-      data,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        avatarUrl: true,
-      },
+    return prisma.$transaction(async (tx) => {
+      const latestUserWithCode = await tx.user.findFirst({
+        where: { userCode: { not: null } },
+        select: { userCode: true },
+        orderBy: { userCode: "desc" },
+      });
+      const nextUserCode = (latestUserWithCode?.userCode ?? 0) + 1;
+      if (nextUserCode > USER_CODE_MAX) {
+        throw new Error("USER_CODE_LIMIT_REACHED");
+      }
+
+      return tx.user.create({
+        data: { ...data, userCode: nextUserCode },
+        select: {
+          id: true,
+          userCode: true,
+          name: true,
+          email: true,
+          role: true,
+          avatarUrl: true,
+        },
+      });
     });
   },
 
@@ -173,6 +189,7 @@ export const authRepository = {
       data,
       select: {
         id: true,
+        userCode: true,
         name: true,
         email: true,
         phone: true,

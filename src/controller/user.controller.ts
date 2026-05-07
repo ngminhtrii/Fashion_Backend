@@ -346,3 +346,141 @@ export const getReviewableProducts = async (req: AuthRequest, res: Response, nex
     successResponse(res, deliveredItems, 'Reviewable products retrieved');
   } catch (err) { next(err); }
 };
+
+export const getAdminUsers = async (_req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const users = await prisma.user.findMany({
+      select: {
+        id: true,
+        userCode: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        isActive: true,
+        isVerified: true,
+        blockedAt: true,
+        avatarUrl: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const data = users.map((user) => ({
+      ...user,
+      userCodeDisplay: user.userCode ? String(user.userCode).padStart(5, '0') : null,
+    }));
+
+    successResponse(res, data, 'Users retrieved');
+  } catch (err) { next(err); }
+};
+
+export const getAdminUserById = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = readPathParam(req.params.id, 'user id');
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        userCode: true,
+        name: true,
+        email: true,
+        phone: true,
+        role: true,
+        isActive: true,
+        isVerified: true,
+        blockedAt: true,
+        avatarUrl: true,
+      },
+    });
+
+    if (!user) { errorResponse(res, 'User not found', 404); return; }
+    successResponse(
+      res,
+      {
+        ...user,
+        userCodeDisplay: user.userCode ? String(user.userCode).padStart(5, '0') : null,
+      },
+      'User retrieved'
+    );
+  } catch (err) { next(err); }
+};
+
+export const getAdminSessions = async (_req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const sessions = await prisma.session.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        userId: true,
+        userAgent: true,
+        ip: true,
+        browserName: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const data = sessions.map((session) => ({
+      _id: session.id,
+      user: session.userId,
+      userAgent: session.userAgent || 'Unknown',
+      ip: session.ip || 'Unknown',
+      createdAt: session.createdAt,
+      device: {
+        browser: {
+          name: session.browserName || 'Unknown',
+        },
+      },
+    }));
+
+    successResponse(res, data, 'Sessions retrieved');
+  } catch (err) { next(err); }
+};
+
+const blockUserSchema = z.object({
+  isBlock: z.boolean(),
+});
+
+export const blockAdminUser = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = readPathParam(req.params.id, 'user id');
+    const { isBlock } = blockUserSchema.parse(req.body);
+
+    const existing = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true },
+    });
+    if (!existing) { errorResponse(res, 'User not found', 404); return; }
+    if (existing.role === 'admin') { errorResponse(res, 'Cannot block admin user', 400); return; }
+
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { id: userId },
+        data: {
+          isActive: !isBlock,
+          blockedAt: isBlock ? new Date() : null,
+        },
+      }),
+      ...(isBlock
+        ? [prisma.session.updateMany({ where: { userId }, data: { isActive: false } })]
+        : []),
+    ]);
+
+    successResponse(res, null, isBlock ? 'User blocked successfully' : 'User unblocked successfully');
+  } catch (err) { next(err); }
+};
+
+export const logoutAdminUser = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const userId = readPathParam(req.params.id, 'user id');
+    const existing = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!existing) { errorResponse(res, 'User not found', 404); return; }
+
+    await prisma.session.updateMany({
+      where: { userId, isActive: true },
+      data: { isActive: false },
+    });
+
+    successResponse(res, null, 'User sessions logged out');
+  } catch (err) { next(err); }
+};

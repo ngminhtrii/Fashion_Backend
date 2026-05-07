@@ -4,8 +4,10 @@ import {
   getAddresses, createAddress, updateAddress, deleteAddress,
   getWishlist, addToWishlist, removeFromWishlist,
   getMyReviews, createReview, updateReview, deleteReview, toggleLikeReview, getReviewableProducts,
+  getAdminUsers, getAdminUserById, getAdminSessions, blockAdminUser, logoutAdminUser,
 } from '../controller/user.controller';
 import { authenticate } from '../middleware/auth.middleware';
+import { requireAdmin } from '../middleware/role.middleware';
 
 const router = Router();
 
@@ -29,5 +31,11 @@ router.post('/reviews', createReview);
 router.put('/reviews/:id', updateReview);
 router.delete('/reviews/:id', deleteReview);
 router.post('/reviews/:id/like', toggleLikeReview);
+
+router.get('/admin/users', requireAdmin, getAdminUsers);
+router.get('/admin/users/:id', requireAdmin, getAdminUserById);
+router.get('/admin/sessions', requireAdmin, getAdminSessions);
+router.patch('/admin/users/:id/block', requireAdmin, blockAdminUser);
+router.delete('/admin/users/:id/sessions', requireAdmin, logoutAdminUser);
 
 export default router;
