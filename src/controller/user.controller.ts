@@ -365,13 +365,26 @@ export const getAdminUsers = async (_req: AuthRequest, res: Response, next: Next
       orderBy: { createdAt: 'desc' },
     });
 
-    const data = users.map((user) => ({
-      ...user,
-      userCodeDisplay: user.userCode ? String(user.userCode).padStart(5, '0') : null,
-      userId: user.userCode ? `USR${String(user.userCode).padStart(5, '0')}` : null,
+    const normalizedUsers = users.map((user) => ({
+      id: user.id,
+      user_code: user.userCode,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      role: user.role,
+      is_active: user.isActive,
+      is_verified: user.isVerified,
+      blocked_at: user.blockedAt,
+      avatar_url: user.avatarUrl,
+      user_code_display: user.userCode ? String(user.userCode).padStart(5, '0') : null,
+      user_id: user.userCode ? `USR${String(user.userCode).padStart(5, '0')}` : null,
     }));
 
-    successResponse(res, data, 'Users retrieved');
+    res.status(200).json({
+      success: true,
+      message: 'Users retrieved',
+      users: normalizedUsers,
+    });
   } catch (err) { next(err); }
 };
 
@@ -395,15 +408,24 @@ export const getAdminUserById = async (req: AuthRequest, res: Response, next: Ne
     });
 
     if (!user) { errorResponse(res, 'User not found', 404); return; }
-    successResponse(
-      res,
-      {
-        ...user,
-        userCodeDisplay: user.userCode ? String(user.userCode).padStart(5, '0') : null,
-        userId: user.userCode ? `USR${String(user.userCode).padStart(5, '0')}` : null,
+    res.status(200).json({
+      success: true,
+      message: 'User retrieved',
+      user: {
+        id: user.id,
+        user_code: user.userCode,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        is_active: user.isActive,
+        is_verified: user.isVerified,
+        blocked_at: user.blockedAt,
+        avatar_url: user.avatarUrl,
+        user_code_display: user.userCode ? String(user.userCode).padStart(5, '0') : null,
+        user_id: user.userCode ? `USR${String(user.userCode).padStart(5, '0')}` : null,
       },
-      'User retrieved'
-    );
+    });
   } catch (err) { next(err); }
 };
 
@@ -422,12 +444,12 @@ export const getAdminSessions = async (_req: AuthRequest, res: Response, next: N
       orderBy: { createdAt: 'desc' },
     });
 
-    const data = sessions.map((session) => ({
-      _id: session.id,
+    const normalizedSessions = sessions.map((session) => ({
+      session_id: session.id,
       user: session.userId,
-      userAgent: session.userAgent || 'Unknown',
+      user_agent: session.userAgent || 'Unknown',
       ip: session.ip || 'Unknown',
-      createdAt: session.createdAt,
+      created_at: session.createdAt,
       device: {
         browser: {
           name: session.browserName || 'Unknown',
@@ -435,18 +457,22 @@ export const getAdminSessions = async (_req: AuthRequest, res: Response, next: N
       },
     }));
 
-    successResponse(res, data, 'Sessions retrieved');
+    res.status(200).json({
+      success: true,
+      message: 'Sessions retrieved',
+      sessions: normalizedSessions,
+    });
   } catch (err) { next(err); }
 };
 
 const blockUserSchema = z.object({
-  isBlock: z.boolean(),
+  is_block: z.boolean(),
 });
 
 export const blockAdminUser = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
     const userId = readPathParam(req.params.id, 'user id');
-    const { isBlock } = blockUserSchema.parse(req.body);
+    const { is_block } = blockUserSchema.parse(req.body);
 
     const existing = await prisma.user.findUnique({
       where: { id: userId },
@@ -459,16 +485,16 @@ export const blockAdminUser = async (req: AuthRequest, res: Response, next: Next
       prisma.user.update({
         where: { id: userId },
         data: {
-          isActive: !isBlock,
-          blockedAt: isBlock ? new Date() : null,
+          isActive: !is_block,
+          blockedAt: is_block ? new Date() : null,
         },
       }),
-      ...(isBlock
+      ...(is_block
         ? [prisma.session.updateMany({ where: { userId }, data: { isActive: false } })]
         : []),
     ]);
 
-    successResponse(res, null, isBlock ? 'User blocked successfully' : 'User unblocked successfully');
+    successResponse(res, null, is_block ? 'User blocked successfully' : 'User unblocked successfully');
   } catch (err) { next(err); }
 };
 
