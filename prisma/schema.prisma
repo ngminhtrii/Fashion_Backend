@@ -217,6 +217,7 @@ model Size {
 
 model Product {
   id          String    @id @default(cuid())
+  productCode Int?      @unique
   name        String
   slug        String    @unique
   description String    @db.Text
@@ -239,6 +240,7 @@ model Product {
 
   @@index([categoryId])
   @@index([brandId])
+  @@index([productCode])
   @@index([isActive])
   @@index([deletedAt])
   @@index([rating])

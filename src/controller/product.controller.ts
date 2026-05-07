@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { Decimal } from '@prisma/client/runtime/library';
 import prisma from '../config/database';
@@ -17,6 +18,13 @@ type VariantForSummary = {
   color: { id: string; name: string };
   sizes: { size: { id: string }; quantity: number }[];
 };
+
+const PRODUCT_CODE_MAX = 99999;
+const formatProductCode = (code?: number | null) => (code ? String(code).padStart(5, '0') : null);
+const withProductCodeDisplay = <T extends { productCode?: number | null }>(product: T) => ({
+  ...product,
+  productCodeDisplay: formatProductCode(product.productCode ?? null),
+});
 
 const computeVariantSummary = (variants: VariantForSummary[]) => {
   const activeVariants = variants.filter((v) => v.isActive && !v.deletedAt);
@@ -46,13 +54,17 @@ const computeVariantSummary = (variants: VariantForSummary[]) => {
 export const getProducts = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { page, limit, skip } = getPaginationParams(req);
-    const { category, brand, search, minPrice, maxPrice, stockStatus, sort } = req.query;
+    const { category, brand, search, minPrice, maxPrice, stockStatus, sort, includeInactive } = req.query;
 
     const categoryId = Array.isArray(category) ? category[0] : category;
     const brandId = Array.isArray(brand) ? brand[0] : brand;
     const searchTerm = Array.isArray(search) ? search[0] : search;
 
-    const where: Record<string, unknown> = { deletedAt: null, isActive: true };
+    const includeInactiveFlag = (Array.isArray(includeInactive) ? includeInactive[0] : includeInactive) === 'true';
+    const where: Record<string, unknown> = { deletedAt: null };
+    if (!includeInactiveFlag) {
+      where.isActive = true;
+    }
 
     if (categoryId) where.categoryId = categoryId;
     if (brandId) where.brandId = brandId;
@@ -93,7 +105,7 @@ export const getProducts = async (req: Request, res: Response, next: NextFunctio
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let result: any[] = products.map((p: any) => {
       const summary = computeVariantSummary(p.variants as VariantForSummary[]);
-      return { ...p, ...summary };
+      return withProductCodeDisplay({ ...p, ...summary });
     });
 
     if (minPriceVal || maxPriceVal) {
@@ -131,7 +143,7 @@ export const getDeletedProducts = async (req: Request, res: Response, next: Next
       prisma.product.count({ where: { deletedAt: { not: null } } }),
     ]);
 
-    paginatedResponse(res, products, buildPagination(page, limit, total));
+    paginatedResponse(res, products.map((p) => withProductCodeDisplay(p)), buildPagination(page, limit, total));
   } catch (err) { next(err); }
 };
 
@@ -162,7 +174,7 @@ export const getProductById = async (req: Request, res: Response, next: NextFunc
     const product = await getProductWithVariants({ id: readPathParam(req.params.id, 'product id') });
     if (!product) { errorResponse(res, 'Product not found', 404); return; }
     const summary = computeVariantSummary(product.variants);
-    successResponse(res, { ...product, ...summary }, 'Product retrieved');
+    successResponse(res, withProductCodeDisplay({ ...product, ...summary }), 'Product retrieved');
   } catch (err) { next(err); }
 };
 
@@ -171,7 +183,7 @@ export const getProductBySlug = async (req: Request, res: Response, next: NextFu
     const product = await getProductWithVariants({ slug: readPathParam(req.params.slug, 'slug') });
     if (!product) { errorResponse(res, 'Product not found', 404); return; }
     const summary = computeVariantSummary(product.variants);
-    successResponse(res, { ...product, ...summary }, 'Product retrieved');
+    successResponse(res, withProductCodeDisplay({ ...product, ...summary }), 'Product retrieved');
   } catch (err) { next(err); }
 };
 
@@ -195,27 +207,56 @@ export const createProduct = async (req: AuthRequest, res: Response, next: NextF
     if (!category) { errorResponse(res, 'Category not found', 404); return; }
     if (!brand) { errorResponse(res, 'Brand not found', 404); return; }
 
-    const slug = await generateUniqueSlug(data.name, 'product');
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const slug = await generateUniqueSlug(data.name, 'product');
+        const product = await prisma.$transaction(async (tx) => {
+          const latestWithCode = await tx.product.findFirst({
+            where: { productCode: { not: null } },
+            select: { productCode: true },
+            orderBy: { productCode: 'desc' },
+          });
 
-    const product = await prisma.product.create({
-      data: {
-        ...data,
-        slug,
-        images: files?.length
-          ? {
-              create: files.map((f, i) => ({
-                url: f.path,
-                publicId: f.filename,
-                isMain: i === 0,
-                displayOrder: i,
-              })),
-            }
-          : undefined,
-      },
-      include: { images: true, category: true, brand: true },
-    });
+          const nextProductCode = (latestWithCode?.productCode ?? 0) + 1;
+          if (nextProductCode > PRODUCT_CODE_MAX) {
+            throw new Error('PRODUCT_CODE_LIMIT_REACHED');
+          }
 
-    successResponse(res, product, 'Product created', 201);
+          return tx.product.create({
+            data: {
+              ...data,
+              slug,
+              productCode: nextProductCode,
+              images: files?.length
+                ? {
+                    create: files.map((f, i) => ({
+                      url: f.path,
+                      publicId: f.filename,
+                      isMain: i === 0,
+                      displayOrder: i,
+                    })),
+                  }
+                : undefined,
+            },
+            include: { images: true, category: true, brand: true },
+          });
+        });
+
+        successResponse(res, withProductCodeDisplay(product), 'Product created', 201);
+        return;
+      } catch (error) {
+        if (error instanceof Error && error.message === 'PRODUCT_CODE_LIMIT_REACHED') {
+          errorResponse(res, 'Product code limit reached (max 99999)', 500);
+          return;
+        }
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    errorResponse(res, 'Could not generate product code. Please try again.', 500);
   } catch (err) { next(err); }
 };
 
@@ -238,7 +279,7 @@ export const updateProduct = async (req: AuthRequest, res: Response, next: NextF
       include: { images: true, category: true, brand: true },
     });
 
-    successResponse(res, product, 'Product updated');
+    successResponse(res, withProductCodeDisplay(product), 'Product updated');
   } catch (err) { next(err); }
 };
 
@@ -260,7 +301,7 @@ export const restoreProduct = async (req: AuthRequest, res: Response, next: Next
     if (!existing) { errorResponse(res, 'Product not found in trash', 404); return; }
 
     const product = await prisma.product.update({ where: { id }, data: { deletedAt: null, deletedById: null } });
-    successResponse(res, product, 'Product restored');
+    successResponse(res, withProductCodeDisplay(product), 'Product restored');
   } catch (err) { next(err); }
 };
 
@@ -273,7 +314,33 @@ export const toggleProductStatus = async (req: AuthRequest, res: Response, next:
     if (!existing) { errorResponse(res, 'Product not found', 404); return; }
 
     const product = await prisma.product.update({ where: { id }, data: { isActive } });
-    successResponse(res, product, `Product ${isActive ? 'activated' : 'deactivated'}`);
+    successResponse(res, withProductCodeDisplay(product), `Product ${isActive ? 'activated' : 'deactivated'}`);
+  } catch (err) { next(err); }
+};
+
+export const refreshProductStockStatus = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const id = readPathParam(req.params.id, 'product id');
+    const product = await prisma.product.findFirst({
+      where: { id, deletedAt: null },
+      include: {
+        category: { select: { id: true, name: true, slug: true, type: true } },
+        brand: { select: { id: true, name: true, slug: true, logoUrl: true } },
+        images: { orderBy: { displayOrder: 'asc' } },
+        variants: {
+          where: { deletedAt: null },
+          include: {
+            color: { select: { id: true, name: true, code: true, colors: true, type: true } },
+            sizes: { include: { size: true } },
+          },
+        },
+      },
+    });
+
+    if (!product) { errorResponse(res, 'Product not found', 404); return; }
+
+    const summary = computeVariantSummary(product.variants);
+    successResponse(res, withProductCodeDisplay({ ...product, ...summary }), 'Stock status refreshed');
   } catch (err) { next(err); }
 };
 

@@ -14,6 +14,8 @@ import couponRoutes from './coupon.routes';
 import reviewRoutes from './review.routes';
 import wishlistRoutes from './wishlist.routes';
 import dashboardRoutes from './dashboard.routes';
+import { authenticate } from '../middleware/auth.middleware';
+import { requireAdmin } from '../middleware/role.middleware';
 
 const router = Router();
 
@@ -25,6 +27,7 @@ router.use('/categories', categoryRoutes);
 router.use('/colors', colorRoutes);
 router.use('/sizes', sizeRoutes);
 router.use('/products', productRoutes);
+router.use('/admin/products', authenticate, requireAdmin, productRoutes);
 router.use('/variants', variantRoutes);
 router.use('/cart', cartRoutes);
 router.use('/orders', orderRoutes);

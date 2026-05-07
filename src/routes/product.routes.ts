@@ -2,7 +2,7 @@ import { Router } from 'express';
 import {
   getProducts, getDeletedProducts, getProductById, getProductBySlug,
   createProduct, updateProduct, deleteProduct, restoreProduct, toggleProductStatus,
-  getProductReviews, deleteProductImage,
+  getProductReviews, deleteProductImage, refreshProductStockStatus,
 } from '../controller/product.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
@@ -20,6 +20,7 @@ router.put('/:id', authenticate, requireAdmin, updateProduct);
 router.delete('/:id', authenticate, requireAdmin, deleteProduct);
 router.post('/:id/restore', authenticate, requireAdmin, restoreProduct);
 router.patch('/:id/status', authenticate, requireAdmin, toggleProductStatus);
+router.post('/:id/update-stock-status', authenticate, requireAdmin, refreshProductStockStatus);
 router.delete('/:id/images/:imageId', authenticate, requireAdmin, deleteProductImage);
 
 export default router;
