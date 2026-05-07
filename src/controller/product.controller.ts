@@ -191,8 +191,8 @@ export const getProductBySlug = async (req: Request, res: Response, next: NextFu
 const productSchema = z.object({
   name: z.string().min(2).max(200),
   description: z.string().min(1),
-  categoryId: z.string().cuid(),
-  brandId: z.string().cuid(),
+  categoryId: z.string().regex(/^\d+$/, "ID must be numeric"),
+  brandId: z.string().regex(/^\d+$/, "ID must be numeric"),
 });
 
 export const createProduct = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {

@@ -68,20 +68,20 @@ enum CancelRequestStatus {
 }
 
 model User {
-  id             String    @id @default(cuid())
-  userCode       Int?      @unique
+  id             String    @id @default(dbgenerated("nextval('user_id_seq'::regclass)::text")) @map("user_id")
+  userCode       Int?      @unique @map("user_code")
   name           String
   email          String    @unique
   password       String
   phone          String?
   role           Role      @default(user)
-  isVerified     Boolean   @default(false)
-  isActive       Boolean   @default(true)
-  blockedAt      DateTime?
-  avatarUrl      String?
-  avatarPublicId String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  isVerified     Boolean   @default(false) @map("is_verified")
+  isActive       Boolean   @default(true) @map("is_active")
+  blockedAt      DateTime? @map("blocked_at")
+  avatarUrl      String?   @map("avatar_url")
+  avatarPublicId String?   @map("avatar_public_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
   addresses      Address[]
   sessions       Session[]
@@ -95,11 +95,12 @@ model User {
 
   @@index([role])
   @@index([isActive])
+  @@map("user")
 }
 
 model Address {
-  id        String   @id @default(cuid())
-  userId    String
+  id        String   @id @default(dbgenerated("nextval('address_id_seq'::regclass)::text")) @map("address_id")
+  userId    String   @map("user_id")
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   name      String
   phone     String
@@ -107,105 +108,111 @@ model Address {
   district  String
   ward      String
   detail    String
-  isDefault Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  isDefault Boolean  @default(false) @map("is_default")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([userId])
+  @@map("address")
 }
 
 model Session {
-  id           String   @id @default(cuid())
-  userId       String
+  id           String   @id @default(dbgenerated("nextval('session_id_seq'::regclass)::text")) @map("session_id")
+  userId       String   @map("user_id")
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  refreshToken String   @unique
-  userAgent    String?
+  refreshToken String   @unique @map("refresh_token")
+  userAgent    String?  @map("user_agent")
   ip           String?
-  browserName  String?
-  osName       String?
-  lastActive   DateTime @default(now())
-  isActive     Boolean  @default(true)
-  expiresAt    DateTime
-  createdAt    DateTime @default(now())
+  browserName  String?  @map("browser_name")
+  osName       String?  @map("os_name")
+  lastActive   DateTime @default(now()) @map("last_active")
+  isActive     Boolean  @default(true) @map("is_active")
+  expiresAt    DateTime @map("expires_at")
+  createdAt    DateTime @default(now()) @map("created_at")
 
   @@index([userId])
+  @@map("session")
 }
 
 model Otp {
-  id        String   @id @default(cuid())
+  id        String   @id @default(dbgenerated("nextval('otp_id_seq'::regclass)::text")) @map("otp_id")
   email     String
   code      String
   type      OtpType
-  expiresAt DateTime
-  isUsed    Boolean  @default(false)
-  createdAt DateTime @default(now())
+  expiresAt DateTime @map("expires_at")
+  isUsed    Boolean  @default(false) @map("is_used")
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([email, type])
+  @@map("otp")
 }
 
 model Brand {
-  id           String    @id @default(cuid())
+  id           String    @id @default(dbgenerated("nextval('brand_id_seq'::regclass)::text")) @map("brand_id")
   name         String
   slug         String    @unique
   description  String?
-  logoUrl      String?
-  logoPublicId String?
-  isActive     Boolean   @default(true)
-  deletedAt    DateTime?
-  deletedById  String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  logoUrl      String?   @map("logo_url")
+  logoPublicId String?   @map("logo_public_id")
+  isActive     Boolean   @default(true) @map("is_active")
+  deletedAt    DateTime? @map("deleted_at")
+  deletedById  String?   @map("deleted_by_id")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
 
   products Product[]
 
   @@index([isActive])
   @@index([deletedAt])
+  @@map("brand")
 }
 
 model Category {
-  id          String       @id @default(cuid())
+  id          String       @id @default(dbgenerated("nextval('category_id_seq'::regclass)::text")) @map("category_id")
   name        String
   slug        String       @unique
   type        CategoryType
   description String?
-  isActive    Boolean      @default(true)
-  deletedAt   DateTime?
-  deletedById String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  isActive    Boolean      @default(true) @map("is_active")
+  deletedAt   DateTime?    @map("deleted_at")
+  deletedById String?      @map("deleted_by_id")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
 
   products Product[]
 
   @@index([type])
   @@index([isActive])
   @@index([deletedAt])
+  @@map("category")
 }
 
 model Color {
-  id          String    @id @default(cuid())
+  id          String    @id @default(dbgenerated("nextval('color_id_seq'::regclass)::text")) @map("color_id")
   name        String
   code        String?
   colors      String[]
   type        ColorType @default(solid)
-  deletedAt   DateTime?
-  deletedById String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
   variants Variant[]
 
   @@index([deletedAt])
+  @@map("color")
 }
 
 model Size {
-  id          String       @id @default(cuid())
+  id          String       @id @default(dbgenerated("nextval('size_id_seq'::regclass)::text")) @map("size_id")
   value       Int
   description String?
   type        CategoryType
-  deletedAt   DateTime?
-  deletedById String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  deletedAt   DateTime?    @map("deleted_at")
+  deletedById String?      @map("deleted_by_id")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
 
   variantSizes VariantSize[]
   cartItems    CartItem[]
@@ -213,25 +220,26 @@ model Size {
 
   @@index([type])
   @@index([deletedAt])
+  @@map("size")
 }
 
 model Product {
-  id          String    @id @default(cuid())
-  productCode Int?      @unique
+  id          String    @id @default(dbgenerated("nextval('product_id_seq'::regclass)::text")) @map("product_id")
+  productCode Int?      @unique @map("product_code")
   name        String
   slug        String    @unique
   description String    @db.Text
-  categoryId  String
+  categoryId  String    @map("category_id")
   category    Category  @relation(fields: [categoryId], references: [id])
-  brandId     String
+  brandId     String    @map("brand_id")
   brand       Brand     @relation(fields: [brandId], references: [id])
-  isActive    Boolean   @default(true)
+  isActive    Boolean   @default(true) @map("is_active")
   rating      Float     @default(0)
-  numReviews  Int       @default(0)
-  deletedAt   DateTime?
-  deletedById String?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  numReviews  Int       @default(0) @map("num_reviews")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
 
   images    ProductImage[]
   variants  Variant[]
@@ -244,34 +252,36 @@ model Product {
   @@index([isActive])
   @@index([deletedAt])
   @@index([rating])
+  @@map("product")
 }
 
 model ProductImage {
-  id           String  @id @default(cuid())
-  productId    String
+  id           String  @id @default(dbgenerated("nextval('product_image_id_seq'::regclass)::text")) @map("product_image_id")
+  productId    String  @map("product_id")
   product      Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   url          String
-  publicId     String
-  isMain       Boolean @default(false)
-  displayOrder Int     @default(0)
+  publicId     String  @map("public_id")
+  isMain       Boolean @default(false) @map("is_main")
+  displayOrder Int     @default(0) @map("display_order")
 
   @@index([productId])
+  @@map("product_image")
 }
 
 model Variant {
-  id              String    @id @default(cuid())
-  productId       String
+  id              String    @id @default(dbgenerated("nextval('variant_id_seq'::regclass)::text")) @map("variant_id")
+  productId       String    @map("product_id")
   product         Product   @relation(fields: [productId], references: [id])
-  colorId         String
+  colorId         String    @map("color_id")
   color           Color     @relation(fields: [colorId], references: [id])
   price           Decimal   @db.Decimal(12, 0)
-  costPrice       Decimal   @db.Decimal(12, 0)
-  percentDiscount Int       @default(0)
-  isActive        Boolean   @default(true)
-  deletedAt       DateTime?
-  deletedById     String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  costPrice       Decimal   @db.Decimal(12, 0) @map("cost_price")
+  percentDiscount Int       @default(0) @map("percent_discount")
+  isActive        Boolean   @default(true) @map("is_active")
+  deletedAt       DateTime? @map("deleted_at")
+  deletedById     String?   @map("deleted_by_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
   images     VariantImage[]
   sizes      VariantSize[]
@@ -283,100 +293,105 @@ model Variant {
   @@index([colorId])
   @@index([isActive])
   @@index([deletedAt])
+  @@map("variant")
 }
 
 model VariantImage {
-  id           String  @id @default(cuid())
-  variantId    String
+  id           String  @id @default(dbgenerated("nextval('variant_image_id_seq'::regclass)::text")) @map("variant_image_id")
+  variantId    String  @map("variant_id")
   variant      Variant @relation(fields: [variantId], references: [id], onDelete: Cascade)
   url          String
-  publicId     String
-  isMain       Boolean @default(false)
-  displayOrder Int     @default(0)
+  publicId     String  @map("public_id")
+  isMain       Boolean @default(false) @map("is_main")
+  displayOrder Int     @default(0) @map("display_order")
 
   @@index([variantId])
+  @@map("variant_image")
 }
 
 model VariantSize {
-  id              String  @id @default(cuid())
-  variantId       String
+  id              String  @id @default(dbgenerated("nextval('variant_size_id_seq'::regclass)::text")) @map("variant_size_id")
+  variantId       String  @map("variant_id")
   variant         Variant @relation(fields: [variantId], references: [id], onDelete: Cascade)
-  sizeId          String
+  sizeId          String  @map("size_id")
   size            Size    @relation(fields: [sizeId], references: [id])
   quantity        Int     @default(0)
   sku             String?
-  isSizeAvailable Boolean @default(true)
+  isSizeAvailable Boolean @default(true) @map("is_size_available")
 
   @@unique([variantId, sizeId])
   @@index([variantId])
   @@index([sizeId])
+  @@map("variant_size")
 }
 
 model Cart {
-  id        String     @id @default(cuid())
-  userId    String     @unique
+  id        String     @id @default(dbgenerated("nextval('cart_id_seq'::regclass)::text")) @map("cart_id")
+  userId    String     @unique @map("user_id")
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
 
   items CartItem[]
+  @@map("cart")
 }
 
 model CartItem {
-  id                String   @id @default(cuid())
-  cartId            String
+  id                String   @id @default(dbgenerated("nextval('cart_item_id_seq'::regclass)::text")) @map("cart_item_id")
+  cartId            String   @map("cart_id")
   cart              Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
-  variantId         String
+  variantId         String   @map("variant_id")
   variant           Variant  @relation(fields: [variantId], references: [id])
-  sizeId            String
+  sizeId            String   @map("size_id")
   size              Size     @relation(fields: [sizeId], references: [id])
   quantity          Int
   price             Decimal  @db.Decimal(12, 0)
-  productName       String
+  productName       String   @map("product_name")
   image             String
-  isSelected        Boolean  @default(true)
-  isAvailable       Boolean  @default(true)
-  unavailableReason String?
+  isSelected        Boolean  @default(true) @map("is_selected")
+  isAvailable       Boolean  @default(true) @map("is_available")
+  unavailableReason String?  @map("unavailable_reason")
 
   @@unique([cartId, variantId, sizeId])
   @@index([cartId])
+  @@map("cart_item")
 }
 
 model Order {
-  id                            String        @id @default(cuid())
+  id                            String        @id @default(dbgenerated("nextval('order_id_seq'::regclass)::text")) @map("order_id")
   code                          String        @unique
-  userId                        String
+  userId                        String        @map("user_id")
   user                          User          @relation(fields: [userId], references: [id])
-  shippingName                  String
-  shippingPhone                 String
-  shippingProvince              String
-  shippingDistrict              String
-  shippingWard                  String
-  shippingDetail                String
+  shippingName                  String        @map("shipping_name")
+  shippingPhone                 String        @map("shipping_phone")
+  shippingProvince              String        @map("shipping_province")
+  shippingDistrict              String        @map("shipping_district")
+  shippingWard                  String        @map("shipping_ward")
+  shippingDetail                String        @map("shipping_detail")
   note                          String?
-  subTotal                      Decimal       @db.Decimal(12, 0)
-  shippingFee                   Decimal       @db.Decimal(12, 0) @default(30000)
+  subTotal                      Decimal       @db.Decimal(12, 0) @map("sub_total")
+  shippingFee                   Decimal       @db.Decimal(12, 0) @default(30000) @map("shipping_fee")
   discount                      Decimal       @db.Decimal(12, 0) @default(0)
-  totalAfterDiscountAndShipping Decimal       @db.Decimal(12, 0)
+  totalAfterDiscountAndShipping Decimal       @db.Decimal(12, 0) @map("total_after_discount_and_shipping")
   status                        OrderStatus   @default(pending)
-  inventoryDeducted             Boolean       @default(false)
-  couponId                      String?
-  couponCode                    String?
-  couponType                    CouponType?
-  couponValue                   Decimal?      @db.Decimal(12, 0)
-  couponMaxDiscount             Decimal?      @db.Decimal(12, 0)
-  paymentMethod                 PaymentMethod
-  paymentStatus                 PaymentStatus @default(pending)
-  paymentTransactionId          String?
+  inventoryDeducted             Boolean       @default(false) @map("inventory_deducted")
+  couponId                      String?       @map("coupon_id")
+  couponCode                    String?       @map("coupon_code")
+  couponType                    CouponType?   @map("coupon_type")
+  couponValue                   Decimal?      @db.Decimal(12, 0) @map("coupon_value")
+  couponMaxDiscount             Decimal?      @db.Decimal(12, 0) @map("coupon_max_discount")
+  paymentMethod                 PaymentMethod @map("payment_method")
+  paymentStatus                 PaymentStatus @default(pending) @map("payment_status")
+  paymentTransactionId          String?       @map("payment_transaction_id")
   paidAt                        DateTime?
-  hasCancelRequest              Boolean       @default(false)
-  cancelReason                  String?
+  hasCancelRequest              Boolean       @default(false) @map("has_cancel_request")
+  cancelReason                  String?       @map("cancel_reason")
   cancelledAt                   DateTime?
   deliveredAt                   DateTime?
   confirmedAt                   DateTime?
   shippingAt                    DateTime?
-  createdAt                     DateTime      @default(now())
-  updatedAt                     DateTime      @updatedAt
+  createdAt                     DateTime      @default(now()) @map("created_at")
+  updatedAt                     DateTime      @updatedAt @map("updated_at")
 
   items          OrderItem[]
   statusHistory  OrderStatusHistory[]
@@ -387,17 +402,18 @@ model Order {
   @@index([status])
   @@index([paymentStatus])
   @@index([createdAt])
+  @@map("order")
 }
 
 model OrderItem {
-  id          String  @id @default(cuid())
-  orderId     String
+  id          String  @id @default(dbgenerated("nextval('order_item_id_seq'::regclass)::text")) @map("order_item_id")
+  orderId     String  @map("order_id")
   order       Order   @relation(fields: [orderId], references: [id])
-  variantId   String
+  variantId   String  @map("variant_id")
   variant     Variant @relation(fields: [variantId], references: [id])
-  sizeId      String
+  sizeId      String  @map("size_id")
   size        Size    @relation(fields: [sizeId], references: [id])
-  productName String
+  productName String  @map("product_name")
   quantity    Int
   price       Decimal @db.Decimal(12, 0)
   image       String
@@ -406,135 +422,144 @@ model OrderItem {
 
   @@index([orderId])
   @@index([variantId])
+  @@map("order_item")
 }
 
 model OrderStatusHistory {
-  id          String      @id @default(cuid())
-  orderId     String
+  id          String      @id @default(dbgenerated("nextval('order_status_history_id_seq'::regclass)::text")) @map("order_status_history_id")
+  orderId     String      @map("order_id")
   order       Order       @relation(fields: [orderId], references: [id])
   status      OrderStatus
   note        String?
-  updatedById String?
-  updatedAt   DateTime    @default(now())
+  updatedById String?     @map("updated_by_id")
+  updatedAt   DateTime    @default(now()) @map("updated_at")
 
   @@index([orderId])
+  @@map("order_status_history")
 }
 
 model OrderPaymentHistory {
-  id            String          @id @default(cuid())
-  orderId       String
+  id            String          @id @default(dbgenerated("nextval('order_payment_history_id_seq'::regclass)::text")) @map("order_payment_history_id")
+  orderId       String          @map("order_id")
   order         Order           @relation(fields: [orderId], references: [id])
   status        PaymentStatus
-  transactionId String?
+  transactionId String?         @map("transaction_id")
   amount        Decimal?        @db.Decimal(12, 0)
   method        PaymentMethod?
-  responseData  Json?
-  updatedAt     DateTime        @default(now())
+  responseData  Json?           @map("response_data")
+  updatedAt     DateTime        @default(now()) @map("updated_at")
 
   @@index([orderId])
+  @@map("order_payment_history")
 }
 
 model CancelRequest {
-  id            String              @id @default(cuid())
-  orderId       String              @unique
+  id            String              @id @default(dbgenerated("nextval('cancel_request_id_seq'::regclass)::text")) @map("cancel_request_id")
+  orderId       String              @unique @map("order_id")
   order         Order               @relation(fields: [orderId], references: [id])
-  userId        String
+  userId        String              @map("user_id")
   user          User                @relation(fields: [userId], references: [id])
   reason        String
   status        CancelRequestStatus @default(pending)
-  adminResponse String?
-  resolvedAt    DateTime?
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
+  adminResponse String?             @map("admin_response")
+  resolvedAt    DateTime?           @map("resolved_at")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
 
   @@index([userId])
   @@index([status])
+  @@map("cancel_request")
 }
 
 model Coupon {
-  id            String       @id @default(cuid())
+  id            String       @id @default(dbgenerated("nextval('coupon_id_seq'::regclass)::text")) @map("coupon_id")
   code          String       @unique
   description   String
   type          CouponType
   value         Decimal      @db.Decimal(12, 0)
-  maxDiscount   Decimal?     @db.Decimal(12, 0)
-  minOrderValue Decimal      @db.Decimal(12, 0)
-  startDate     DateTime
-  endDate       DateTime
-  maxUses       Int?
-  currentUses   Int          @default(0)
+  maxDiscount   Decimal?     @db.Decimal(12, 0) @map("max_discount")
+  minOrderValue Decimal      @db.Decimal(12, 0) @map("min_order_value")
+  startDate     DateTime     @map("start_date")
+  endDate       DateTime     @map("end_date")
+  maxUses       Int?         @map("max_uses")
+  currentUses   Int          @default(0) @map("current_uses")
   status        CouponStatus @default(active)
-  isPublic      Boolean      @default(true)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  isPublic      Boolean      @default(true) @map("is_public")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
 
   userCoupons UserCoupon[]
 
   @@index([status])
   @@index([isPublic])
+  @@map("coupon")
 }
 
 model UserCoupon {
-  id          String    @id @default(cuid())
-  userId      String
+  id          String    @id @default(dbgenerated("nextval('user_coupon_id_seq'::regclass)::text")) @map("user_coupon_id")
+  userId      String    @map("user_id")
   user        User      @relation(fields: [userId], references: [id])
-  couponId    String
+  couponId    String    @map("coupon_id")
   coupon      Coupon    @relation(fields: [couponId], references: [id])
-  collectedAt DateTime  @default(now())
-  usedAt      DateTime?
-  isUsed      Boolean   @default(false)
+  collectedAt DateTime  @default(now()) @map("collected_at")
+  usedAt      DateTime? @map("used_at")
+  isUsed      Boolean   @default(false) @map("is_used")
 
   @@unique([userId, couponId])
   @@index([userId])
+  @@map("user_coupon")
 }
 
 model Review {
-  id            String    @id @default(cuid())
-  userId        String
+  id            String    @id @default(dbgenerated("nextval('review_id_seq'::regclass)::text")) @map("review_id")
+  userId        String    @map("user_id")
   user          User      @relation(fields: [userId], references: [id])
-  productId     String
+  productId     String    @map("product_id")
   product       Product   @relation(fields: [productId], references: [id])
-  orderItemId   String    @unique
+  orderItemId   String    @unique @map("order_item_id")
   orderItem     OrderItem @relation(fields: [orderItemId], references: [id])
   rating        Int
   content       String    @db.Text
-  numberOfLikes Int       @default(0)
-  isActive      Boolean   @default(true)
-  deletedAt     DateTime?
-  deletedById   String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  numberOfLikes Int       @default(0) @map("number_of_likes")
+  isActive      Boolean   @default(true) @map("is_active")
+  deletedAt     DateTime? @map("deleted_at")
+  deletedById   String?   @map("deleted_by_id")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
 
   likes ReviewLike[]
 
   @@index([userId, deletedAt])
   @@index([productId, deletedAt])
   @@index([rating])
+  @@map("review")
 }
 
 model ReviewLike {
-  id        String   @id @default(cuid())
-  reviewId  String
+  id        String   @id @default(dbgenerated("nextval('review_like_id_seq'::regclass)::text")) @map("review_like_id")
+  reviewId  String   @map("review_id")
   review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
-  userId    String
+  userId    String   @map("user_id")
   user      User     @relation(fields: [userId], references: [id])
-  createdAt DateTime @default(now())
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@unique([reviewId, userId])
   @@index([reviewId])
   @@index([userId])
+  @@map("review_like")
 }
 
 model Wishlist {
-  id        String   @id @default(cuid())
-  userId    String
+  id        String   @id @default(dbgenerated("nextval('wishlist_id_seq'::regclass)::text")) @map("wishlist_id")
+  userId    String   @map("user_id")
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  productId String
+  productId String   @map("product_id")
   product   Product  @relation(fields: [productId], references: [id])
-  variantId String?
+  variantId String?  @map("variant_id")
   variant   Variant? @relation(fields: [variantId], references: [id])
-  addedAt   DateTime @default(now())
+  addedAt   DateTime @default(now()) @map("added_at")
 
   @@unique([userId, productId])
   @@index([userId])
+  @@map("wishlist")
 }

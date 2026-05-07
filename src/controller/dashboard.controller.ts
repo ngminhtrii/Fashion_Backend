@@ -19,11 +19,11 @@ export const getOverview = async (_req: Request, res: Response, next: NextFuncti
         _sum: { totalAfterDiscountAndShipping: true },
       }),
       prisma.$queryRaw<{ total: bigint }[]>`
-        SELECT COALESCE(SUM(oi.quantity * v."costPrice"), 0) AS total
-        FROM "OrderItem" oi
-        JOIN "Variant" v ON oi."variantId" = v.id
-        JOIN "Order" o ON oi."orderId" = o.id
-        WHERE o.status = 'delivered' AND o."paymentStatus" = 'paid'
+        SELECT COALESCE(SUM(oi.quantity * v.cost_price), 0) AS total
+        FROM "order_item" oi
+        JOIN "variant" v ON oi.variant_id = v.variant_id
+        JOIN "order" o ON oi.order_id = o.order_id
+        WHERE o.status = 'delivered' AND o.payment_status = 'paid'
       `,
     ]);
 
@@ -52,15 +52,15 @@ export const getDailyRevenue = async (req: Request, res: Response, next: NextFun
 
     const data = await prisma.$queryRaw<{ date: string; revenue: bigint; orders: bigint }[]>`
       SELECT
-        DATE("createdAt") AS date,
-        COALESCE(SUM("totalAfterDiscountAndShipping"), 0) AS revenue,
+        DATE(created_at) AS date,
+        COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
         COUNT(*) AS orders
-      FROM "Order"
+      FROM "order"
       WHERE status = 'delivered'
-        AND "paymentStatus" = 'paid'
-        AND "createdAt" >= ${start}
-        AND "createdAt" <= ${end}
-      GROUP BY DATE("createdAt")
+        AND payment_status = 'paid'
+        AND created_at >= ${start}
+        AND created_at <= ${end}
+      GROUP BY DATE(created_at)
       ORDER BY date ASC
     `;
 
@@ -80,14 +80,14 @@ export const getMonthlyRevenue = async (req: Request, res: Response, next: NextF
 
     const data = await prisma.$queryRaw<{ month: number; revenue: bigint; orders: bigint }[]>`
       SELECT
-        EXTRACT(MONTH FROM "createdAt")::int AS month,
-        COALESCE(SUM("totalAfterDiscountAndShipping"), 0) AS revenue,
+        EXTRACT(MONTH FROM created_at)::int AS month,
+        COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
         COUNT(*) AS orders
-      FROM "Order"
+      FROM "order"
       WHERE status = 'delivered'
-        AND "paymentStatus" = 'paid'
-        AND EXTRACT(YEAR FROM "createdAt") = ${year}
-      GROUP BY EXTRACT(MONTH FROM "createdAt")
+        AND payment_status = 'paid'
+        AND EXTRACT(YEAR FROM created_at) = ${year}
+      GROUP BY EXTRACT(MONTH FROM created_at)
       ORDER BY month ASC
     `;
 
@@ -118,18 +118,18 @@ export const getTopSellingProducts = async (req: Request, res: Response, next: N
 
     const data = await prisma.$queryRaw<{ productId: string; productName: string; totalQty: bigint; totalRevenue: bigint }[]>`
       SELECT
-        p.id AS "productId",
+        p.product_id AS "productId",
         p.name AS "productName",
         SUM(oi.quantity) AS "totalQty",
         SUM(oi.quantity * oi.price) AS "totalRevenue"
-      FROM "OrderItem" oi
-      JOIN "Variant" v ON oi."variantId" = v.id
-      JOIN "Product" p ON v."productId" = p.id
-      JOIN "Order" o ON oi."orderId" = o.id
+      FROM "order_item" oi
+      JOIN "variant" v ON oi.variant_id = v.variant_id
+      JOIN "product" p ON v.product_id = p.product_id
+      JOIN "order" o ON oi.order_id = o.order_id
       WHERE o.status = 'delivered'
-        AND o."createdAt" >= ${start}
-        AND o."createdAt" <= ${end}
-      GROUP BY p.id, p.name
+        AND o.created_at >= ${start}
+        AND o.created_at <= ${end}
+      GROUP BY p.product_id, p.name
       ORDER BY "totalQty" DESC
       LIMIT ${limit}
     `;

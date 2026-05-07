@@ -43,8 +43,8 @@ export const getCart = async (req: AuthRequest, res: Response, next: NextFunctio
 };
 
 const addItemSchema = z.object({
-  variantId: z.string().cuid(),
-  sizeId: z.string().cuid(),
+  variantId: z.string().regex(/^\d+$/, "ID must be numeric"),
+  sizeId: z.string().regex(/^\d+$/, "ID must be numeric"),
   quantity: z.number().int().min(1),
 });
 
