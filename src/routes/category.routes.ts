@@ -5,16 +5,22 @@ import {
 } from '../controller/category.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
+import {
+  validateCreateCategory,
+  validateGetCategoriesQuery,
+  validateToggleCategoryStatus,
+  validateUpdateCategory,
+} from '../middleware/validate/category.validate';
 
 const router = Router();
 
-router.get('/', getCategories);
+router.get('/', validateGetCategoriesQuery, getCategories);
 router.get('/deleted', authenticate, requireAdmin, getDeletedCategories);
 router.get('/:id', getCategoryById);
-router.post('/', authenticate, requireAdmin, createCategory);
-router.put('/:id', authenticate, requireAdmin, updateCategory);
+router.post('/', authenticate, requireAdmin, validateCreateCategory, createCategory);
+router.put('/:id', authenticate, requireAdmin, validateUpdateCategory, updateCategory);
 router.delete('/:id', authenticate, requireAdmin, deleteCategory);
 router.post('/:id/restore', authenticate, requireAdmin, restoreCategory);
-router.patch('/:id/status', authenticate, requireAdmin, toggleCategoryStatus);
+router.patch('/:id/status', authenticate, requireAdmin, validateToggleCategoryStatus, toggleCategoryStatus);
 
 export default router;

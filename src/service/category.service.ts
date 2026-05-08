@@ -1,29 +1,18 @@
-import { z } from 'zod';
 import { CategoryType as PrismaCategoryType } from '@prisma/client';
 import { generateUniqueSlug } from '../common/utils/slug';
 import { AppError } from '../exceptions/app-error';
+import {
+  CreateCategoryDto,
+  ToggleCategoryStatusDto,
+  UpdateCategoryDto,
+} from '../dto/category/category.dto';
 import { toCategoryDto } from '../mapper/category.mapper';
 import { categoryRepository } from '../repository/category.repository';
-
-const CategoryType = {
-  clothing: 'clothing',
-  footwear: 'footwear',
-  headwear: 'headwear',
-  bag: 'bag',
-  belt: 'belt',
-} as const;
-type CategoryType = typeof CategoryType[keyof typeof CategoryType];
-
-const categorySchema = z.object({
-  name: z.string().min(2).max(100),
-  type: z.enum(['clothing', 'footwear', 'headwear', 'bag', 'belt']),
-  description: z.string().max(500).optional(),
-});
 
 export const categoryService = {
   async getCategories(query: { isActive?: string; type?: string }, pagination: { skip: number; limit: number }) {
     const isActive = query.isActive !== undefined ? query.isActive === 'true' : undefined;
-    const type = query.type as CategoryType | undefined;
+    const type = query.type as PrismaCategoryType | undefined;
 
     const where = {
       deletedAt: null as Date | null,
@@ -45,8 +34,8 @@ export const categoryService = {
     return { data: toCategoryDto(category), message: 'Category retrieved' };
   },
 
-  async createCategory(payload: unknown) {
-    const data = categorySchema.parse(payload);
+  async createCategory(payload: CreateCategoryDto) {
+    const data = payload;
     const slug = await generateUniqueSlug(data.name, 'category');
     const category = await categoryRepository.create({
       ...data,
@@ -56,8 +45,8 @@ export const categoryService = {
     return { data: toCategoryDto(category), message: 'Category created', statusCode: 201 };
   },
 
-  async updateCategory(id: string, payload: unknown) {
-    const data = categorySchema.partial().parse(payload);
+  async updateCategory(id: string, payload: UpdateCategoryDto) {
+    const data = payload;
     const existing = await categoryRepository.findActiveById(id);
     if (!existing) throw new AppError('Category not found', 404);
 
@@ -88,8 +77,8 @@ export const categoryService = {
     return { data: toCategoryDto(category), message: 'Category restored' };
   },
 
-  async toggleCategoryStatus(id: string, payload: unknown) {
-    const { isActive } = z.object({ isActive: z.boolean() }).parse(payload);
+  async toggleCategoryStatus(id: string, payload: ToggleCategoryStatusDto) {
+    const { isActive } = payload;
     const existing = await categoryRepository.findActiveById(id);
     if (!existing) throw new AppError('Category not found', 404);
     const category = await categoryRepository.update(id, { isActive });
