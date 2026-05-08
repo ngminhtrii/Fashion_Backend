@@ -8,7 +8,7 @@ import { getPaginationParams } from "../common/utils/pagination";
 import { readPathParam, firstQueryString } from "../common/utils/request";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { asyncHandler } from "../common/utils/async-handler";
-import { productService } from "../service/product.service";
+import { productService } from "../service/product/product.service";
 
 export const getProducts = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {

@@ -1,0 +1,242 @@
+import { Prisma } from "@prisma/client";
+import { generateUniqueSlug } from "../../common/utils/slug";
+import { AppError } from "../../exceptions/app-error";
+import {
+  CreateProductDto,
+  UpdateProductDto,
+} from "../../dto/product/product.dto";
+import { productImageService } from "./product-image.service";
+import { productMapper } from "../../mapper/product.mapper";
+import {
+  buildProductOrderBy,
+  buildProductWhere,
+  normalizeProductQuery,
+} from "../../query/product.query";
+import { productRepository } from "../../repository/product.repository";
+import { productStockService } from "./product-stock.service";
+import { GetProductsQuery, ProductPagination } from "../../types/product.types";
+
+type UploadedProductFile = Express.Multer.File & {
+  path: string;
+  filename: string;
+};
+
+const mapCreateImages = (files?: UploadedProductFile[]) =>
+  files?.length
+    ? {
+        create: files.map((file, index) => ({
+          url: file.path,
+          publicId: file.filename,
+          isMain: index === 0,
+          displayOrder: index,
+        })),
+      }
+    : undefined;
+
+export const productService = {
+  async getProducts(query: GetProductsQuery, pagination: ProductPagination) {
+    const normalizedQuery = normalizeProductQuery(query);
+    const where = buildProductWhere(normalizedQuery);
+    const orderBy = buildProductOrderBy(normalizedQuery.sortVal);
+
+    const [products, total] = await productRepository.findMany(
+      where,
+      pagination,
+      orderBy,
+    );
+
+    let result = products.map((product) =>
+      productMapper.withSummary(
+        product,
+        productStockService.computeVariantSummary(product.variants),
+      ),
+    );
+
+    if (normalizedQuery.minPriceVal || normalizedQuery.maxPriceVal) {
+      result = result.filter((product) => {
+        const { min, max } = product.variantSummary.priceRange;
+        if (
+          normalizedQuery.minPriceVal &&
+          max < Number(normalizedQuery.minPriceVal)
+        )
+          return false;
+        if (
+          normalizedQuery.maxPriceVal &&
+          min > Number(normalizedQuery.maxPriceVal)
+        )
+          return false;
+        return true;
+      });
+    }
+
+    if (normalizedQuery.stockStatusVal) {
+      result = result.filter(
+        (product) => product.stockStatus === normalizedQuery.stockStatusVal,
+      );
+    }
+
+    return { data: result, total };
+  },
+
+  async getDeletedProducts(pagination: ProductPagination) {
+    const [products, total] = await productRepository.findDeleted(pagination);
+    return { data: products, total };
+  },
+
+  async getProductById(id: string) {
+    const product = await productRepository.findById(id);
+    if (!product) throw new AppError("Product not found", 404);
+
+    return {
+      data: productMapper.withSummary(
+        product,
+        productStockService.computeVariantSummary(product.variants),
+      ),
+      message: "Product retrieved",
+    };
+  },
+
+  async getProductBySlug(slug: string) {
+    const product = await productRepository.findBySlug(slug);
+    if (!product) throw new AppError("Product not found", 404);
+
+    return {
+      data: productMapper.withSummary(
+        product,
+        productStockService.computeVariantSummary(product.variants),
+      ),
+      message: "Product retrieved",
+    };
+  },
+
+  async createProduct(data: CreateProductDto, files?: UploadedProductFile[]) {
+    const categoryId = String(data.categoryId);
+    const brandId = String(data.brandId);
+    const [category, brand] = await Promise.all([
+      productRepository.findCategoryById(categoryId),
+      productRepository.findBrandById(brandId),
+    ]);
+
+    if (!category) throw new AppError("Category not found", 404);
+    if (!brand) throw new AppError("Brand not found", 404);
+
+    const slug = await generateUniqueSlug(data.name, "product");
+    const product = await productRepository.create({
+      name: data.name,
+      description: data.description,
+      categoryId,
+      brandId,
+      slug,
+      images: mapCreateImages(files),
+    });
+
+    return {
+      data: product,
+      message: "Product created",
+      statusCode: 201,
+    };
+  },
+
+  async updateProduct(id: string, payload: UpdateProductDto) {
+    const existing = await productRepository.findActiveById(id);
+    if (!existing) throw new AppError("Product not found", 404);
+
+    let slug = existing.slug;
+    if (payload.name && payload.name !== existing.name) {
+      slug = await generateUniqueSlug(payload.name, "product", id);
+    }
+
+    const updateData: Prisma.ProductUncheckedUpdateInput = {
+      ...(payload.name !== undefined && { name: payload.name }),
+      ...(payload.description !== undefined && {
+        description: payload.description,
+      }),
+      ...(payload.categoryId !== undefined && {
+        categoryId: String(payload.categoryId),
+      }),
+      ...(payload.brandId !== undefined && {
+        brandId: String(payload.brandId),
+      }),
+      slug,
+    };
+
+    const product = await productRepository.updateById(id, updateData);
+
+    return {
+      data: product,
+      message: "Product updated",
+    };
+  },
+
+  async deleteProduct(id: string, deletedById: string) {
+    const existing = await productRepository.findActiveById(id);
+    if (!existing) throw new AppError("Product not found", 404);
+
+    await productRepository.softDelete(id, deletedById);
+    return { data: null, message: "Product deleted" };
+  },
+
+  async restoreProduct(id: string) {
+    const existing = await productRepository.findDeletedById(id);
+    if (!existing) throw new AppError("Product not found in trash", 404);
+
+    const product = await productRepository.restore(id);
+    return { data: product, message: "Product restored" };
+  },
+
+  async toggleProductStatus(id: string, isActive: boolean) {
+    const existing = await productRepository.findActiveById(id);
+    if (!existing) throw new AppError("Product not found", 404);
+
+    const product = await productRepository.updateStatus(id, isActive);
+    return {
+      data: product,
+      message: `Product ${isActive ? "activated" : "deactivated"}`,
+    };
+  },
+
+  async getProductStockSummary(id: string) {
+    const product = await productRepository.findByIdForStockSummary(id);
+    if (!product) throw new AppError("Product not found", 404);
+
+    return {
+      data: productMapper.withSummary(
+        product,
+        productStockService.computeVariantSummary(product.variants),
+      ),
+      message: "Stock status refreshed",
+    };
+  },
+
+  async refreshProductStockStatus(id: string) {
+    return this.getProductStockSummary(id);
+  },
+
+  async getProductReviews(
+    id: string,
+    query: { rating?: string },
+    pagination: ProductPagination,
+  ) {
+    const rating = query.rating ? parseInt(query.rating, 10) : undefined;
+    const where: Prisma.ReviewWhereInput = {
+      productId: id,
+      deletedAt: null,
+      isActive: true,
+      ...(rating && { rating }),
+    };
+
+    const [reviews, total] = await productRepository.findReviews(
+      where,
+      pagination,
+    );
+    return { data: reviews, total };
+  },
+
+  async deleteProductImage(id: string, imageId: string) {
+    const image = await productRepository.findImageById(id, imageId);
+    if (!image) throw new AppError("Image not found", 404);
+
+    await productImageService.deleteProductImage(id, imageId);
+    return { data: null, message: "Image deleted" };
+  },
+};

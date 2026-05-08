@@ -27,4 +27,22 @@ export class CreateProductDto {
   brandId!: number;
 }
 
-export type ProductDto = CreateProductDto;
+export class UpdateProductDto {
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(2)
+  @MaxLength(200)
+  name?: string;
+
+  @IsString()
+  @IsNotEmpty()
+  description?: string;
+
+  @Type(() => Number)
+  @IsNumber()
+  categoryId?: number;
+
+  @Type(() => Number)
+  @IsNumber()
+  brandId?: number;
+}
