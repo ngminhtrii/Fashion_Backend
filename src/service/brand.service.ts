@@ -1,18 +1,17 @@
-import { z } from "zod";
 import { cloudinary } from "../config/cloudinary";
 import { generateUniqueSlug } from "../common/utils/slug";
 import { AppError } from "../exceptions/app-error";
+import {
+  CreateBrandDto,
+  ToggleBrandStatusDto,
+  UpdateBrandDto,
+} from "../dto/brand/brand.dto";
 import { toBrandDto } from "../mapper/brand.mapper";
 import { brandRepository } from "../repository/brand.repository";
 
 type UploadFile =
   | (Express.Multer.File & { path: string; filename: string })
   | undefined;
-
-const brandSchema = z.object({
-  name: z.string().min(2).max(100),
-  description: z.string().max(500).optional(),
-});
 
 export const brandService = {
   async getBrands(
@@ -47,8 +46,8 @@ export const brandService = {
     return { data: toBrandDto(brand), message: "Brand retrieved" };
   },
 
-  async createBrand(payload: unknown, file: UploadFile) {
-    const { name, description } = brandSchema.parse(payload);
+  async createBrand(payload: CreateBrandDto, file: UploadFile) {
+    const { name, description } = payload;
     const slug = await generateUniqueSlug(name, "brand");
     const brand = await brandRepository.create({
       name,
@@ -64,8 +63,8 @@ export const brandService = {
     };
   },
 
-  async updateBrand(id: string, payload: unknown, file: UploadFile) {
-    const { name, description } = brandSchema.partial().parse(payload);
+  async updateBrand(id: string, payload: UpdateBrandDto, file: UploadFile) {
+    const { name, description } = payload;
     const existing = await brandRepository.findActiveById(id);
     if (!existing) throw new AppError("Brand not found", 404);
 
@@ -128,8 +127,8 @@ export const brandService = {
     return { data: toBrandDto(brand), message: "Brand restored" };
   },
 
-  async toggleBrandStatus(id: string, payload: unknown) {
-    const { isActive } = z.object({ isActive: z.boolean() }).parse(payload);
+  async toggleBrandStatus(id: string, payload: ToggleBrandStatusDto) {
+    const { isActive } = payload;
     const existing = await brandRepository.findActiveById(id);
     if (!existing) throw new AppError("Brand not found", 404);
     const brand = await brandRepository.update(id, { isActive });
