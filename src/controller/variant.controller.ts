@@ -79,14 +79,14 @@ export const getVariantsByProduct = async (req: Request, res: Response, next: Ne
 };
 
 const variantSizeSchema = z.object({
-  sizeId: z.string().regex(/^\d+$/, "ID must be numeric"),
+  sizeId: z.string().min(1),
   quantity: z.number().int().min(0),
   sku: z.string().optional(),
 });
 
 const variantSchema = z.object({
-  productId: z.string().regex(/^\d+$/, "ID must be numeric"),
-  colorId: z.string().regex(/^\d+$/, "ID must be numeric"),
+  productId: z.string().min(1),
+  colorId: z.string().min(1),
   price: z.number().positive(),
   costPrice: z.number().positive(),
   percentDiscount: z.number().int().min(0).max(100).optional().default(0),
@@ -132,13 +132,13 @@ export const createVariant = async (req: AuthRequest, res: Response, next: NextF
 };
 
 const updateVariantSchema = z.object({
-  colorId: z.string().regex(/^\d+$/, "ID must be numeric").optional(),
+  colorId: z.string().min(1).optional(),
   price: z.number().positive().optional(),
   costPrice: z.number().positive().optional(),
   percentDiscount: z.number().int().min(0).max(100).optional(),
   sizes: z.array(z.object({
-    id: z.string().regex(/^\d+$/, "ID must be numeric").optional(),
-    sizeId: z.string().regex(/^\d+$/, "ID must be numeric"),
+    id: z.string().min(1).optional(),
+    sizeId: z.string().min(1),
     quantity: z.number().int().min(0),
     sku: z.string().optional(),
     isSizeAvailable: z.boolean().optional(),

@@ -145,8 +145,8 @@ export const getWishlist = async (req: AuthRequest, res: Response, next: NextFun
 };
 
 const wishlistSchema = z.object({
-  productId: z.string().regex(/^\d+$/, "ID must be numeric"),
-  variantId: z.string().regex(/^\d+$/, "ID must be numeric").optional(),
+  productId: z.string().min(1),
+  variantId: z.string().min(1).optional(),
 });
 
 export const addToWishlist = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
@@ -193,8 +193,8 @@ export const getMyReviews = async (req: AuthRequest, res: Response, next: NextFu
 };
 
 const createReviewSchema = z.object({
-  productId: z.string().regex(/^\d+$/, "ID must be numeric"),
-  orderItemId: z.string().regex(/^\d+$/, "ID must be numeric"),
+  productId: z.string().min(1),
+  orderItemId: z.string().min(1),
   rating: z.number().int().min(1).max(5),
   content: z.string().min(10).max(2000),
 });

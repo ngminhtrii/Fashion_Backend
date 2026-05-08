@@ -58,7 +58,7 @@ export const getOrders = async (req: AuthRequest, res: Response, next: NextFunct
 };
 
 const createOrderSchema = z.object({
-  addressId: z.string().regex(/^\d+$/, "ID must be numeric"),
+  addressId: z.string().min(1),
   paymentMethod: z.enum(['cod', 'vnpay']),
   note: z.string().max(500).optional(),
   couponCode: z.string().optional(),
