@@ -1,64 +1,73 @@
-import { z } from 'zod';
-import { ColorType as PrismaColorType } from '@prisma/client';
-import { AppError } from '../exceptions/app-error';
-import { toColorDto } from '../mapper/color.mapper';
-import { colorRepository } from '../repository/color.repository';
-
-const colorSchema = z.object({
-  name: z.string().min(2).max(100),
-  code: z.string().optional(),
-  colors: z.array(z.string()).min(1),
-  type: z.enum(['solid', 'half']).optional().default('solid'),
-});
+import { ColorType as PrismaColorType } from "@prisma/client";
+import { AppError } from "../exceptions/app-error";
+import { CreateColorDto, UpdateColorDto } from "../dto/color/color.dto";
+import { toColorDto } from "../mapper/color.mapper";
+import { colorRepository } from "../repository/color.repository";
 
 export const colorService = {
   async getColors(pagination: { skip: number; limit: number }) {
-    const [colors, total] = await colorRepository.listActive(pagination.skip, pagination.limit);
+    const [colors, total] = await colorRepository.listActive(
+      pagination.skip,
+      pagination.limit,
+    );
     return { data: colors.map(toColorDto), total };
   },
 
   async getDeletedColors(pagination: { skip: number; limit: number }) {
-    const [colors, total] = await colorRepository.listDeleted(pagination.skip, pagination.limit);
+    const [colors, total] = await colorRepository.listDeleted(
+      pagination.skip,
+      pagination.limit,
+    );
     return { data: colors.map(toColorDto), total };
   },
 
   async getColorById(id: string) {
     const color = await colorRepository.findActiveById(id);
-    if (!color) throw new AppError('Color not found', 404);
-    return { data: toColorDto(color), message: 'Color retrieved' };
+    if (!color) throw new AppError("Color not found", 404);
+    return { data: toColorDto(color), message: "Color retrieved" };
   },
 
-  async createColor(payload: unknown) {
-    const data = colorSchema.parse(payload);
+  async createColor(payload: CreateColorDto) {
+    const data = {
+      ...payload,
+      type: payload.type ?? "solid",
+    };
     const color = await colorRepository.create({
       ...data,
       type: data.type as PrismaColorType,
     });
-    return { data: toColorDto(color), message: 'Color created', statusCode: 201 };
+    return {
+      data: toColorDto(color),
+      message: "Color created",
+      statusCode: 201,
+    };
   },
 
-  async updateColor(id: string, payload: unknown) {
-    const data = colorSchema.partial().parse(payload);
+  async updateColor(id: string, payload: UpdateColorDto) {
     const existing = await colorRepository.findActiveById(id);
-    if (!existing) throw new AppError('Color not found', 404);
+    if (!existing) throw new AppError("Color not found", 404);
     const color = await colorRepository.update(id, {
-      ...data,
-      ...(data.type && { type: data.type as PrismaColorType }),
+      ...(payload.name !== undefined && { name: payload.name }),
+      ...(payload.code !== undefined && { code: payload.code }),
+      ...(payload.colors !== undefined && { colors: payload.colors }),
+      ...(payload.type !== undefined && {
+        type: payload.type as PrismaColorType,
+      }),
     });
-    return { data: toColorDto(color), message: 'Color updated' };
+    return { data: toColorDto(color), message: "Color updated" };
   },
 
   async deleteColor(id: string, deletedById: string) {
     const existing = await colorRepository.findActiveById(id);
-    if (!existing) throw new AppError('Color not found', 404);
+    if (!existing) throw new AppError("Color not found", 404);
     await colorRepository.softDelete(id, deletedById);
-    return { data: null, message: 'Color deleted' };
+    return { data: null, message: "Color deleted" };
   },
 
   async restoreColor(id: string) {
     const existing = await colorRepository.findTrashedById(id);
-    if (!existing) throw new AppError('Color not found in trash', 404);
+    if (!existing) throw new AppError("Color not found in trash", 404);
     const color = await colorRepository.restore(id);
-    return { data: toColorDto(color), message: 'Color restored' };
+    return { data: toColorDto(color), message: "Color restored" };
   },
 };
