@@ -101,6 +101,8 @@ export const authRepository = {
     refreshToken: string;
     userAgent: string;
     ip: string | undefined;
+    browserName?: string;
+    osName?: string;
     expiresAt: Date;
   }) {
     return prisma.session.create({ data });
