@@ -239,4 +239,25 @@ export const productService = {
     await productImageService.deleteProductImage(id, imageId);
     return { data: null, message: "Image deleted" };
   },
+
+  async uploadProductImages(id: string, files?: UploadedProductFile[]) {
+    await productImageService.uploadProductImages(id, files);
+    const images = await productRepository.findImagesByProductId(id);
+    return { data: images, message: "Images uploaded", statusCode: 201 };
+  },
+
+  async setProductMainImage(id: string, imageId: string) {
+    await productImageService.setProductMainImage(id, imageId);
+    const images = await productRepository.findImagesByProductId(id);
+    return { data: images, message: "Main image updated" };
+  },
+
+  async reorderProductImages(
+    id: string,
+    imageOrders: Array<{ id: string; displayOrder: number }>,
+  ) {
+    await productImageService.reorderProductImages(id, imageOrders);
+    const images = await productRepository.findImagesByProductId(id);
+    return { data: images, message: "Image order updated" };
+  },
 };

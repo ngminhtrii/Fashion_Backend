@@ -2,11 +2,11 @@ import { Router } from 'express';
 import {
   getProducts, getDeletedProducts, getProductById, getProductBySlug,
   createProduct, updateProduct, deleteProduct, restoreProduct, toggleProductStatus,
-  getProductReviews, deleteProductImage, refreshProductStockStatus,
+  getProductReviews, deleteProductImage, refreshProductStockStatus, uploadProductImages, setProductMainImage, reorderProductImages,
 } from '../controller/product.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
-import { uploadProductImages } from '../config/cloudinary';
+import { uploadProductImages as multerUploadProductImages } from '../config/cloudinary';
 import {
   validateCreateProduct,
   validateGetProductsQuery,
@@ -21,12 +21,15 @@ router.get('/deleted', authenticate, requireAdmin, getDeletedProducts);
 router.get('/slug/:slug', getProductBySlug);
 router.get('/:id', getProductById);
 router.get('/:id/reviews', getProductReviews);
-router.post('/', authenticate, requireAdmin, uploadProductImages.array('images', 10), validateCreateProduct, createProduct);
+router.post('/', authenticate, requireAdmin, multerUploadProductImages.array('images', 10), validateCreateProduct, createProduct);
 router.put('/:id', authenticate, requireAdmin, validateUpdateProduct, updateProduct);
 router.delete('/:id', authenticate, requireAdmin, deleteProduct);
 router.post('/:id/restore', authenticate, requireAdmin, restoreProduct);
 router.patch('/:id/status', authenticate, requireAdmin, validateToggleProductStatus, toggleProductStatus);
 router.post('/:id/update-stock-status', authenticate, requireAdmin, refreshProductStockStatus);
+router.post('/:id/images', authenticate, requireAdmin, multerUploadProductImages.array('images', 10), uploadProductImages);
 router.delete('/:id/images/:imageId', authenticate, requireAdmin, deleteProductImage);
+router.patch('/:id/images/:imageId/main', authenticate, requireAdmin, setProductMainImage);
+router.patch('/:id/images/reorder', authenticate, requireAdmin, reorderProductImages);
 
 export default router;

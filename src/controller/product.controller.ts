@@ -128,3 +128,46 @@ export const deleteProductImage = asyncHandler(
     successResponse(res, result.data, result.message);
   },
 );
+
+export const uploadProductImages = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const productId = readPathParam(req.params.id, "product id");
+    const files = req.files as
+      | (Express.Multer.File & { path: string; filename: string })[]
+      | undefined;
+    const result = await productService.uploadProductImages(productId, files);
+    successResponse(res, result.data, result.message, result.statusCode ?? 200);
+  },
+);
+
+export const setProductMainImage = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const productId = readPathParam(req.params.id, "product id");
+    const imageId = readPathParam(req.params.imageId, "image id");
+    const result = await productService.setProductMainImage(productId, imageId);
+    successResponse(res, result.data, result.message);
+  },
+);
+
+export const reorderProductImages = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const productId = readPathParam(req.params.id, "product id");
+    const rawOrders = Array.isArray(req.body)
+      ? req.body
+      : Array.isArray(req.body?.imageOrders)
+        ? req.body.imageOrders
+        : [];
+
+    const imageOrders = rawOrders
+      .map((item: { _id?: string; id?: string; displayOrder?: number }) => ({
+        id: item._id || item.id || "",
+        displayOrder: Number(item.displayOrder),
+      }))
+      .filter((item: { id: string; displayOrder: number }) =>
+        item.id && Number.isFinite(item.displayOrder),
+      );
+
+    const result = await productService.reorderProductImages(productId, imageOrders);
+    successResponse(res, result.data, result.message);
+  },
+);

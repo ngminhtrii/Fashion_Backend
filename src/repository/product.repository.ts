@@ -31,6 +31,14 @@ type ProductCreateData = {
   };
 };
 
+type ProductImageCreateData = {
+  productId: string;
+  url: string;
+  publicId: string;
+  isMain: boolean;
+  displayOrder: number;
+};
+
 export const productRepository = {
   /**
    * Find a product by its ID
@@ -274,5 +282,50 @@ export const productRepository = {
       where: { id: imageId },
       data: { isMain: true },
     });
+  },
+
+  findMainImage(productId: string) {
+    return prisma.productImage.findFirst({
+      where: { productId, isMain: true },
+    });
+  },
+
+  findLastImageByOrder(productId: string) {
+    return prisma.productImage.findFirst({
+      where: { productId },
+      orderBy: { displayOrder: "desc" },
+    });
+  },
+
+  createManyImages(data: ProductImageCreateData[]) {
+    return prisma.productImage.createMany({ data });
+  },
+
+  findImagesByProductId(productId: string) {
+    return prisma.productImage.findMany({
+      where: { productId },
+      orderBy: { displayOrder: "asc" },
+    });
+  },
+
+  unsetMainImages(productId: string) {
+    return prisma.productImage.updateMany({
+      where: { productId, isMain: true },
+      data: { isMain: false },
+    });
+  },
+
+  reorderImages(
+    productId: string,
+    imageOrders: Array<{ id: string; displayOrder: number }>,
+  ) {
+    return prisma.$transaction(
+      imageOrders.map((item) =>
+        prisma.productImage.updateMany({
+          where: { id: item.id, productId },
+          data: { displayOrder: item.displayOrder },
+        }),
+      ),
+    );
   },
 };
