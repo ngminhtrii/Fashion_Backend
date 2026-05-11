@@ -1,10 +1,15 @@
-import type { Prisma } from '@prisma/client';
-import prisma from '../config/database';
+import type { Prisma } from "@prisma/client";
+import prisma from "../config/database";
 
 export const categoryRepository = {
   list(where: Prisma.CategoryWhereInput, skip: number, limit: number) {
     return Promise.all([
-      prisma.category.findMany({ where, skip, take: limit, orderBy: { name: 'asc' } }),
+      prisma.category.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { name: "asc" },
+      }),
       prisma.category.count({ where }),
     ]);
   },
@@ -12,7 +17,12 @@ export const categoryRepository = {
   listDeleted(skip: number, limit: number) {
     const where: Prisma.CategoryWhereInput = { deletedAt: { not: null } };
     return Promise.all([
-      prisma.category.findMany({ where, skip, take: limit, orderBy: { deletedAt: 'desc' } }),
+      prisma.category.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { deletedAt: "desc" },
+      }),
       prisma.category.count({ where }),
     ]);
   },
@@ -37,10 +47,15 @@ export const categoryRepository = {
   },
 
   findTrashedById(id: string) {
-    return prisma.category.findFirst({ where: { id, deletedAt: { not: null } } });
+    return prisma.category.findFirst({
+      where: { id, deletedAt: { not: null } },
+    });
   },
 
   restore(id: string) {
-    return prisma.category.update({ where: { id }, data: { deletedAt: null, deletedById: null } });
+    return prisma.category.update({
+      where: { id },
+      data: { deletedAt: null, deletedById: null },
+    });
   },
 };

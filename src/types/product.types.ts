@@ -1,11 +1,16 @@
 import { Prisma } from "@prisma/client";
+import { STOCK_STATUS } from "../common/constants/product.constants";
 import {
-  productDetailInclude,
-  productListInclude,
-  productStockDetailInclude,
-  STOCK_STATUS,
-} from "../common/constants/product.constants";
+  PRODUCT_DETAIL_INCLUDE,
+  PRODUCT_LIST_INCLUDE,
+  PRODUCT_STOCK_DETAIL_INCLUDE,
+} from "../common/constants/product.prisma";
 
+/**
+ * Get products query
+ * @description The query parameters for getting products
+ * @returns GetProductsQuery
+ */
 export type GetProductsQuery = {
   category?: string;
   brand?: string;
@@ -17,23 +22,48 @@ export type GetProductsQuery = {
   includeInactive?: "true" | "false";
 };
 
+/**
+ * Product pagination
+ * @description The pagination parameters for getting products
+ * @returns ProductPagination
+ */
 export type ProductPagination = {
   skip: number;
   limit: number;
 };
 
+/**
+ * Product list item
+ * @description The product list item
+ * @returns ProductListItem
+ */
 export type ProductListItem = Prisma.ProductGetPayload<{
-  include: typeof productListInclude;
+  include: typeof PRODUCT_LIST_INCLUDE;
 }>;
 
+/**
+ * Product detail
+ * @description The product detail
+ * @returns ProductDetail
+ */
 export type ProductDetail = Prisma.ProductGetPayload<{
-  include: typeof productDetailInclude;
+  include: typeof PRODUCT_DETAIL_INCLUDE;
 }>;
 
+/**
+ * Product stock detail
+ * @description The product stock detail
+ * @returns ProductStockDetail
+ */
 export type ProductStockDetail = Prisma.ProductGetPayload<{
-  include: typeof productStockDetailInclude;
+  include: typeof PRODUCT_STOCK_DETAIL_INCLUDE;
 }>;
 
+/**
+ * Variant for summary
+ * @description The variant for summary
+ * @returns VariantForSummary
+ */
 export type VariantForSummary = {
   isActive: boolean;
   deletedAt: Date | null;
@@ -43,6 +73,11 @@ export type VariantForSummary = {
   sizes: { size: { id: string }; quantity: number }[];
 };
 
+/**
+ * Variant summary
+ * @description The variant summary
+ * @returns VariantSummary
+ */
 export type VariantSummary = {
   total: number;
   active: number;
@@ -53,9 +88,19 @@ export type VariantSummary = {
   discount: { hasDiscount: boolean; maxPercent: number };
 };
 
+/**
+ * Product stock status
+ * @description The product stock status
+ * @returns ProductStockStatus
+ */
 export type ProductStockStatus =
   (typeof STOCK_STATUS)[keyof typeof STOCK_STATUS];
 
+/**
+ * Product summary
+ * @description The product summary
+ * @returns ProductSummary
+ */
 export type ProductSummary = {
   variantSummary: VariantSummary;
   totalQuantity: number;

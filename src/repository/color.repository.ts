@@ -1,11 +1,16 @@
-import type { Prisma } from '@prisma/client';
-import prisma from '../config/database';
+import type { Prisma } from "@prisma/client";
+import prisma from "../config/database";
 
 export const colorRepository = {
   listActive(skip: number, limit: number) {
     const where: Prisma.ColorWhereInput = { deletedAt: null };
     return Promise.all([
-      prisma.color.findMany({ where, skip, take: limit, orderBy: { name: 'asc' } }),
+      prisma.color.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { name: "asc" },
+      }),
       prisma.color.count({ where }),
     ]);
   },
@@ -13,7 +18,12 @@ export const colorRepository = {
   listDeleted(skip: number, limit: number) {
     const where: Prisma.ColorWhereInput = { deletedAt: { not: null } };
     return Promise.all([
-      prisma.color.findMany({ where, skip, take: limit, orderBy: { deletedAt: 'desc' } }),
+      prisma.color.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { deletedAt: "desc" },
+      }),
       prisma.color.count({ where }),
     ]);
   },
@@ -42,6 +52,9 @@ export const colorRepository = {
   },
 
   restore(id: string) {
-    return prisma.color.update({ where: { id }, data: { deletedAt: null, deletedById: null } });
+    return prisma.color.update({
+      where: { id },
+      data: { deletedAt: null, deletedById: null },
+    });
   },
 };

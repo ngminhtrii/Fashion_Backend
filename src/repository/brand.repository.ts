@@ -1,10 +1,15 @@
-import type { Prisma } from '@prisma/client';
-import prisma from '../config/database';
+import type { Prisma } from "@prisma/client";
+import prisma from "../config/database";
 
 export const brandRepository = {
   listActive(where: Prisma.BrandWhereInput, skip: number, limit: number) {
     return Promise.all([
-      prisma.brand.findMany({ where, skip, take: limit, orderBy: { name: 'asc' } }),
+      prisma.brand.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { name: "asc" },
+      }),
       prisma.brand.count({ where }),
     ]);
   },
@@ -12,7 +17,12 @@ export const brandRepository = {
   listDeleted(skip: number, limit: number) {
     const where: Prisma.BrandWhereInput = { deletedAt: { not: null } };
     return Promise.all([
-      prisma.brand.findMany({ where, skip, take: limit, orderBy: { deletedAt: 'desc' } }),
+      prisma.brand.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { deletedAt: "desc" },
+      }),
       prisma.brand.count({ where }),
     ]);
   },
@@ -41,6 +51,9 @@ export const brandRepository = {
   },
 
   restore(id: string) {
-    return prisma.brand.update({ where: { id }, data: { deletedAt: null, deletedById: null } });
+    return prisma.brand.update({
+      where: { id },
+      data: { deletedAt: null, deletedById: null },
+    });
   },
 };
