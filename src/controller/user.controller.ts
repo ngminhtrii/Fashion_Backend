@@ -205,7 +205,7 @@ export const createReview = async (req: AuthRequest, res: Response, next: NextFu
     const userId = req.user!.id;
 
     const orderItem = await prisma.orderItem.findFirst({
-      where: { id: orderItemId, order: { userId, status: 'delivered' } },
+      where: { id: orderItemId, order: { userId, status: 'completed' } },
     });
     if (!orderItem) { errorResponse(res, 'Order item not found or not eligible for review', 400); return; }
 
@@ -328,7 +328,7 @@ export const getReviewableProducts = async (req: AuthRequest, res: Response, nex
 
     const deliveredItems = await prisma.orderItem.findMany({
       where: {
-        order: { userId, status: 'delivered' },
+        order: { userId, status: 'completed' },
         review: null,
       },
       include: {

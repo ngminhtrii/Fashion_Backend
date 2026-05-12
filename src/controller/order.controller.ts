@@ -7,6 +7,10 @@ import {
   cancelOrderBodySchema,
   updateOrderStatusBodySchema,
   processCancelRequestBodySchema,
+  confirmOrderBodySchema,
+  updateShippingStatusBodySchema,
+  markDeliveryFailedBodySchema,
+  refundOrderBodySchema,
 } from "../dto/order/order.schemas";
 import {
   successResponse,
@@ -15,6 +19,21 @@ import {
 } from "../common/utils/response";
 import { getPaginationParams } from "../common/utils/pagination";
 import { readPathParam, firstQueryString } from "../common/utils/request";
+
+const resolveClientIp = (req: Request): string => {
+  const forwarded = req.headers["x-forwarded-for"];
+  const fromForwarded =
+    typeof forwarded === "string"
+      ? forwarded.split(",")[0]?.trim()
+      : Array.isArray(forwarded)
+        ? forwarded[0]?.split(",")[0]?.trim()
+        : undefined;
+  const rawIp = fromForwarded || req.ip || req.socket.remoteAddress || "127.0.0.1";
+  // VNPay works more reliably with IPv4 literals.
+  if (rawIp === "::1" || rawIp === "0:0:0:0:0:0:0:1") return "127.0.0.1";
+  if (rawIp.startsWith("::ffff:")) return rawIp.slice(7);
+  return rawIp;
+};
 
 export const getOrders = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
@@ -26,6 +45,7 @@ export const getOrders = asyncHandler(
       limit,
       status: firstQueryString(req.query.status),
       paymentStatus: firstQueryString(req.query.paymentStatus),
+      shippingStatus: firstQueryString(req.query.shippingStatus),
       search: firstQueryString(req.query.search),
     });
     paginatedResponse(res, orders, buildPagination(page, limit, total));
@@ -35,8 +55,12 @@ export const getOrders = asyncHandler(
 export const createOrder = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const body = createOrderSchema.parse(req.body);
-    const fullOrder = await orderService.createOrder(req.user!.id, body);
-    successResponse(res, fullOrder, "Order created", 201);
+    const payload = await orderService.createOrder(
+      req.user!.id,
+      body,
+      resolveClientIp(req),
+    );
+    successResponse(res, payload, "Order created", 201);
   },
 );
 
@@ -81,6 +105,51 @@ export const updateOrderStatus = asyncHandler(
   },
 );
 
+export const confirmOrder = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { note } = confirmOrderBodySchema.parse(req.body);
+    await orderService.confirmOrder(id, req.user!.id, note);
+    successResponse(res, null, "Order confirmed");
+  },
+);
+
+export const patchShippingStatus = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { status, note } = updateShippingStatusBodySchema.parse(req.body);
+    await orderService.updateShippingStatus(id, req.user!.id, status, note);
+    successResponse(res, null, "Shipping status updated");
+  },
+);
+
+export const markDelivered = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { note } = confirmOrderBodySchema.parse(req.body);
+    await orderService.markDelivered(id, req.user!.id, note);
+    successResponse(res, null, "Order marked delivered");
+  },
+);
+
+export const markDeliveryFailed = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { note } = markDeliveryFailedBodySchema.parse(req.body);
+    await orderService.markDeliveryFailed(id, req.user!.id, note);
+    successResponse(res, null, "Delivery marked failed");
+  },
+);
+
+export const refundOrder = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { partial, note } = refundOrderBodySchema.parse(req.body);
+    await orderService.refundOrder(id, req.user!.id, partial, note);
+    successResponse(res, null, "Refund recorded");
+  },
+);
+
 export const getCancelRequests = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const { page, limit, skip } = getPaginationParams(req);
@@ -113,6 +182,7 @@ export const repayOrder = asyncHandler(
     const paymentUrl = await orderService.buildRepayPaymentUrl(
       id,
       req.user!.id,
+      resolveClientIp(req),
     );
     successResponse(res, { paymentUrl }, "Payment URL generated");
   },

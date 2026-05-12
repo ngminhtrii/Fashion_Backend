@@ -15,7 +15,7 @@ export const getOverview = async (_req: Request, res: Response, next: NextFuncti
       prisma.user.count({ where: { role: 'user' } }),
       prisma.order.count({ where: { status: { not: 'cancelled' } } }),
       prisma.order.aggregate({
-        where: { status: 'delivered', paymentStatus: 'paid' },
+        where: { status: 'completed', paymentStatus: 'paid' },
         _sum: { totalAfterDiscountAndShipping: true },
       }),
       prisma.$queryRaw<{ total: bigint }[]>`
@@ -23,7 +23,7 @@ export const getOverview = async (_req: Request, res: Response, next: NextFuncti
         FROM "order_item" oi
         JOIN "variant" v ON oi.variant_id = v.variant_id
         JOIN "order" o ON oi.order_id = o.order_id
-        WHERE o.status = 'delivered' AND o.payment_status = 'paid'
+        WHERE o.status = 'completed' AND o.payment_status = 'paid'
       `,
     ]);
 
@@ -56,7 +56,7 @@ export const getDailyRevenue = async (req: Request, res: Response, next: NextFun
         COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
         COUNT(*) AS orders
       FROM "order"
-      WHERE status = 'delivered'
+      WHERE status = 'completed'
         AND payment_status = 'paid'
         AND created_at >= ${start}
         AND created_at <= ${end}
@@ -84,7 +84,7 @@ export const getMonthlyRevenue = async (req: Request, res: Response, next: NextF
         COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
         COUNT(*) AS orders
       FROM "order"
-      WHERE status = 'delivered'
+      WHERE status = 'completed'
         AND payment_status = 'paid'
         AND EXTRACT(YEAR FROM created_at) = ${year}
       GROUP BY EXTRACT(MONTH FROM created_at)
@@ -126,7 +126,7 @@ export const getTopSellingProducts = async (req: Request, res: Response, next: N
       JOIN "variant" v ON oi.variant_id = v.variant_id
       JOIN "product" p ON v.product_id = p.product_id
       JOIN "order" o ON oi.order_id = o.order_id
-      WHERE o.status = 'delivered'
+      WHERE o.status = 'completed'
         AND o.created_at >= ${start}
         AND o.created_at <= ${end}
       GROUP BY p.product_id, p.name

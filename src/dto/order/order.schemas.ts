@@ -12,7 +12,32 @@ export const cancelOrderBodySchema = z.object({
 });
 
 export const updateOrderStatusBodySchema = z.object({
-  status: z.enum(['confirmed', 'shipping', 'delivered']),
+  status: z.enum(["confirmed", "shipping", "delivered"]),
+  note: z.string().optional(),
+});
+
+export const confirmOrderBodySchema = z.object({
+  note: z.string().optional(),
+});
+
+export const updateShippingStatusBodySchema = z.object({
+  status: z.enum([
+    "pending",
+    "packing",
+    "shipping",
+    "delivered",
+    "delivery_failed",
+    "returned",
+  ]),
+  note: z.string().optional(),
+});
+
+export const markDeliveryFailedBodySchema = z.object({
+  note: z.string().optional(),
+});
+
+export const refundOrderBodySchema = z.object({
+  partial: z.boolean().optional().default(false),
   note: z.string().optional(),
 });
 

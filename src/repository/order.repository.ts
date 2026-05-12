@@ -114,6 +114,7 @@ export const orderRepository = {
         },
         statusHistory: { orderBy: { updatedAt: "asc" } },
         paymentHistory: { orderBy: { updatedAt: "asc" } },
+        paymentTransactions: { orderBy: { createdAt: "desc" } },
         cancelRequest: true,
         user: isAdmin
           ? { select: { id: true, name: true, email: true, phone: true } }
@@ -197,7 +198,10 @@ export const orderRepository = {
         id,
         userId,
         paymentMethod: "vnpay",
-        paymentStatus: "failed",
+        OR: [
+          { paymentStatus: "failed", status: "cancelled" },
+          { paymentStatus: "pending", status: "pending" },
+        ],
       },
     });
   },
@@ -279,6 +283,7 @@ export const orderRepository = {
           },
         },
         statusHistory: true,
+        paymentTransactions: { orderBy: { createdAt: "desc" } },
       },
     });
   },
@@ -378,6 +383,28 @@ export const orderRepository = {
       prisma.order.update({ where: { id: orderId }, data: paymentUpdate }),
       prisma.orderPaymentHistory.create({ data: historyData }),
     ]);
+  },
+
+  createPaymentTransaction(
+    tx: Prisma.TransactionClient,
+    data: Prisma.PaymentTransactionUncheckedCreateInput,
+  ) {
+    return tx.paymentTransaction.create({ data });
+  },
+
+  updatePaymentTransaction(
+    tx: Prisma.TransactionClient,
+    id: string,
+    data: Prisma.PaymentTransactionUpdateInput,
+  ) {
+    return tx.paymentTransaction.update({ where: { id }, data });
+  },
+
+  findLatestPendingVnpayTransaction(orderId: string) {
+    return prisma.paymentTransaction.findFirst({
+      where: { orderId, gateway: "vnpay", status: "pending" },
+      orderBy: { createdAt: "desc" },
+    });
   },
 
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {

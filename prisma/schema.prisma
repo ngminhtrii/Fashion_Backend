@@ -30,12 +30,15 @@ enum ColorType {
   half
 }
 
+/// Order lifecycle (fulfillment / business), separate from payment and carrier state.
 enum OrderStatus {
   pending
   confirmed
+  processing
   shipping
-  delivered
+  completed
   cancelled
+  refunded
 }
 
 enum PaymentMethod {
@@ -43,10 +46,36 @@ enum PaymentMethod {
   vnpay
 }
 
+/// Gateway settlement state — not the same as order fulfillment.
 enum PaymentStatus {
   pending
+  unpaid
   paid
   failed
+  refunded
+  partial_refund
+}
+
+/// Carrier / warehouse fulfillment — independent from payment (COD is paid on delivery).
+enum ShippingStatus {
+  pending
+  packing
+  shipping
+  delivered
+  delivery_failed
+  returned
+}
+
+enum PaymentGateway {
+  vnpay
+}
+
+/// One row per payment attempt (audit, IPN idempotency, reconciliation).
+enum PaymentTransactionStatus {
+  pending
+  succeeded
+  failed
+  refunded
 }
 
 enum CouponType {
@@ -374,6 +403,7 @@ model Order {
   discount                      Decimal       @db.Decimal(12, 0) @default(0)
   totalAfterDiscountAndShipping Decimal       @db.Decimal(12, 0) @map("total_after_discount_and_shipping")
   status                        OrderStatus   @default(pending)
+  shippingStatus                ShippingStatus @default(pending) @map("shipping_status")
   inventoryDeducted             Boolean       @default(false) @map("inventory_deducted")
   couponId                      String?       @map("coupon_id")
   couponCode                    String?       @map("coupon_code")
@@ -381,7 +411,7 @@ model Order {
   couponValue                   Decimal?      @db.Decimal(12, 0) @map("coupon_value")
   couponMaxDiscount             Decimal?      @db.Decimal(12, 0) @map("coupon_max_discount")
   paymentMethod                 PaymentMethod @map("payment_method")
-  paymentStatus                 PaymentStatus @default(pending) @map("payment_status")
+  paymentStatus                 PaymentStatus @default(unpaid) @map("payment_status")
   paymentTransactionId          String?       @map("payment_transaction_id")
   paidAt                        DateTime?
   hasCancelRequest              Boolean       @default(false) @map("has_cancel_request")
@@ -393,13 +423,15 @@ model Order {
   createdAt                     DateTime      @default(now()) @map("created_at")
   updatedAt                     DateTime      @updatedAt @map("updated_at")
 
-  items          OrderItem[]
-  statusHistory  OrderStatusHistory[]
-  paymentHistory OrderPaymentHistory[]
-  cancelRequest  CancelRequest?
+  items                OrderItem[]
+  statusHistory        OrderStatusHistory[]
+  paymentHistory       OrderPaymentHistory[]
+  paymentTransactions  PaymentTransaction[]
+  cancelRequest        CancelRequest?
 
   @@index([userId, createdAt])
   @@index([status])
+  @@index([shippingStatus])
   @@index([paymentStatus])
   @@index([createdAt])
   @@map("order")
@@ -451,6 +483,23 @@ model OrderPaymentHistory {
 
   @@index([orderId])
   @@map("order_payment_history")
+}
+
+model PaymentTransaction {
+  id              String                   @id @default(uuid()) @map("payment_transaction_id")
+  orderId         String                   @map("order_id")
+  order           Order                    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  gateway         PaymentGateway
+  transactionNo   String?                  @map("transaction_no")
+  amount          Decimal                  @db.Decimal(12, 0)
+  status          PaymentTransactionStatus @default(pending)
+  responseCode    String?                  @map("response_code")
+  rawResponse     Json?                    @map("raw_response")
+  createdAt       DateTime                 @default(now()) @map("created_at")
+
+  @@index([orderId])
+  @@index([gateway, status])
+  @@map("payment_transaction")
 }
 
 model CancelRequest {
