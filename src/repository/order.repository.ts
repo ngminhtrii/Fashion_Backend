@@ -163,9 +163,21 @@ export const orderRepository = {
             code: true,
             status: true,
             totalAfterDiscountAndShipping: true,
+            paymentMethod: true,
+            paymentStatus: true,
+            createdAt: true,
+            user: { select: { name: true, email: true } },
           },
         },
-        user: { select: { id: true, name: true, email: true } },
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            avatarUrl: true,
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
     });

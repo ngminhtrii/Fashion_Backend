@@ -25,7 +25,15 @@ export const orderService = {
       where.paymentStatus = params.paymentStatus as PaymentStatus;
     }
     if (params.search && isAdmin) {
-      where.code = { contains: params.search, mode: "insensitive" };
+      const q = params.search.trim();
+      if (q) {
+        where.OR = [
+          { code: { contains: q, mode: "insensitive" } },
+          { user: { name: { contains: q, mode: "insensitive" } } },
+          { user: { email: { contains: q, mode: "insensitive" } } },
+          { shippingPhone: { contains: q, mode: "insensitive" } },
+        ];
+      }
     }
 
     const [orders, total] = await Promise.all([
