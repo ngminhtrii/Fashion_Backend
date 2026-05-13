@@ -1,61 +1,145 @@
-import { Request, Response, NextFunction } from 'express';
-import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
-import prisma from '../config/database';
-import { readPathParam } from '../common/utils/request';
-import { successResponse, errorResponse, paginatedResponse, buildPagination } from '../common/utils/response';
-import { getPaginationParams } from '../common/utils/pagination';
-import { AuthRequest } from '../middleware/auth.middleware';
+import { Request, Response, NextFunction } from "express";
+import { z } from "zod";
+import type { Prisma } from "@prisma/client";
+import prisma from "../config/database";
+import { readPathParam } from "../common/utils/request";
+import {
+  successResponse,
+  errorResponse,
+  paginatedResponse,
+  buildPagination,
+} from "../common/utils/response";
+import { getPaginationParams } from "../common/utils/pagination";
+import { AuthRequest } from "../middleware/auth.middleware";
 
-export const getCoupons = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const getCoupons = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
     const { page, limit, skip } = getPaginationParams(req);
-    const isAdmin = req.user?.role === 'admin';
+    const isAdmin = req.user?.role === "admin";
 
     const where = isAdmin
       ? {}
-      : { status: 'active' as const, isPublic: true, startDate: { lte: new Date() }, endDate: { gte: new Date() } };
+      : {
+          status: "active" as const,
+          isPublic: true,
+          startDate: { lte: new Date() },
+          endDate: { gte: new Date() },
+        };
 
     const [coupons, total] = await Promise.all([
       prisma.coupon.findMany({
         where,
-        skip, take: limit,
-        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        orderBy: { createdAt: "desc" },
       }),
       prisma.coupon.count({ where }),
     ]);
 
     paginatedResponse(res, coupons, buildPagination(page, limit, total));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const getCouponById = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+/** Public catalog: no auth; only active, public, in-date coupons. */
+export const getPublicCoupons = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
-    const coupon = await prisma.coupon.findUnique({ where: { id: readPathParam(req.params.id, 'coupon id') } });
-    if (!coupon) { errorResponse(res, 'Coupon not found', 404); return; }
-    successResponse(res, coupon, 'Coupon retrieved');
-  } catch (err) { next(err); }
+    const { page, limit, skip } = getPaginationParams(req);
+    const typeParam = req.query.type as string | undefined;
+    const typeFilter =
+      typeParam === "percent" || typeParam === "fixed" ? typeParam : undefined;
+
+    const where = {
+      status: "active" as const,
+      isPublic: true,
+      startDate: { lte: new Date() },
+      endDate: { gte: new Date() },
+      ...(typeFilter ? { type: typeFilter as "percent" | "fixed" } : {}),
+    };
+
+    const [coupons, total] = await Promise.all([
+      prisma.coupon.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.coupon.count({ where }),
+    ]);
+
+    paginatedResponse(res, coupons, buildPagination(page, limit, total));
+  } catch (err) {
+    next(err);
+  }
 };
 
-const couponSchema = z.object({
+export const getCouponById = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const coupon = await prisma.coupon.findUnique({
+      where: { id: readPathParam(req.params.id, "coupon id") },
+    });
+    if (!coupon) {
+      errorResponse(res, "Coupon not found", 404);
+      return;
+    }
+    successResponse(res, coupon, "Coupon retrieved");
+  } catch (err) {
+    next(err);
+  }
+};
+
+const dateLike = z
+  .string()
+  .min(1)
+  .refine((s) => !Number.isNaN(new Date(s).getTime()), "Invalid date");
+
+const couponFields = {
   code: z.string().min(3).max(50).toUpperCase(),
   description: z.string().min(5),
-  type: z.enum(['percent', 'fixed']),
+  type: z.enum(["percent", "fixed"]),
   value: z.number().positive(),
-  maxDiscount: z.number().positive().optional(),
+  maxDiscount: z.number().nonnegative().optional(),
   minOrderValue: z.number().min(0),
-  startDate: z.string().datetime(),
-  endDate: z.string().datetime(),
+  startDate: dateLike,
+  endDate: dateLike,
   maxUses: z.number().int().positive().optional(),
   isPublic: z.boolean().optional().default(true),
+};
+
+const couponCreateSchema = z.object(couponFields);
+
+const couponUpdateSchema = couponCreateSchema.partial().extend({
+  status: z.enum(["active", "inactive", "expired", "archived"]).optional(),
 });
 
-export const createCoupon = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const createCoupon = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
-    const data = couponSchema.parse(req.body);
+    const data = couponCreateSchema.parse(req.body);
 
-    const existing = await prisma.coupon.findUnique({ where: { code: data.code } });
-    if (existing) { errorResponse(res, 'Coupon code already exists', 409); return; }
+    const existing = await prisma.coupon.findUnique({
+      where: { code: data.code },
+    });
+    if (existing) {
+      errorResponse(res, "Coupon code already exists", 409);
+      return;
+    }
 
     const coupon = await prisma.coupon.create({
       data: {
@@ -72,17 +156,26 @@ export const createCoupon = async (req: AuthRequest, res: Response, next: NextFu
       },
     });
 
-    successResponse(res, coupon, 'Coupon created', 201);
-  } catch (err) { next(err); }
+    successResponse(res, coupon, "Coupon created", 201);
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const updateCoupon = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const updateCoupon = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
-    const id = readPathParam(req.params.id, 'coupon id');
-    const data = couponSchema.partial().parse(req.body);
+    const id = readPathParam(req.params.id, "coupon id");
+    const data = couponUpdateSchema.parse(req.body);
 
     const existing = await prisma.coupon.findUnique({ where: { id } });
-    if (!existing) { errorResponse(res, 'Coupon not found', 404); return; }
+    if (!existing) {
+      errorResponse(res, "Coupon not found", 404);
+      return;
+    }
 
     const patch: Prisma.CouponUpdateInput = {};
     if (data.code !== undefined) patch.code = data.code;
@@ -90,10 +183,13 @@ export const updateCoupon = async (req: AuthRequest, res: Response, next: NextFu
     if (data.type !== undefined) patch.type = data.type;
     if (data.value !== undefined) patch.value = data.value;
     if (data.maxDiscount !== undefined) patch.maxDiscount = data.maxDiscount;
-    if (data.minOrderValue !== undefined) patch.minOrderValue = data.minOrderValue;
+    if (data.minOrderValue !== undefined)
+      patch.minOrderValue = data.minOrderValue;
     if (data.maxUses !== undefined) patch.maxUses = data.maxUses;
     if (data.isPublic !== undefined) patch.isPublic = data.isPublic;
-    if (data.startDate !== undefined) patch.startDate = new Date(data.startDate);
+    if (data.status !== undefined) patch.status = data.status;
+    if (data.startDate !== undefined)
+      patch.startDate = new Date(data.startDate);
     if (data.endDate !== undefined) patch.endDate = new Date(data.endDate);
 
     const coupon = await prisma.coupon.update({
@@ -101,79 +197,124 @@ export const updateCoupon = async (req: AuthRequest, res: Response, next: NextFu
       data: patch,
     });
 
-    successResponse(res, coupon, 'Coupon updated');
-  } catch (err) { next(err); }
+    successResponse(res, coupon, "Coupon updated");
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const deleteCoupon = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const deleteCoupon = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
-    const id = readPathParam(req.params.id, 'coupon id');
+    const id = readPathParam(req.params.id, "coupon id");
     const existing = await prisma.coupon.findUnique({ where: { id } });
-    if (!existing) { errorResponse(res, 'Coupon not found', 404); return; }
+    if (!existing) {
+      errorResponse(res, "Coupon not found", 404);
+      return;
+    }
 
-    await prisma.coupon.update({ where: { id }, data: { status: 'archived' } });
-    successResponse(res, null, 'Coupon archived');
-  } catch (err) { next(err); }
+    await prisma.coupon.update({ where: { id }, data: { status: "archived" } });
+    successResponse(res, null, "Coupon archived");
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const collectCoupon = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const collectCoupon = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
     const { code } = z.object({ code: z.string() }).parse(req.body);
     const userId = req.user!.id;
 
     const coupon = await prisma.coupon.findFirst({
-      where: { code: code.toUpperCase(), status: 'active', isPublic: true, startDate: { lte: new Date() }, endDate: { gte: new Date() } },
+      where: {
+        code: code.toUpperCase(),
+        status: "active",
+        isPublic: true,
+        startDate: { lte: new Date() },
+        endDate: { gte: new Date() },
+      },
     });
 
-    if (!coupon) { errorResponse(res, 'Coupon not found or not available', 404); return; }
+    if (!coupon) {
+      errorResponse(res, "Coupon not found or not available", 404);
+      return;
+    }
 
     const existing = await prisma.userCoupon.findUnique({
       where: { userId_couponId: { userId, couponId: coupon.id } },
     });
 
-    if (existing) { errorResponse(res, 'You have already collected this coupon', 409); return; }
+    if (existing) {
+      errorResponse(res, "You have already collected this coupon", 409);
+      return;
+    }
 
     const userCoupon = await prisma.userCoupon.create({
       data: { userId, couponId: coupon.id },
       include: { coupon: true },
     });
 
-    successResponse(res, userCoupon, 'Coupon collected', 201);
-  } catch (err) { next(err); }
+    successResponse(res, userCoupon, "Coupon collected", 201);
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const getMyCoupons = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const getMyCoupons = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
     const { page, limit, skip } = getPaginationParams(req);
 
     const [userCoupons, total] = await Promise.all([
       prisma.userCoupon.findMany({
         where: { userId: req.user!.id },
-        skip, take: limit,
+        skip,
+        take: limit,
         include: { coupon: true },
-        orderBy: { collectedAt: 'desc' },
+        orderBy: { collectedAt: "desc" },
       }),
       prisma.userCoupon.count({ where: { userId: req.user!.id } }),
     ]);
 
     paginatedResponse(res, userCoupons, buildPagination(page, limit, total));
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const validateCoupon = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
+export const validateCoupon = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
-    const { code, orderValue } = z.object({ code: z.string(), orderValue: z.number().positive() }).parse(req.body);
+    const { code, orderValue } = z
+      .object({ code: z.string(), orderValue: z.number().positive() })
+      .parse(req.body);
 
     const coupon = await prisma.coupon.findFirst({
       where: {
         code: code.toUpperCase(),
-        status: 'active',
+        status: "active",
         startDate: { lte: new Date() },
         endDate: { gte: new Date() },
       },
     });
 
-    if (!coupon) { errorResponse(res, 'Invalid or expired coupon', 400); return; }
+    if (!coupon) {
+      errorResponse(res, "Invalid or expired coupon", 400);
+      return;
+    }
 
     if (Number(coupon.minOrderValue) > orderValue) {
       errorResponse(res, `Minimum order value is ${coupon.minOrderValue}`, 400);
@@ -181,19 +322,22 @@ export const validateCoupon = async (req: AuthRequest, res: Response, next: Next
     }
 
     if (coupon.maxUses && coupon.currentUses >= coupon.maxUses) {
-      errorResponse(res, 'Coupon has reached its usage limit', 400);
+      errorResponse(res, "Coupon has reached its usage limit", 400);
       return;
     }
 
     let discount = 0;
-    if (coupon.type === 'percent') {
+    if (coupon.type === "percent") {
       discount = (orderValue * Number(coupon.value)) / 100;
-      if (coupon.maxDiscount) discount = Math.min(discount, Number(coupon.maxDiscount));
+      if (coupon.maxDiscount)
+        discount = Math.min(discount, Number(coupon.maxDiscount));
     } else {
       discount = Number(coupon.value);
     }
     discount = Math.min(discount, orderValue);
 
-    successResponse(res, { coupon, discount }, 'Coupon is valid');
-  } catch (err) { next(err); }
+    successResponse(res, { coupon, discount }, "Coupon is valid");
+  } catch (err) {
+    next(err);
+  }
 };
