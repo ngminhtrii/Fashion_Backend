@@ -14,6 +14,8 @@ import couponRoutes from './coupon.routes';
 import reviewRoutes from './review.routes';
 import wishlistRoutes from './wishlist.routes';
 import dashboardRoutes from './dashboard.routes';
+import homepageSettingRoutes from './homepage-setting.routes';
+import adminUploadRoutes from './admin-upload.routes';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
 
@@ -24,6 +26,7 @@ router.use('/users', userRoutes);
 router.use('/images', imageRoutes);
 router.use('/brands', brandRoutes);
 router.use('/categories', categoryRoutes);
+router.use('/homepage-settings', homepageSettingRoutes);
 router.use('/colors', colorRoutes);
 router.use('/sizes', sizeRoutes);
 router.use('/products', productRoutes);
@@ -35,5 +38,6 @@ router.use('/coupons', couponRoutes);
 router.use('/reviews', reviewRoutes);
 router.use('/wishlist', wishlistRoutes);
 router.use('/admin/dashboard', dashboardRoutes);
+router.use('/admin', authenticate, requireAdmin, adminUploadRoutes);
 
 export default router;

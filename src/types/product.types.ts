@@ -13,12 +13,13 @@ import {
  */
 export type GetProductsQuery = {
   category?: string;
+  categorySlug?: string;
   brand?: string;
   search?: string;
   minPrice?: string;
   maxPrice?: string;
   stockStatus?: "in_stock" | "low_stock" | "out_of_stock";
-  sort?: "price_asc" | "newest" | "rating";
+  sort?: "price_asc" | "price_desc" | "newest" | "rating";
   includeInactive?: "true" | "false";
 };
 

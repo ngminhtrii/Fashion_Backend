@@ -15,6 +15,9 @@ import {
 import { productRepository } from "../../repository/product.repository";
 import { productStockService } from "./product-stock.service";
 import { GetProductsQuery, ProductPagination } from "../../types/product.types";
+import { PRODUCT_SORT } from "../../common/constants/product.constants";
+
+const PRICE_SORT_FETCH_CAP = 2000;
 
 type UploadedProductFile = Express.Multer.File & {
   path: string;
@@ -39,9 +42,17 @@ export const productService = {
     const where = buildProductWhere(normalizedQuery);
     const orderBy = buildProductOrderBy(normalizedQuery.sortVal);
 
+    const isPriceSort =
+      normalizedQuery.sortVal === PRODUCT_SORT.PRICE_ASC ||
+      normalizedQuery.sortVal === PRODUCT_SORT.PRICE_DESC;
+
+    const listPagination = isPriceSort
+      ? { skip: 0, limit: PRICE_SORT_FETCH_CAP }
+      : pagination;
+
     const [products, total] = await productRepository.findMany(
       where,
-      pagination,
+      listPagination,
       orderBy,
     );
 
@@ -73,6 +84,21 @@ export const productService = {
       result = result.filter(
         (product) => product.stockStatus === normalizedQuery.stockStatusVal,
       );
+    }
+
+    if (isPriceSort) {
+      const dir = normalizedQuery.sortVal === PRODUCT_SORT.PRICE_ASC ? 1 : -1;
+      result.sort((a, b) => {
+        const minA = a.variantSummary?.priceRange?.min ?? 0;
+        const minB = b.variantSummary?.priceRange?.min ?? 0;
+        return (minA - minB) * dir;
+      });
+      const filteredTotal = result.length;
+      result = result.slice(
+        pagination.skip,
+        pagination.skip + pagination.limit,
+      );
+      return { data: result, total: filteredTotal };
     }
 
     return { data: result, total };

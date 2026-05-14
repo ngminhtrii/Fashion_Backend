@@ -24,7 +24,7 @@ const validateBrandDto =
   ) =>
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const dto = plainToInstance(dtoClass, req.body);
+      const dto = plainToInstance(dtoClass as never, req.body) as object;
       const errors = await validate(dto, { skipMissingProperties });
       if (errors.length > 0) {
         res.status(400).json({

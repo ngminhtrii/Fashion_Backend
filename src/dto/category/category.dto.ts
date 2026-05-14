@@ -38,6 +38,21 @@ export class UpdateCategoryDto {
   @IsString()
   @MaxLength(500)
   description?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  bannerTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  bannerSubtitle?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  bannerImageUrl?: string;
 }
 
 export class ToggleCategoryStatusDto {

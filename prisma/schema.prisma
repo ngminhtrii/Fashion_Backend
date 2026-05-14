@@ -197,16 +197,19 @@ model Brand {
 }
 
 model Category {
-  id          String       @id @default(dbgenerated("nextval('category_id_seq'::regclass)::text")) @map("category_id")
-  name        String
-  slug        String       @unique
-  type        CategoryType
-  description String?
-  isActive    Boolean      @default(true) @map("is_active")
-  deletedAt   DateTime?    @map("deleted_at")
-  deletedById String?      @map("deleted_by_id")
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
+  id               String       @id @default(dbgenerated("nextval('category_id_seq'::regclass)::text")) @map("category_id")
+  name             String
+  slug             String       @unique
+  type             CategoryType
+  description      String?
+  bannerTitle      String?      @map("banner_title")
+  bannerSubtitle   String?      @map("banner_subtitle")
+  bannerImageUrl   String?      @map("banner_image_url")
+  isActive         Boolean      @default(true) @map("is_active")
+  deletedAt        DateTime?    @map("deleted_at")
+  deletedById      String?      @map("deleted_by_id")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
 
   products Product[]
 
@@ -214,6 +217,22 @@ model Category {
   @@index([isActive])
   @@index([deletedAt])
   @@map("category")
+}
+
+/// Single-row storefront homepage hero / side banners (id is always `default`).
+model HomepageSetting {
+  id              String   @id @default("default") @map("homepage_setting_id")
+  heroTitle       String   @default("") @map("hero_title")
+  heroSubtitle    String   @default("") @map("hero_subtitle")
+  heroImageUrl    String   @default("") @map("hero_image_url")
+  heroButtonText  String   @default("") @map("hero_button_text")
+  heroButtonLink  String   @default("") @map("hero_button_link")
+  sideTitle       String   @default("") @map("side_title")
+  sideSubtitle    String   @default("") @map("side_subtitle")
+  sideImageUrl    String   @default("") @map("side_image_url")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("homepage_setting")
 }
 
 model Color {

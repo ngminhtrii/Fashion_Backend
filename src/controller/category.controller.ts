@@ -30,6 +30,12 @@ export const getCategoryById = asyncHandler(async (req: Request, res: Response):
   successResponse(res, result.data, result.message);
 });
 
+export const getCategoryBySlug = asyncHandler(async (req: Request, res: Response): Promise<void> => {
+  const slug = readPathParam(req.params.slug, 'slug');
+  const result = await categoryService.getCategoryBySlug(slug);
+  successResponse(res, result.data, result.message);
+});
+
 export const createCategory = asyncHandler(async (req: AuthRequest, res: Response): Promise<void> => {
   const result = await categoryService.createCategory(req.body);
   successResponse(res, result.data, result.message, result.statusCode ?? 200);

@@ -59,3 +59,12 @@ export const uploadVariantImages = multer({
     else cb(new Error('Only image files are allowed'));
   },
 });
+
+export const uploadSiteBanner = multer({
+  storage: createCloudinaryStorage('site-banners'),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) cb(null, true);
+    else cb(new Error('Only image files are allowed'));
+  },
+});

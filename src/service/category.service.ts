@@ -34,6 +34,12 @@ export const categoryService = {
     return { data: toCategoryDto(category), message: 'Category retrieved' };
   },
 
+  async getCategoryBySlug(slug: string) {
+    const category = await categoryRepository.findActiveBySlug(slug);
+    if (!category) throw new AppError('Category not found', 404);
+    return { data: toCategoryDto(category), message: 'Category retrieved' };
+  },
+
   async createCategory(payload: CreateCategoryDto) {
     const data = payload;
     const slug = await generateUniqueSlug(data.name, 'category');
@@ -59,6 +65,13 @@ export const categoryService = {
       ...data,
       slug,
       ...(data.type && { type: data.type as PrismaCategoryType }),
+      ...(data.bannerTitle !== undefined && { bannerTitle: data.bannerTitle }),
+      ...(data.bannerSubtitle !== undefined && {
+        bannerSubtitle: data.bannerSubtitle,
+      }),
+      ...(data.bannerImageUrl !== undefined && {
+        bannerImageUrl: data.bannerImageUrl,
+      }),
     });
     return { data: toCategoryDto(category), message: 'Category updated' };
   },

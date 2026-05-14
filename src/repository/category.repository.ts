@@ -31,6 +31,12 @@ export const categoryRepository = {
     return prisma.category.findFirst({ where: { id, deletedAt: null } });
   },
 
+  findActiveBySlug(slug: string) {
+    return prisma.category.findFirst({
+      where: { slug, deletedAt: null, isActive: true },
+    });
+  },
+
   create(data: Prisma.CategoryCreateInput) {
     return prisma.category.create({ data });
   },

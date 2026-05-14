@@ -23,6 +23,7 @@ export const STOCK_STATUS = {
  */
 export const PRODUCT_SORT = {
   PRICE_ASC: "price_asc",
+  PRICE_DESC: "price_desc",
   NEWEST: "newest",
   RATING: "rating",
 } as const;

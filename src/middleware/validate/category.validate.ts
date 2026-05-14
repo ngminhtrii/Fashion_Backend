@@ -27,7 +27,7 @@ const validateCategoryDto =
   ) =>
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const dto = plainToInstance(dtoClass, req.body);
+      const dto = plainToInstance(dtoClass as never, req.body) as object;
       const errors = await validate(dto, { skipMissingProperties });
 
       if (errors.length > 0) {
@@ -63,7 +63,7 @@ export const validateGetCategoriesQuery = (
       isActive: firstQueryString(req.query.isActive),
       type: firstQueryString(req.query.type),
     });
-    req.query = parsed as Request["query"];
+    req.query = { ...req.query, ...parsed } as Request["query"];
     next();
   } catch (err) {
     if (err instanceof ZodError) {
