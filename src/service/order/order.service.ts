@@ -1,4 +1,9 @@
-import type { OrderStatus, PaymentStatus, Prisma, ShippingStatus } from "@prisma/client";
+import type {
+  OrderStatus,
+  PaymentStatus,
+  Prisma,
+  ShippingStatus,
+} from "@prisma/client";
 import { AppError } from "../../exceptions/app-error";
 import { orderRepository } from "../../repository/order.repository";
 import { generateOrderCode } from "../../common/utils/order-code";
@@ -11,23 +16,27 @@ import {
   assertShippingStatusTransition,
   paymentStatusForDelivered,
 } from "../../domain/order/order-status-transitions";
-import { attachOrderApiAliases, paymentSummaryFromOrder } from "../../dto/order/order.mapper";
+import { paymentSummaryFromOrder } from "../../dto/order/order.mapper";
 
 type Role = "admin" | "user" | string;
 
-function mapPublicOrder<T extends { status: string; shippingStatus?: string }>(row: T) {
-  const aliased = attachOrderApiAliases(row);
-  return {
-    ...aliased,
-    payment: paymentSummaryFromOrder(row as Parameters<typeof paymentSummaryFromOrder>[0]),
-  };
+function mapPublicOrder<T extends { status: string; shippingStatus?: string }>(
+  row: T,
+) {
+  const payment = paymentSummaryFromOrder(
+    row as Parameters<typeof paymentSummaryFromOrder>[0],
+  );
+  const out = { ...(row as Record<string, unknown>) };
+  delete out.paymentMethod;
+  delete out.paymentStatus;
+  delete out.paymentTransactionId;
+  delete out.paidAt;
+  return { ...out, payment };
 }
 
-/**
- * Apply a VNPAY result that has already passed secure hash verification.
- * Used by both return URL and IPN so behaviour stays consistent (checksum is the trust boundary).
- */
-async function applyVerifiedVnpayResult(query: Record<string, string>): Promise<{
+async function applyVerifiedVnpayResult(
+  query: Record<string, string>,
+): Promise<{
   orderId: string | undefined;
   isSuccess: boolean;
   message: string;
@@ -64,7 +73,11 @@ async function applyVerifiedVnpayResult(query: Record<string, string>): Promise<
   if (order.paymentStatus === "paid" && !isGatewaySuccess) {
     return { orderId, isSuccess: true, message: "Already paid" };
   }
-  if (order.paymentStatus === "failed" && !isGatewaySuccess && order.status === "cancelled") {
+  if (
+    order.paymentStatus === "failed" &&
+    !isGatewaySuccess &&
+    order.status === "cancelled"
+  ) {
     return { orderId, isSuccess: false, message: "Already recorded" };
   }
 
@@ -149,7 +162,9 @@ async function applyVerifiedVnpayResult(query: Record<string, string>): Promise<
       data: {
         orderId,
         status: ordStatus,
-        note: isGatewaySuccess ? "VNPAY payment succeeded" : `VNPAY failed: ${responseCode}`,
+        note: isGatewaySuccess
+          ? "VNPAY payment succeeded"
+          : `VNPAY failed: ${responseCode}`,
       },
     });
   });
@@ -362,7 +377,9 @@ export const orderService = {
       return created;
     });
 
-    const fullOrder = await orderRepository.findOrderFullAfterCreate(newOrder.id);
+    const fullOrder = await orderRepository.findOrderFullAfterCreate(
+      newOrder.id,
+    );
     if (!fullOrder) throw new AppError("Order not found after create", 500);
 
     const publicOrder = mapPublicOrder(fullOrder);
@@ -403,12 +420,18 @@ export const orderService = {
       order.shippingStatus === "shipping" ||
       order.shippingStatus === "delivered"
     ) {
-      throw new AppError("Cannot cancel while shipment is in transit or delivered", 400);
+      throw new AppError(
+        "Cannot cancel while shipment is in transit or delivered",
+        400,
+      );
     }
 
     if (order.status === "pending") {
       if (order.paymentMethod === "vnpay" && order.paymentStatus === "paid") {
-        throw new AppError("Paid VNPAY order cannot be self-cancelled here", 400);
+        throw new AppError(
+          "Paid VNPAY order cannot be self-cancelled here",
+          400,
+        );
       }
       await orderRepository.runTransaction(async (tx) => {
         await orderRepository.updateOrder(tx, orderId, {
@@ -474,9 +497,6 @@ export const orderService = {
     return orderRepository.findUserCancelRequests(userId);
   },
 
-  /**
-   * Legacy single endpoint — maps to the split lifecycle APIs so older clients keep working.
-   */
   async updateOrderStatus(
     orderId: string,
     adminUserId: string,
@@ -493,7 +513,10 @@ export const orderService = {
       await orderRepository.runTransaction(async (tx) => {
         const fresh = await tx.order.findUnique({ where: { id: orderId } });
         if (!fresh) return;
-        if (fresh.shippingStatus === "shipping" && fresh.status === "shipping") {
+        if (
+          fresh.shippingStatus === "shipping" &&
+          fresh.status === "shipping"
+        ) {
           return;
         }
         if (fresh.shippingStatus !== "shipping") {
@@ -522,7 +545,6 @@ export const orderService = {
     await orderService.markDelivered(orderId, adminUserId, note);
   },
 
-  /** Shop accepts COD (unpaid ok) or acknowledges a paid VNPAY order for fulfillment. */
   async confirmOrder(orderId: string, adminUserId: string, note?: string) {
     const order = await orderRepository.findOrderById(orderId);
     if (!order) throw new AppError("Order not found", 404);
@@ -565,7 +587,10 @@ export const orderService = {
       await tx.orderStatusHistory.create({
         data: {
           orderId,
-          status: next === "shipping" && order.status === "confirmed" ? "shipping" : order.status,
+          status:
+            next === "shipping" && order.status === "confirmed"
+              ? "shipping"
+              : order.status,
           note: `Shipping → ${next}${note ? `: ${note}` : ""}`,
           updatedById: adminUserId,
         },
@@ -573,7 +598,6 @@ export const orderService = {
     });
   },
 
-  /** Successful delivery: carrier state + COD collection + order closure. */
   async markDelivered(orderId: string, adminUserId: string, note?: string) {
     const order = await orderRepository.findOrderById(orderId);
     if (!order) throw new AppError("Order not found", 404);
@@ -621,8 +645,11 @@ export const orderService = {
     });
   },
 
-  /** Delivery could not complete — COD not collected; order voided. */
-  async markDeliveryFailed(orderId: string, adminUserId: string, note?: string) {
+  async markDeliveryFailed(
+    orderId: string,
+    adminUserId: string,
+    note?: string,
+  ) {
     const order = await orderRepository.findOrderById(orderId);
     if (!order) throw new AppError("Order not found", 404);
     if (order.paymentMethod === "vnpay" && order.paymentStatus === "paid") {
@@ -670,8 +697,12 @@ export const orderService = {
     });
   },
 
-  /** Admin refund marker (no gateway call) — use when money is returned offline. */
-  async refundOrder(orderId: string, adminUserId: string, partial: boolean, note?: string) {
+  async refundOrder(
+    orderId: string,
+    adminUserId: string,
+    partial: boolean,
+    note?: string,
+  ) {
     const order = await orderRepository.findOrderById(orderId);
     if (!order) throw new AppError("Order not found", 404);
     if (order.paymentStatus !== "paid") {
@@ -809,7 +840,11 @@ export const orderService = {
     return status;
   },
 
-  async buildRepayPaymentUrl(orderId: string, userId: string, clientIp?: string) {
+  async buildRepayPaymentUrl(
+    orderId: string,
+    userId: string,
+    clientIp?: string,
+  ) {
     const order = await orderRepository.findOrderEligibleForRepay(
       orderId,
       userId,
@@ -855,7 +890,6 @@ export const orderService = {
     );
   },
 
-  /** VNPAY return URL — verifies checksum then applies same handler as IPN. */
   async handleVnpayCallback(query: Record<string, string>) {
     if (!verifyVnpaySecureHash(query)) {
       const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";

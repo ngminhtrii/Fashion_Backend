@@ -9,14 +9,6 @@ type OrderLike = {
   paidAt?: Date | null;
 };
 
-/** Explicit lifecycle fields for clients (backward compatible with legacy `status`). */
-export function attachOrderApiAliases<T extends OrderLike>(row: T): T & { orderStatus: string } {
-  return {
-    ...row,
-    orderStatus: row.status,
-  };
-}
-
 export function paymentSummaryFromOrder(row: OrderLike) {
   const method = row.paymentMethod === "vnpay" ? "VNPAY" : "COD";
   return {
