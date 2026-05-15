@@ -9,7 +9,16 @@ export const productStockService = {
     const activeVariants = variants.filter(
       (variant) => variant.isActive && !variant.deletedAt,
     );
-    const prices = activeVariants.map((variant) => Number(variant.price));
+    const finalPrice = (variant: VariantForSummary): number => {
+      const base = Number(variant.price);
+      const pct = Number(variant.percentDiscount ?? 0);
+      if (!Number.isFinite(base)) return NaN;
+      const clampedPct = Math.min(100, Math.max(0, pct));
+      return Math.round(base * (1 - clampedPct / 100));
+    };
+    const prices = activeVariants
+      .map(finalPrice)
+      .filter((p) => Number.isFinite(p));
     const min = prices.length ? Math.min(...prices) : 0;
     const max = prices.length ? Math.max(...prices) : 0;
     const uniqueColors = [

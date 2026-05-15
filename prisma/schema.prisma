@@ -200,7 +200,7 @@ model Category {
   id               String       @id @default(dbgenerated("nextval('category_id_seq'::regclass)::text")) @map("category_id")
   name             String
   slug             String       @unique
-  type             CategoryType
+  type             String
   description      String?
   bannerTitle      String?      @map("banner_title")
   bannerSubtitle   String?      @map("banner_subtitle")

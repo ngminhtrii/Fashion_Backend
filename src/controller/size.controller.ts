@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { CategoryType as PrismaCategoryType } from '@prisma/client';
 import prisma from '../config/database';
+import { resolveSizeCategoryType } from '../common/utils/category-type.util';
 import { successResponse, errorResponse, paginatedResponse, buildPagination } from '../common/utils/response';
 import { getPaginationParams } from '../common/utils/pagination';
 import { readPathParam } from '../common/utils/request';
@@ -49,12 +50,16 @@ export const getSizeById = async (req: Request, res: Response, next: NextFunctio
 
 export const getSizesByType = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const typeRaw = readPathParam(req.params.type, 'category type');
-    if (!CATEGORY_TYPES.includes(typeRaw as RouteCategoryType)) {
+    const typeRaw = decodeURIComponent(readPathParam(req.params.type, 'category type'));
+    const type =
+      resolveSizeCategoryType(typeRaw) ??
+      (CATEGORY_TYPES.includes(typeRaw as RouteCategoryType)
+        ? (typeRaw as PrismaCategoryType)
+        : null);
+    if (!type) {
       errorResponse(res, 'Invalid category type', 400);
       return;
     }
-    const type = typeRaw as PrismaCategoryType;
 
     const sizes = await prisma.size.findMany({
       where: { type, deletedAt: null },

@@ -1,12 +1,4 @@
-import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
-
-export enum CategoryTypeDto {
-  clothing = "clothing",
-  footwear = "footwear",
-  headwear = "headwear",
-  bag = "bag",
-  belt = "belt",
-}
+import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 
 export class CreateCategoryDto {
   @IsString()
@@ -14,8 +6,10 @@ export class CreateCategoryDto {
   @MaxLength(100)
   name!: string;
 
-  @IsEnum(CategoryTypeDto)
-  type!: CategoryTypeDto;
+  @IsString()
+  @MinLength(1)
+  @MaxLength(50)
+  type!: string;
 
   @IsOptional()
   @IsString()
@@ -31,8 +25,10 @@ export class UpdateCategoryDto {
   name?: string;
 
   @IsOptional()
-  @IsEnum(CategoryTypeDto)
-  type?: CategoryTypeDto;
+  @IsString()
+  @MinLength(1)
+  @MaxLength(50)
+  type?: string;
 
   @IsOptional()
   @IsString()

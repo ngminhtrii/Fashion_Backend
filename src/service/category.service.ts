@@ -1,4 +1,3 @@
-import { CategoryType as PrismaCategoryType } from '@prisma/client';
 import { generateUniqueSlug } from '../common/utils/slug';
 import { AppError } from '../exceptions/app-error';
 import {
@@ -12,7 +11,7 @@ import { categoryRepository } from '../repository/category.repository';
 export const categoryService = {
   async getCategories(query: { isActive?: string; type?: string }, pagination: { skip: number; limit: number }) {
     const isActive = query.isActive !== undefined ? query.isActive === 'true' : undefined;
-    const type = query.type as PrismaCategoryType | undefined;
+    const type = query.type?.trim() || undefined;
 
     const where = {
       deletedAt: null as Date | null,
@@ -46,7 +45,7 @@ export const categoryService = {
     const category = await categoryRepository.create({
       ...data,
       slug,
-      type: data.type as PrismaCategoryType,
+      type: data.type.trim(),
     });
     return { data: toCategoryDto(category), message: 'Category created', statusCode: 201 };
   },
@@ -64,7 +63,7 @@ export const categoryService = {
     const category = await categoryRepository.update(id, {
       ...data,
       slug,
-      ...(data.type && { type: data.type as PrismaCategoryType }),
+      ...(data.type && { type: data.type.trim() }),
       ...(data.bannerTitle !== undefined && { bannerTitle: data.bannerTitle }),
       ...(data.bannerSubtitle !== undefined && {
         bannerSubtitle: data.bannerSubtitle,
