@@ -17,6 +17,15 @@ const mapValidationErrors = (errors: Awaited<ReturnType<typeof validate>>) =>
     })),
   );
 
+const UPDATE_CATEGORY_BODY_KEYS = [
+  "name",
+  "type",
+  "description",
+  "bannerTitle",
+  "bannerSubtitle",
+  "bannerImageUrl",
+] as const;
+
 const validateCategoryDto =
   (
     dtoClass:
@@ -27,7 +36,8 @@ const validateCategoryDto =
   ) =>
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const dto = plainToInstance(dtoClass as never, req.body) as object;
+      const raw = { ...(req.body as Record<string, unknown>) };
+      const dto = plainToInstance(dtoClass as never, raw) as object;
       const errors = await validate(dto, { skipMissingProperties });
 
       if (errors.length > 0) {
@@ -39,7 +49,16 @@ const validateCategoryDto =
         return;
       }
 
-      req.body = dto;
+      if (skipMissingProperties && dtoClass === UpdateCategoryDto) {
+        req.body = Object.fromEntries(
+          UPDATE_CATEGORY_BODY_KEYS.filter((k) => k in raw).map((k) => [
+            k,
+            raw[k],
+          ]),
+        ) as typeof req.body;
+      } else {
+        req.body = dto as typeof req.body;
+      }
       next();
     } catch (err) {
       next(err);
@@ -48,9 +67,7 @@ const validateCategoryDto =
 
 const getCategoriesQuerySchema = z.object({
   isActive: z.enum(["true", "false"]).optional(),
-  type: z
-    .enum(["clothing", "footwear", "headwear", "bag", "belt"])
-    .optional(),
+  type: z.enum(["clothing", "footwear", "headwear", "bag", "belt"]).optional(),
 });
 
 export const validateGetCategoriesQuery = (

@@ -13,7 +13,7 @@ export class UpdateHomepageSettingDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(8192)
   heroImageUrl?: string;
 
   @IsOptional()
@@ -23,7 +23,7 @@ export class UpdateHomepageSettingDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(8192)
   heroButtonLink?: string;
 
   @IsOptional()
@@ -38,6 +38,6 @@ export class UpdateHomepageSettingDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(2000)
+  @MaxLength(8192)
   sideImageUrl?: string;
 }

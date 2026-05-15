@@ -17,7 +17,8 @@ export const validateUpdateHomepageSetting = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const dto = plainToInstance(UpdateHomepageSettingDto, req.body);
+    const raw = { ...(req.body as Record<string, unknown>) };
+    const dto = plainToInstance(UpdateHomepageSettingDto, raw);
     const errors = await validate(dto, { skipMissingProperties: true });
     if (errors.length > 0) {
       res.status(400).json({
@@ -27,7 +28,9 @@ export const validateUpdateHomepageSetting = async (
       });
       return;
     }
-    req.body = dto;
+    // Giữ body gốc (camelCase từ client). Gán `req.body = dto` có thể làm mất field
+    // (vd. sideImageUrl) tùy phiên bản class-transformer / optional properties.
+    req.body = raw as typeof req.body;
     next();
   } catch (err) {
     next(err);
