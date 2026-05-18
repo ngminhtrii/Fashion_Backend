@@ -2,8 +2,8 @@
 export const sanitizeFullTextQuery = (raw: string): string => {
   const cleaned = raw
     .trim()
-    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
+    .replace(/\s+/g, " ")
     .trim();
   return cleaned.slice(0, 200);
 };
