@@ -189,7 +189,15 @@ export const getMyReviews = async (req: AuthRequest, res: Response, next: NextFu
       prisma.review.findMany({
         where,
         include: {
-          product: { select: { id: true, name: true, slug: true, images: { where: { isMain: true }, take: 1 } } },
+          user: { select: { id: true, name: true, avatarUrl: true } },
+          product: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              images: { orderBy: [{ isMain: 'desc' }, { displayOrder: 'asc' }], take: 1 },
+            },
+          },
           orderItem: { select: { id: true, productName: true, image: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -250,7 +258,7 @@ export const createReview = async (req: AuthRequest, res: Response, next: NextFu
 };
 
 const updateReviewSchema = z.object({
-  rating: z.number().int().min(1).max(5).optional(),
+  rating: z.coerce.number().int().min(1).max(5).optional(),
   content: z.string().min(10).max(2000).optional(),
 });
 
@@ -342,19 +350,32 @@ export const getReviewableProducts = async (req: AuthRequest, res: Response, nex
 
     const deliveredItems = await prisma.orderItem.findMany({
       where: {
-        order: { userId, status: 'completed' },
+        order: {
+          userId,
+          status: 'completed',
+          paymentStatus: 'paid',
+          deliveredAt: { not: null },
+        },
         review: null,
       },
       include: {
         order: { select: { id: true, code: true, deliveredAt: true } },
         variant: {
           include: {
-            product: { select: { id: true, name: true, slug: true, images: { where: { isMain: true }, take: 1 } } },
-            color: { select: { id: true, name: true, code: true, colors: true, type: true } },
+            product: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                images: { orderBy: [{ isMain: 'desc' }, { displayOrder: 'asc' }], take: 1 },
+              },
+            },
+            color: { select: { id: true, name: true, code: true } },
           },
         },
-        size: { select: { id: true, value: true } },
+        size: { select: { id: true, value: true, description: true } },
       },
+      orderBy: { order: { deliveredAt: 'desc' } },
     });
 
     successResponse(res, deliveredItems, 'Reviewable products retrieved');
