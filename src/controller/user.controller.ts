@@ -1,7 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { z } from 'zod';
 import prisma from '../config/database';
-import { successResponse, errorResponse } from '../common/utils/response';
+import { successResponse, errorResponse, paginatedResponse, buildPagination } from '../common/utils/response';
 import { readPathParam } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
 
@@ -179,35 +179,49 @@ export const removeFromWishlist = async (req: AuthRequest, res: Response, next: 
 
 export const getMyReviews = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const reviews = await prisma.review.findMany({
-      where: { userId: req.user!.id, deletedAt: null },
-      include: {
-        product: { select: { id: true, name: true, slug: true, images: { where: { isMain: true }, take: 1 } } },
-        orderItem: { select: { id: true, productName: true, image: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(String(req.query.limit ?? '10'), 10) || 10));
+    const skip = (page - 1) * limit;
 
-    successResponse(res, reviews, 'Reviews retrieved');
+    const where = { userId: req.user!.id, deletedAt: null };
+
+    const [reviews, total] = await Promise.all([
+      prisma.review.findMany({
+        where,
+        include: {
+          product: { select: { id: true, name: true, slug: true, images: { where: { isMain: true }, take: 1 } } },
+          orderItem: { select: { id: true, productName: true, image: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+      }),
+      prisma.review.count({ where }),
+    ]);
+
+    paginatedResponse(res, reviews, buildPagination(page, limit, total), 'Reviews retrieved');
   } catch (err) { next(err); }
 };
 
 const createReviewSchema = z.object({
-  productId: z.string().min(1),
   orderItemId: z.string().min(1),
-  rating: z.number().int().min(1).max(5),
+  orderId: z.string().min(1).optional(),
+  rating: z.coerce.number().int().min(1).max(5),
   content: z.string().min(10).max(2000),
 });
 
 export const createReview = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
-    const { productId, orderItemId, rating, content } = createReviewSchema.parse(req.body);
+    const { orderItemId, rating, content } = createReviewSchema.parse(req.body);
     const userId = req.user!.id;
 
     const orderItem = await prisma.orderItem.findFirst({
       where: { id: orderItemId, order: { userId, status: 'completed' } },
+      include: { variant: { select: { productId: true } } },
     });
     if (!orderItem) { errorResponse(res, 'Order item not found or not eligible for review', 400); return; }
+
+    const productId = orderItem.variant.productId;
 
     const existing = await prisma.review.findUnique({ where: { orderItemId } });
     if (existing) { errorResponse(res, 'Already reviewed this item', 409); return; }
