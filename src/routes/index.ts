@@ -16,6 +16,7 @@ import wishlistRoutes from './wishlist.routes';
 import dashboardRoutes from './dashboard.routes';
 import homepageSettingRoutes from './homepage-setting.routes';
 import adminUploadRoutes from './admin-upload.routes';
+import aiRoutes from './ai.routes';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
 
@@ -37,6 +38,7 @@ router.use('/orders', orderRoutes);
 router.use('/coupons', couponRoutes);
 router.use('/reviews', reviewRoutes);
 router.use('/wishlist', wishlistRoutes);
+router.use('/ai', aiRoutes);
 router.use('/admin/dashboard', dashboardRoutes);
 router.use('/admin', authenticate, requireAdmin, adminUploadRoutes);
 

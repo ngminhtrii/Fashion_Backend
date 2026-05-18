@@ -1,0 +1,203 @@
+import { ChatMessageRole, Prisma } from "@prisma/client";
+import { v4 as uuidv4 } from "uuid";
+import { aiRepository } from "../../repository/ai.repository";
+import { AI_STORE_FAQ } from "../../common/constants/ai-faq";
+import { AppError } from "../../exceptions/app-error";
+import { intentExtractorService } from "./intent-extractor.service";
+import { productSearchService } from "./product-search.service";
+import { aiResponseService } from "./ai-response.service";
+import { toChatProductCards, toChatProductSummary } from "../../mapper/ai-product.mapper";
+import { ExtractedIntent } from "../../types/ai/intent.types";
+
+const CHAT_HISTORY_LIMIT = 12;
+
+export type ChatSessionPayload = {
+  sessionId: string;
+  guestId?: string;
+};
+
+export type ChatReply = {
+  sessionId: string;
+  reply: string;
+  suggestions?: string[];
+  products?: { id: string; name: string; slug: string }[];
+};
+
+export const aiChatService = {
+  async createSession(
+    userId?: string,
+    guestId?: string,
+  ): Promise<ChatSessionPayload> {
+    const resolvedGuestId = userId ? undefined : guestId?.trim() || uuidv4();
+    const session = await aiRepository.createChatSession({
+      userId,
+      guestId: resolvedGuestId,
+    });
+    await aiRepository.createChatMessage({
+      sessionId: session.id,
+      role: ChatMessageRole.system,
+      content: "Fashion store assistant session started.",
+    });
+    return { sessionId: session.id, guestId: resolvedGuestId };
+  },
+
+  async sendMessage(options: {
+    sessionId: string;
+    message: string;
+    userId?: string;
+    guestId?: string;
+  }): Promise<ChatReply> {
+    const message = options.message.trim();
+    if (!message) throw new AppError("Message is required", 400);
+
+    const session = await this.resolveSession(
+      options.sessionId,
+      options.userId,
+      options.guestId,
+    );
+
+    await aiRepository.createChatMessage({
+      sessionId: session.id,
+      role: ChatMessageRole.user,
+      content: message,
+    });
+
+    const history = await aiRepository.getRecentMessages(
+      session.id,
+      CHAT_HISTORY_LIMIT,
+    );
+    const historyText = history
+      .reverse()
+      .filter((m) => m.role !== ChatMessageRole.system)
+      .map((m) => `${m.role}: ${m.content}`)
+      .join("\n");
+
+    const { intent, source: intentSource } =
+      await intentExtractorService.extract(message);
+    const toolContext = await this.buildToolContext(intent, options.userId);
+    const reply = await aiResponseService.generateChatReply({
+      message,
+      historyText,
+      intent,
+      toolData: toolContext.text,
+      products: toolContext.searchResult?.products ?? [],
+      userId: options.userId,
+    });
+
+    await aiRepository.createChatMessage({
+      sessionId: session.id,
+      role: ChatMessageRole.assistant,
+      content: reply.text,
+      metadata: {
+        intent: intent.intent,
+        intentSource,
+        search: toolContext.searchMeta,
+        ...toolContext.metadata,
+      } as Prisma.InputJsonValue,
+    });
+    await aiRepository.touchChatSession(session.id);
+
+    return {
+      sessionId: session.id,
+      reply: reply.text,
+      suggestions: reply.suggestions,
+      products: toolContext.products,
+    };
+  },
+
+  async getSessionMessages(
+    sessionId: string,
+    userId?: string,
+    guestId?: string,
+  ) {
+    const session = await this.resolveSession(sessionId, userId, guestId);
+    const messages = await aiRepository.getRecentMessages(session.id, 50);
+    return {
+      sessionId: session.id,
+      messages: messages
+        .reverse()
+        .filter((m) => m.role !== ChatMessageRole.system)
+        .map((m) => ({
+          id: m.id,
+          role: m.role,
+          content: m.content,
+          createdAt: m.createdAt,
+        })),
+    };
+  },
+
+  async resolveSession(sessionId: string, userId?: string, guestId?: string) {
+    if (userId) {
+      const session = await aiRepository.findChatSessionForOwner(
+        sessionId,
+        userId,
+        undefined,
+      );
+      if (!session) throw new AppError("Chat session not found", 404);
+      return session;
+    }
+    if (!guestId?.trim())
+      throw new AppError("guestId is required for guest chat", 400);
+    const session = await aiRepository.findChatSessionForOwner(
+      sessionId,
+      undefined,
+      guestId.trim(),
+    );
+    if (!session) throw new AppError("Chat session not found", 404);
+    return session;
+  },
+
+  async buildToolContext(intent: ExtractedIntent, userId?: string) {
+    const parts: string[] = [];
+    const metadata: Record<string, unknown> = { intent: intent.intent };
+    let products: ChatReply["products"];
+    let searchResult: Awaited<ReturnType<typeof productSearchService.search>> | undefined;
+    let searchMeta: Record<string, unknown> | undefined;
+
+    if (intent.intent === "support") {
+      parts.push(`FAQ:\n${AI_STORE_FAQ}`);
+    }
+
+    if (
+      intent.intent === "product_search" ||
+      intent.intent === "outfit_recommendation"
+    ) {
+      searchResult = await productSearchService.search(intent, 8);
+      products = toChatProductCards(searchResult.products);
+      parts.push(
+        `MATCHED_PRODUCTS:\n${JSON.stringify(
+          searchResult.products.map(toChatProductSummary),
+        )}`,
+      );
+      searchMeta = {
+        metadataMatchCount: searchResult.metadataMatchCount,
+        fullTextMatchCount: searchResult.fullTextMatchCount,
+        usedFallback: searchResult.usedFallback,
+        keywords: intent.keywords,
+      };
+      metadata.keywords = intent.keywords;
+    }
+
+    if (intent.intent === "order_status") {
+      if (!userId) {
+        parts.push(
+          "ORDER_STATUS: Khách chưa đăng nhập — yêu cầu đăng nhập để tra cứu đơn.",
+        );
+      } else if (intent.orderId?.trim()) {
+        const order = await aiRepository.findUserOrderById(
+          userId,
+          intent.orderId.trim(),
+        );
+        parts.push(
+          `ORDER_DETAIL:\n${JSON.stringify(order ?? { error: "not_found" })}`,
+        );
+        metadata.orderId = intent.orderId;
+      } else {
+        const orders = await aiRepository.findUserOrdersSummary(userId, 5);
+        parts.push(`RECENT_ORDERS:\n${JSON.stringify(orders)}`);
+      }
+    }
+
+    return { text: parts.join("\n\n"), metadata, products, searchResult, searchMeta };
+  },
+};

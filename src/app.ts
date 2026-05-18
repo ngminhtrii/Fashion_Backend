@@ -36,6 +36,14 @@ const authLimiter = rateLimit({
   message: { success: false, message: 'Too many auth requests, please try again later' },
 });
 
+const aiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  message: { success: false, message: 'Too many AI requests, please try again later' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 app.use(limiter);
 app.use(morgan(env.isProduction ? 'combined' : 'dev'));
 app.use(express.json({ limit: '10mb' }));
@@ -47,6 +55,7 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/api/v1/auth', authLimiter);
+app.use('/api/v1/ai', aiLimiter);
 app.use('/api/v1', routes);
 
 app.use(notFoundMiddleware);

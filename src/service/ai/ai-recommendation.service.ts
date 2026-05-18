@@ -1,0 +1,140 @@
+import { z } from 'zod';
+import { aiRepository } from '../../repository/ai.repository';
+import { productMapper } from '../../mapper/product.mapper';
+import { productStockService } from '../product/product-stock.service';
+import { geminiService } from './gemini.service';
+import { pickValidProductIds } from '../../common/utils/ai-parse.util';
+import { toCatalogItems, sortProductsByIdOrder, CatalogItemForAi } from './ai-catalog.util';
+import { ProductListItem } from '../../types/product.types';
+
+const recommendationSchema = z.object({
+  productIds: z.array(z.string()).max(20),
+  reason: z.string().max(500).optional(),
+});
+
+const DEFAULT_LIMIT = 8;
+const MAX_LIMIT = 12;
+
+export type RecommendationResult = {
+  products: ReturnType<typeof mapProductForResponse>[];
+  reason: string;
+  source: 'ai' | 'fallback';
+};
+
+const mapProductForResponse = (product: ProductListItem) =>
+  productMapper.withSummary(
+    product,
+    productStockService.computeVariantSummary(product.variants),
+  );
+
+export const aiRecommendationService = {
+  async getRecommendations(options: {
+    userId?: string;
+    productId?: string;
+    limit?: number;
+  }): Promise<RecommendationResult> {
+    const limit = Math.min(Math.max(options.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
+    const excludeIds = options.productId ? [options.productId] : [];
+
+    let categoryIds: string[] = [];
+    let brandIds: string[] = [];
+    let contextNote = '';
+
+    if (options.userId) {
+      const ctx = await aiRepository.getUserContext(options.userId);
+      categoryIds = ctx.categoryIds;
+      brandIds = ctx.brandIds;
+      if (ctx.recentOrderProductIds.length) {
+        contextNote += `Đã mua: ${ctx.recentOrderProductIds.slice(0, 5).join(', ')}. `;
+      }
+      if (ctx.wishlistProductIds.length) {
+        contextNote += `Yêu thích: ${ctx.wishlistProductIds.slice(0, 5).join(', ')}. `;
+      }
+    }
+
+    if (options.productId) {
+      const current = await aiRepository.findActiveProductMeta(options.productId);
+      if (current) {
+        categoryIds = [...new Set([...categoryIds, current.categoryId])];
+        brandIds = [...new Set([...brandIds, current.brandId])];
+        contextNote += `Đang xem: ${current.name} (${current.category.name}, ${current.brand.name}). `;
+      }
+    }
+
+    const candidates = await aiRepository.findCandidateProducts({
+      excludeProductIds: excludeIds,
+      categoryIds: categoryIds.length ? categoryIds : undefined,
+      brandIds: brandIds.length ? brandIds : undefined,
+      limit: 40,
+    });
+
+    if (!candidates.length) {
+      return {
+        products: [],
+        reason: 'Hiện chưa có sản phẩm phù hợp để gợi ý.',
+        source: 'fallback',
+      };
+    }
+
+    const allowedIds = new Set(candidates.map((c) => c.id));
+    const catalog = toCatalogItems(candidates);
+
+    if (geminiService.isAvailable()) {
+      try {
+        const picked = await this.pickWithGemini(catalog, limit, contextNote);
+        const validIds = pickValidProductIds(picked.productIds, allowedIds, limit);
+        if (validIds.length) {
+          const ordered = await aiRepository.findProductsByIds(validIds);
+          return {
+            products: sortProductsByIdOrder(ordered, validIds).map(mapProductForResponse),
+            reason: picked.reason ?? 'Gợi ý dựa trên sở thích và sản phẩm bạn đang xem.',
+            source: 'ai',
+          };
+        }
+      } catch (err) {
+        console.warn('[AI Recommendation] Gemini failed, using fallback:', err);
+        const fallbackIds = candidates.slice(0, limit).map((c) => c.id);
+        const ordered = await aiRepository.findProductsByIds(fallbackIds);
+        return {
+          products: sortProductsByIdOrder(ordered, fallbackIds).map(mapProductForResponse),
+          reason: geminiService.isQuotaError(err)
+            ? 'Gợi ý theo sản phẩm bán chạy (hạn mức Gemini tạm hết — thử đổi GEMINI_MODEL hoặc bật billing).'
+            : geminiService.isAvailable()
+              ? 'Gợi ý theo sản phẩm bán chạy và đánh giá cao.'
+              : 'Gợi ý theo sản phẩm phổ biến (AI chưa được cấu hình).',
+          source: 'fallback',
+        };
+      }
+    }
+
+    const fallbackIds = candidates.slice(0, limit).map((c) => c.id);
+    const ordered = await aiRepository.findProductsByIds(fallbackIds);
+    return {
+      products: sortProductsByIdOrder(ordered, fallbackIds).map(mapProductForResponse),
+      reason: geminiService.isAvailable()
+        ? 'Gợi ý theo sản phẩm bán chạy và đánh giá cao.'
+        : 'Gợi ý theo sản phẩm phổ biến (AI chưa được cấu hình).',
+      source: 'fallback',
+    };
+  },
+
+  async pickWithGemini(
+    catalog: CatalogItemForAi[],
+    limit: number,
+    contextNote: string,
+  ): Promise<{ productIds: string[]; reason?: string }> {
+    const system = `Bạn là trợ lý gợi ý thời trang cho cửa hàng online Việt Nam.
+Chỉ chọn productId có trong danh sách CATALOG. Không bịa ID.
+Trả JSON: {"productIds":["..."], "reason":"..."} với tối đa ${limit} id, ưu tiên còn hàng (inStock=true).`;
+
+    const userPrompt = `CONTEXT: ${contextNote || 'Khách mới, không có lịch sử.'}
+
+CATALOG:
+${JSON.stringify(catalog)}
+
+Chọn ${limit} sản phẩm phù hợp nhất.`;
+
+    const parsed = await geminiService.generateJson<unknown>(system, userPrompt);
+    return recommendationSchema.parse(parsed);
+  },
+};
