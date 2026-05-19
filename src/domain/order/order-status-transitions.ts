@@ -7,10 +7,8 @@ import type {
 import { AppError } from "../../exceptions/app-error";
 
 /**
- * Central rules for ecommerce state — prevents illegal jumps (e.g. PAID -> UNPAID).
- * Order / payment / shipping are independent dimensions; transitions are validated per field.
+ * Các trạng thái chuyển đổi của đơn hàng
  */
-
 const ORDER_NEXT: Record<OrderStatus, OrderStatus[]> = {
   pending: ["confirmed", "cancelled"],
   confirmed: ["processing", "shipping", "cancelled", "refunded"],
@@ -21,6 +19,9 @@ const ORDER_NEXT: Record<OrderStatus, OrderStatus[]> = {
   refunded: [],
 };
 
+/**
+ * Các trạng thái chuyển đổi của phương thức thanh toán
+ */
 const PAYMENT_NEXT: Record<PaymentStatus, PaymentStatus[]> = {
   pending: ["paid", "failed"],
   unpaid: ["paid", "failed"],
@@ -30,6 +31,9 @@ const PAYMENT_NEXT: Record<PaymentStatus, PaymentStatus[]> = {
   partial_refund: ["refunded"],
 };
 
+/**
+ * Các trạng thái chuyển đổi của trạng thái vận chuyển
+ */
 const SHIPPING_NEXT: Record<ShippingStatus, ShippingStatus[]> = {
   pending: ["packing", "shipping"],
   packing: ["shipping", "pending"],
@@ -39,6 +43,9 @@ const SHIPPING_NEXT: Record<ShippingStatus, ShippingStatus[]> = {
   returned: [],
 };
 
+/**
+ * Kiểm tra xem trạng thái đơn hàng có chuyển đổi hợp lệ không
+ */
 export function assertOrderStatusTransition(
   from: OrderStatus,
   to: OrderStatus,
@@ -51,6 +58,9 @@ export function assertOrderStatusTransition(
   }
 }
 
+/**
+ * Kiểm tra xem trạng thái thanh toán có chuyển đổi hợp lệ không
+ */
 export function assertPaymentStatusTransition(
   from: PaymentStatus,
   to: PaymentStatus,
@@ -64,6 +74,9 @@ export function assertPaymentStatusTransition(
   }
 }
 
+/**
+ * Kiểm tra xem trạng thái vận chuyển có chuyển đổi hợp lệ không
+ */
 export function assertShippingStatusTransition(
   from: ShippingStatus,
   to: ShippingStatus,
@@ -76,7 +89,9 @@ export function assertShippingStatusTransition(
   }
 }
 
-/** Admin may confirm when COD (unpaid ok) or VNPAY already settled as paid (IPN). */
+/**
+ * Kiểm tra xem admin có thể xác nhận đơn hàng không
+ */
 export function assertCanAdminConfirmOrder(params: {
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
@@ -102,7 +117,9 @@ export function assertCanAdminConfirmOrder(params: {
   }
 }
 
-/** After successful delivery: mark payment collected (COD) or keep paid (VNPAY). */
+/**
+ * Xử lý trạng thái thanh toán sau khi đơn hàng được giao thành công
+ */
 export function paymentStatusForDelivered(
   method: PaymentMethod,
   current: PaymentStatus,
