@@ -56,6 +56,7 @@ app.get('/health', (_req, res) => {
 
 app.use('/api/v1/auth', authLimiter);
 app.use('/api/v1/ai', aiLimiter);
+app.use('/api/v1/blog/admin', aiLimiter);
 app.use('/api/v1', routes);
 
 app.use(notFoundMiddleware);

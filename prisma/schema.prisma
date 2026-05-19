@@ -122,6 +122,7 @@ model User {
   userCoupons    UserCoupon[]
   cancelRequests CancelRequest[]
   chatSessions   ChatSession[]
+  blogArticles   BlogArticle[]
 
   @@index([role])
   @@index([isActive])
@@ -301,6 +302,7 @@ model Product {
   variants  Variant[]
   reviews   Review[]
   wishlists Wishlist[]
+  blogRefs  BlogProductReference[]
 
   @@index([categoryId])
   @@index([brandId])
@@ -673,4 +675,173 @@ model ChatMessage {
 
   @@index([sessionId, createdAt])
   @@map("chat_message")
+}
+
+// --- Fashion blog / AI content CMS ---
+
+enum ArticleStatus {
+  draft
+  published
+  archived
+}
+
+enum BlogContentType {
+  seo_article
+  fashion_blog
+  trend_article
+  product_marketing
+  outfit_inspiration
+  styling_guide
+}
+
+model BlogCategory {
+  id          String   @id @default(dbgenerated("nextval('blog_category_id_seq'::regclass)::text")) @map("blog_category_id")
+  name        String
+  slug        String   @unique
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  articles BlogArticle[]
+
+  @@index([isActive])
+  @@map("blog_category")
+}
+
+model BlogTag {
+  id        String   @id @default(dbgenerated("nextval('blog_tag_id_seq'::regclass)::text")) @map("blog_tag_id")
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  articles BlogArticleTag[]
+
+  @@map("blog_tag")
+}
+
+model BlogArticle {
+  id              String          @id @default(dbgenerated("nextval('blog_article_id_seq'::regclass)::text")) @map("blog_article_id")
+  title           String
+  slug            String          @unique
+  excerpt         String          @db.Text
+  content         String          @db.Text
+  coverImageUrl   String?         @map("cover_image_url")
+  contentType     BlogContentType @default(fashion_blog) @map("content_type")
+  tone            String?
+  audience        String?
+  language        String          @default("vi")
+  season          String?
+  gender          String?
+  style           String?
+  status          ArticleStatus   @default(draft)
+  publishedAt     DateTime?       @map("published_at")
+  readTimeMinutes Int             @default(5) @map("read_time_minutes")
+  hashtags        String[]        @default([])
+  ctaText         String?         @map("cta_text")
+  ctaLink         String?         @map("cta_link")
+  generatedByAI   Boolean         @default(false) @map("generated_by_ai")
+  regenerateCount Int             @default(0) @map("regenerate_count")
+  authorId        String?         @map("author_id")
+  author          User?           @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  categoryId      String?         @map("blog_category_id")
+  category        BlogCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+
+  seo               BlogSEO?
+  productRefs       BlogProductReference[]
+  tags              BlogArticleTag[]
+  featured          FeaturedArticle?
+  generationHistory AIContentGenerationHistory[]
+
+  @@index([status, publishedAt])
+  @@index([categoryId])
+  @@index([generatedByAI])
+  @@map("blog_article")
+}
+
+model BlogSEO {
+  id              String      @id @default(dbgenerated("nextval('blog_seo_id_seq'::regclass)::text")) @map("blog_seo_id")
+  articleId       String      @unique @map("blog_article_id")
+  article         BlogArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  metaTitle       String      @map("meta_title")
+  metaDescription String      @map("meta_description") @db.Text
+  ogImageUrl      String?     @map("og_image_url")
+  keywords        String[]    @default([])
+  canonicalUrl    String?     @map("canonical_url")
+  schemaJson      Json?       @map("schema_json")
+  seoScore        Int?        @map("seo_score")
+  internalLinks   String[]    @default([]) @map("internal_links")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  @@map("blog_seo")
+}
+
+model BlogProductReference {
+  id        String      @id @default(dbgenerated("nextval('blog_product_ref_id_seq'::regclass)::text")) @map("blog_product_ref_id")
+  articleId String      @map("blog_article_id")
+  article   BlogArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  productId String      @map("product_id")
+  product   Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sortOrder Int         @default(0) @map("sort_order")
+  label     String?
+
+  @@unique([articleId, productId])
+  @@index([articleId])
+  @@index([productId])
+  @@map("blog_product_reference")
+}
+
+model BlogArticleTag {
+  articleId String      @map("blog_article_id")
+  article   BlogArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  tagId     String      @map("blog_tag_id")
+  tag       BlogTag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([articleId, tagId])
+  @@map("blog_article_tag")
+}
+
+model AIContentGenerationHistory {
+  id           String       @id @default(dbgenerated("nextval('ai_content_gen_id_seq'::regclass)::text")) @map("ai_content_gen_id")
+  articleId    String?      @map("blog_article_id")
+  article      BlogArticle? @relation(fields: [articleId], references: [id], onDelete: SetNull)
+  adminUserId  String?      @map("admin_user_id")
+  inputJson    Json         @map("input_json")
+  outputJson   Json?        @map("output_json")
+  model        String?
+  status       String       @default("success")
+  errorMessage String?      @map("error_message") @db.Text
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  @@index([articleId, createdAt])
+  @@index([adminUserId])
+  @@map("ai_content_generation_history")
+}
+
+model FeaturedArticle {
+  id         String      @id @default(dbgenerated("nextval('featured_article_id_seq'::regclass)::text")) @map("featured_article_id")
+  articleId  String      @unique @map("blog_article_id")
+  article    BlogArticle @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  sortOrder  Int         @default(0) @map("sort_order")
+  activeFrom DateTime?   @map("active_from")
+  activeUntil DateTime?  @map("active_until")
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  @@index([sortOrder])
+  @@map("featured_article")
+}
+
+model TrendingKeyword {
+  id          String   @id @default(dbgenerated("nextval('trending_keyword_id_seq'::regclass)::text")) @map("trending_keyword_id")
+  keyword     String   @unique
+  searchCount Int      @default(0) @map("search_count")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive, searchCount])
+  @@map("trending_keyword")
 }
