@@ -328,4 +328,22 @@ export const productRepository = {
       ),
     );
   },
+
+  countActive() {
+    return prisma.product.count({
+      where: { isActive: true, deletedAt: null },
+    });
+  },
+
+  async aggregateReviewStats() {
+    const agg = await prisma.review.aggregate({
+      where: { isActive: true, deletedAt: null },
+      _avg: { rating: true },
+      _count: { id: true },
+    });
+    return {
+      averageRating: agg._avg.rating ?? 0,
+      reviewCount: agg._count.id ?? 0,
+    };
+  },
 };

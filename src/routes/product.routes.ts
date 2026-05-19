@@ -2,7 +2,7 @@ import { Router } from 'express';
 import {
   getProducts, getDeletedProducts, getProductById, getProductBySlug,
   createProduct, updateProduct, deleteProduct, restoreProduct, toggleProductStatus,
-  getProductReviews, deleteProductImage, refreshProductStockStatus, uploadProductImages, setProductMainImage, reorderProductImages,
+  getProductReviews, getStoreStats, deleteProductImage, refreshProductStockStatus, uploadProductImages, setProductMainImage, reorderProductImages,
 } from '../controller/product.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
@@ -17,6 +17,7 @@ import {
 const router = Router();
 
 router.get('/', validateGetProductsQuery, getProducts);
+router.get('/store-stats', getStoreStats);
 router.get('/deleted', authenticate, requireAdmin, getDeletedProducts);
 router.get('/slug/:slug', getProductBySlug);
 router.get('/:id', getProductById);

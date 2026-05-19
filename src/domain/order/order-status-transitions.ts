@@ -1,4 +1,9 @@
-import type { OrderStatus, PaymentMethod, PaymentStatus, ShippingStatus } from "@prisma/client";
+import type {
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  ShippingStatus,
+} from "@prisma/client";
 import { AppError } from "../../exceptions/app-error";
 
 /**
@@ -17,9 +22,7 @@ const ORDER_NEXT: Record<OrderStatus, OrderStatus[]> = {
 };
 
 const PAYMENT_NEXT: Record<PaymentStatus, PaymentStatus[]> = {
-  /** VNPAY: awaiting gateway; may become paid/failed. */
   pending: ["paid", "failed"],
-  /** COD: collected on delivery, or voided on failure. */
   unpaid: ["paid", "failed"],
   paid: ["refunded", "partial_refund"],
   failed: ["pending"],
@@ -41,7 +44,10 @@ export function assertOrderStatusTransition(
   to: OrderStatus,
 ): void {
   if (!ORDER_NEXT[from]?.includes(to)) {
-    throw new AppError(`Invalid order status transition: ${from} -> ${to}`, 400);
+    throw new AppError(
+      `Invalid order status transition: ${from} -> ${to}`,
+      400,
+    );
   }
 }
 
@@ -49,8 +55,12 @@ export function assertPaymentStatusTransition(
   from: PaymentStatus,
   to: PaymentStatus,
 ): void {
+  if (from === to) return;
   if (!PAYMENT_NEXT[from]?.includes(to)) {
-    throw new AppError(`Invalid payment status transition: ${from} -> ${to}`, 400);
+    throw new AppError(
+      `Invalid payment status transition: ${from} -> ${to}`,
+      400,
+    );
   }
 }
 
@@ -59,7 +69,10 @@ export function assertShippingStatusTransition(
   to: ShippingStatus,
 ): void {
   if (!SHIPPING_NEXT[from]?.includes(to)) {
-    throw new AppError(`Invalid shipping status transition: ${from} -> ${to}`, 400);
+    throw new AppError(
+      `Invalid shipping status transition: ${from} -> ${to}`,
+      400,
+    );
   }
 }
 
@@ -80,7 +93,11 @@ export function assertCanAdminConfirmOrder(params: {
       );
     }
   }
-  if (params.paymentMethod === "cod" && params.paymentStatus !== "unpaid") {
+  if (
+    params.paymentMethod === "cod" &&
+    params.paymentStatus !== "unpaid" &&
+    params.paymentStatus !== "pending"
+  ) {
     throw new AppError("Invalid payment state for COD confirmation", 400);
   }
 }
@@ -91,7 +108,8 @@ export function paymentStatusForDelivered(
   current: PaymentStatus,
 ): PaymentStatus {
   if (method === "cod") {
-    if (current !== "unpaid") {
+    if (current === "paid") return "paid";
+    if (current !== "unpaid" && current !== "pending") {
       throw new AppError("COD order must be unpaid at delivery", 400);
     }
     return "paid";

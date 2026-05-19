@@ -466,27 +466,38 @@ export const orderService = {
     if (order.status === "cancelled" || order.status === "completed") {
       throw new AppError("Invalid order state", 400);
     }
-    assertShippingStatusTransition(order.shippingStatus, "delivered");
+    const shippingReady =
+      order.shippingStatus === "shipping" ||
+      order.shippingStatus === "delivered" ||
+      (order.status === "shipping" &&
+        (order.shippingStatus === "pending" ||
+          order.shippingStatus === "packing"));
+    if (!shippingReady) {
+      assertShippingStatusTransition(order.shippingStatus, "delivered");
+    }
     assertOrderStatusTransition(order.status, "completed");
     const nextPay = paymentStatusForDelivered(
       order.paymentMethod,
       order.paymentStatus,
     );
     assertPaymentStatusTransition(order.paymentStatus, nextPay);
+    const paymentStatusChanged = order.paymentStatus !== nextPay;
 
     await orderRepository.runTransaction(async (tx) => {
+      const orderUpdate: Prisma.OrderUpdateInput = {
+        status: "completed",
+        shippingStatus: "delivered",
+        deliveredAt: new Date(),
+      };
+      if (paymentStatusChanged) {
+        orderUpdate.paymentStatus = nextPay;
+        if (order.paymentMethod === "cod") {
+          orderUpdate.paidAt = new Date();
+        }
+      }
       await tx.order.update({
         where: { id: orderId },
-        data: {
-          status: "completed",
-          shippingStatus: "delivered",
-          paymentStatus: nextPay,
-          deliveredAt: new Date(),
-          paidAt:
-            order.paymentMethod === "cod"
-              ? new Date()
-              : (order.paidAt ?? new Date()),
-        },
+        data: orderUpdate,
       });
       await tx.orderStatusHistory.create({
         data: {
@@ -496,14 +507,16 @@ export const orderService = {
           updatedById: adminUserId,
         },
       });
-      await tx.orderPaymentHistory.create({
-        data: {
-          orderId,
-          status: nextPay,
-          method: order.paymentMethod,
-          amount: order.totalAfterDiscountAndShipping,
-        },
-      });
+      if (paymentStatusChanged) {
+        await tx.orderPaymentHistory.create({
+          data: {
+            orderId,
+            status: nextPay,
+            method: order.paymentMethod,
+            amount: order.totalAfterDiscountAndShipping,
+          },
+        });
+      }
     });
   },
 

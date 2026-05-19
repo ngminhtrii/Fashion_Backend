@@ -22,6 +22,13 @@ export const getProducts = asyncHandler(
   },
 );
 
+export const getStoreStats = asyncHandler(
+  async (_req: Request, res: Response): Promise<void> => {
+    const result = await productService.getStoreStats();
+    successResponse(res, result.data, result.message);
+  },
+);
+
 export const getDeletedProducts = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const { page, limit, skip } = getPaginationParams(req);

@@ -286,4 +286,19 @@ export const productService = {
     const images = await productRepository.findImagesByProductId(id);
     return { data: images, message: "Image order updated" };
   },
+
+  async getStoreStats() {
+    const [productCount, reviewStats] = await Promise.all([
+      productRepository.countActive(),
+      productRepository.aggregateReviewStats(),
+    ]);
+    return {
+      data: {
+        productCount,
+        averageRating: Number(reviewStats.averageRating.toFixed(1)),
+        reviewCount: reviewStats.reviewCount,
+      },
+      message: "Store stats retrieved",
+    };
+  },
 };
