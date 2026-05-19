@@ -1,4 +1,6 @@
-/** Sanitize user/AI keywords for plainto_tsquery (simple config). */
+/**
+ * Sanitize user/AI keywords for full text search
+ */
 export const sanitizeFullTextQuery = (raw: string): string => {
   const cleaned = raw
     .trim()
@@ -11,7 +13,9 @@ export const sanitizeFullTextQuery = (raw: string): string => {
 export const isFullTextQueryValid = (query: string): boolean =>
   query.length >= 2 && /\p{L}/u.test(query);
 
-/** Weight metadata array overlap (0–1 per dimension, capped). */
+/**
+ * Compute metadata overlap score
+ */
 export const computeMetadataOverlapScore = (
   productValues: string[],
   filterValues: string[],
@@ -25,6 +29,9 @@ export const computeMetadataOverlapScore = (
   return hits / filterValues.length;
 };
 
+/**
+ * Merge search scores
+ */
 export const mergeSearchScores = (
   metadataScore: number,
   textScore: number,

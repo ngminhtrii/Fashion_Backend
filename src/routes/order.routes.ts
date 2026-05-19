@@ -2,16 +2,13 @@ import { Router } from 'express';
 import {
   getOrders, createOrder, getOrderById, cancelOrder,
   getUserCancelRequests, updateOrderStatus, getCancelRequests,
-  processCancelRequest, repayOrder, vnpayCallback, vnpayIpn,
+  processCancelRequest, repayOrder,
   confirmOrder, patchShippingStatus, markDelivered, markDeliveryFailed, refundOrder,
 } from '../controller/order.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
 
 const router = Router();
-
-router.get('/vnpay/callback', vnpayCallback);
-router.post('/vnpay/ipn', vnpayIpn);
 
 router.use(authenticate);
 

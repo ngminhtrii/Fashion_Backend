@@ -8,7 +8,7 @@ import { AppError } from "../../exceptions/app-error";
 import { orderRepository } from "../../repository/order.repository";
 import { generateOrderCode } from "../../common/utils/order-code";
 import { applyCouponDiscount } from "./order-coupon.util";
-import { buildVnpayPaymentUrl, verifyVnpaySecureHash } from "./vnpay.service";
+import { paymentService } from "../../modules/payment/payment.service";
 import {
   assertCanAdminConfirmOrder,
   assertOrderStatusTransition,
@@ -32,148 +32,6 @@ function mapPublicOrder<T extends { status: string; shippingStatus?: string }>(
   delete out.paymentTransactionId;
   delete out.paidAt;
   return { ...out, payment };
-}
-
-async function applyVerifiedVnpayResult(
-  query: Record<string, string>,
-): Promise<{
-  orderId: string | undefined;
-  isSuccess: boolean;
-  message: string;
-}> {
-  const orderId = query.vnp_TxnRef;
-  const responseCode = query.vnp_ResponseCode;
-  const transactionNo = query.vnp_TransactionNo ?? null;
-  const amountCents = parseInt(query.vnp_Amount ?? "0", 10);
-  const amount = amountCents / 100;
-
-  if (!orderId) {
-    return { orderId: undefined, isSuccess: false, message: "Missing txn ref" };
-  }
-
-  const order = await orderRepository.findOrderById(orderId);
-  if (!order) {
-    return { orderId, isSuccess: false, message: "Order not found" };
-  }
-
-  if (order.paymentMethod !== "vnpay") {
-    return { orderId, isSuccess: false, message: "Not a VNPAY order" };
-  }
-
-  const expected = Number(order.totalAfterDiscountAndShipping);
-  if (!Number.isFinite(amount) || Math.round(amount) !== Math.round(expected)) {
-    return { orderId, isSuccess: false, message: "Amount mismatch" };
-  }
-
-  const isGatewaySuccess = responseCode === "00";
-
-  if (order.paymentStatus === "paid" && isGatewaySuccess) {
-    return { orderId, isSuccess: true, message: "Already confirmed" };
-  }
-  if (order.paymentStatus === "paid" && !isGatewaySuccess) {
-    return { orderId, isSuccess: true, message: "Already paid" };
-  }
-  if (
-    order.paymentStatus === "failed" &&
-    !isGatewaySuccess &&
-    order.status === "cancelled"
-  ) {
-    return { orderId, isSuccess: false, message: "Already recorded" };
-  }
-
-  await orderRepository.runTransaction(async (tx) => {
-    const fresh = await tx.order.findUnique({ where: { id: orderId } });
-    if (!fresh) return;
-    if (isGatewaySuccess && fresh.paymentStatus === "paid") return;
-    if (!isGatewaySuccess && fresh.paymentStatus === "failed") return;
-
-    const pendingTx = await tx.paymentTransaction.findFirst({
-      where: { orderId, gateway: "vnpay", status: "pending" },
-      orderBy: { createdAt: "desc" },
-    });
-
-    const txStatus = isGatewaySuccess ? "succeeded" : "failed";
-    const payStatus: PaymentStatus = isGatewaySuccess ? "paid" : "failed";
-    const ordStatus: OrderStatus = isGatewaySuccess ? "confirmed" : "cancelled";
-
-    if (pendingTx) {
-      await tx.paymentTransaction.update({
-        where: { id: pendingTx.id },
-        data: {
-          status: txStatus,
-          transactionNo,
-          responseCode: responseCode ?? null,
-          rawResponse: query as unknown as Prisma.InputJsonValue,
-        },
-      });
-    } else {
-      await tx.paymentTransaction.create({
-        data: {
-          orderId,
-          gateway: "vnpay",
-          amount: fresh.totalAfterDiscountAndShipping,
-          status: txStatus,
-          transactionNo,
-          responseCode: responseCode ?? null,
-          rawResponse: query as unknown as Prisma.InputJsonValue,
-        },
-      });
-    }
-
-    if (isGatewaySuccess) {
-      assertPaymentStatusTransition(fresh.paymentStatus, "paid");
-      assertOrderStatusTransition(fresh.status, "confirmed");
-      await tx.order.update({
-        where: { id: orderId },
-        data: {
-          paymentStatus: "paid",
-          status: "confirmed",
-          paymentTransactionId: transactionNo,
-          paidAt: new Date(),
-          confirmedAt: fresh.confirmedAt ?? new Date(),
-        },
-      });
-    } else {
-      assertPaymentStatusTransition(fresh.paymentStatus, "failed");
-      assertOrderStatusTransition(fresh.status, "cancelled");
-      await tx.order.update({
-        where: { id: orderId },
-        data: {
-          paymentStatus: "failed",
-          status: "cancelled",
-          paymentTransactionId: transactionNo,
-          cancelledAt: new Date(),
-        },
-      });
-    }
-
-    await tx.orderPaymentHistory.create({
-      data: {
-        orderId,
-        status: payStatus,
-        transactionId: transactionNo,
-        amount,
-        method: "vnpay",
-        responseData: query as unknown as Prisma.InputJsonValue,
-      },
-    });
-
-    await tx.orderStatusHistory.create({
-      data: {
-        orderId,
-        status: ordStatus,
-        note: isGatewaySuccess
-          ? "VNPAY payment succeeded"
-          : `VNPAY failed: ${responseCode}`,
-      },
-    });
-  });
-
-  return {
-    orderId,
-    isSuccess: isGatewaySuccess,
-    message: isGatewaySuccess ? "Paid" : "Failed",
-  };
 }
 
 export const orderService = {
@@ -365,31 +223,35 @@ export const orderService = {
       await orderRepository.deleteSelectedCartItems(tx, cart.id);
       await orderRepository.setOrderInventoryDeducted(tx, created.id);
 
+      let vnpayTxnRef: string | undefined;
       if (paymentMethod === "vnpay") {
-        await orderRepository.createPaymentTransaction(tx, {
-          orderId: created.id,
-          gateway: "vnpay",
-          amount: total,
-          status: "pending",
-        });
+        vnpayTxnRef = await paymentService.createPendingVnpayTransactionInTx(
+          tx,
+          created.id,
+          total,
+        );
       }
 
-      return created;
+      return { order: created, vnpayTxnRef };
     });
 
+    const createdOrder = newOrder.order;
+    const vnpayTxnRef = newOrder.vnpayTxnRef;
+
     const fullOrder = await orderRepository.findOrderFullAfterCreate(
-      newOrder.id,
+      createdOrder.id,
     );
     if (!fullOrder) throw new AppError("Order not found after create", 500);
 
     const publicOrder = mapPublicOrder(fullOrder);
 
-    if (paymentMethod === "vnpay") {
-      const paymentUrl = buildVnpayPaymentUrl(
+    if (paymentMethod === "vnpay" && vnpayTxnRef) {
+      const paymentUrl = await paymentService.createVnpayPaymentUrlForOrder(
         fullOrder.id,
         Number(fullOrder.totalAfterDiscountAndShipping),
         fullOrder.code,
         clientIp,
+        vnpayTxnRef,
       );
       return { order: publicOrder, paymentUrl };
     }
@@ -853,7 +715,7 @@ export const orderService = {
       throw new AppError("Order not found or not eligible for repayment", 404);
     }
 
-    await orderRepository.runTransaction(async (tx) => {
+    const txnRef = await orderRepository.runTransaction(async (tx) => {
       const fresh = await tx.order.findUnique({ where: { id: orderId } });
       if (!fresh) throw new AppError("Order not found", 404);
       if (fresh.paymentStatus === "failed") {
@@ -872,52 +734,21 @@ export const orderService = {
         });
       }
 
-      await orderRepository.createPaymentTransaction(tx, {
+      return paymentService.createPendingVnpayTransactionInTx(
+        tx,
         orderId,
-        gateway: "vnpay",
-        amount: order.totalAfterDiscountAndShipping,
-        status: "pending",
-      });
+        order.totalAfterDiscountAndShipping,
+      );
     });
 
     const refreshed = await orderRepository.findOrderById(orderId);
     if (!refreshed) throw new AppError("Order not found", 404);
-    return buildVnpayPaymentUrl(
+    return paymentService.createVnpayPaymentUrlForOrder(
       refreshed.id,
       Number(refreshed.totalAfterDiscountAndShipping),
       refreshed.code,
       clientIp,
+      txnRef,
     );
-  },
-
-  async handleVnpayCallback(query: Record<string, string>) {
-    if (!verifyVnpaySecureHash(query)) {
-      const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
-      return {
-        redirectUrl: `${clientUrl}/orders?payment=invalid`,
-      };
-    }
-    const { orderId, isSuccess } = await applyVerifiedVnpayResult(query);
-    const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
-    const redirectUrl = `${clientUrl}/orders/${orderId ?? ""}?payment=${isSuccess ? "success" : "failed"}`;
-    return { redirectUrl };
-  },
-
-  async handleVnpayIpn(
-    query: Record<string, string>,
-  ): Promise<{ rspCode: string; message: string }> {
-    if (!verifyVnpaySecureHash(query)) {
-      return { rspCode: "97", message: "Invalid signature" };
-    }
-
-    const orderId = query.vnp_TxnRef;
-    const order = orderId ? await orderRepository.findOrderById(orderId) : null;
-    if (!order) return { rspCode: "01", message: "Order not found" };
-    if (order.paymentStatus === "paid" && query.vnp_ResponseCode === "00") {
-      return { rspCode: "02", message: "Order already paid" };
-    }
-
-    await applyVerifiedVnpayResult(query);
-    return { rspCode: "00", message: "Confirm Success" };
   },
 };

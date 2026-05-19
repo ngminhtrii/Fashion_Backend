@@ -188,18 +188,3 @@ export const repayOrder = asyncHandler(
   },
 );
 
-export const vnpayCallback = asyncHandler(
-  async (req: Request, res: Response): Promise<void> => {
-    const query = req.query as Record<string, string>;
-    const { redirectUrl } = await orderService.handleVnpayCallback(query);
-    res.redirect(redirectUrl);
-  },
-);
-
-export const vnpayIpn = asyncHandler(
-  async (req: Request, res: Response): Promise<void> => {
-    const query = req.query as Record<string, string>;
-    const payload = await orderService.handleVnpayIpn(query);
-    res.json({ RspCode: payload.rspCode, Message: payload.message });
-  },
-);
