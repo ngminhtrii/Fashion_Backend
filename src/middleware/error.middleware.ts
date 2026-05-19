@@ -13,8 +13,6 @@ export const errorMiddleware = (
   res: Response,
   _next: NextFunction
 ): void => {
-  console.error('[Error]', err);
-
   if (err instanceof ZodError) {
     res.status(400).json({
       success: false,

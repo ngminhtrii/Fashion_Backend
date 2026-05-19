@@ -52,7 +52,8 @@ export const productImageService = {
     const product = await productRepository.findActiveById(productId);
     if (!product) throw new AppError("Product not found", 404);
 
-    if (!imageOrders.length) throw new AppError("Image orders are required", 400);
+    if (!imageOrders.length)
+      throw new AppError("Image orders are required", 400);
 
     await productRepository.reorderImages(productId, imageOrders);
   },
@@ -61,11 +62,7 @@ export const productImageService = {
     const image = await productRepository.findImageById(productId, imageId);
     if (!image) return;
 
-    await cloudinary.uploader
-      .destroy(image.publicId as string)
-      .catch((error) => {
-        console.error(error);
-      });
+    await cloudinary.uploader.destroy(image.publicId as string).catch(() => {});
     await productRepository.deleteImage(imageId);
 
     if (!image.isMain) return;
