@@ -3,7 +3,10 @@ import { aiRepository } from "../../repository/ai.repository";
 import { productMapper } from "../../mapper/product.mapper";
 import { productStockService } from "../product/product-stock.service";
 import { geminiService } from "./gemini.service";
-import { pickValidProductIds } from "../../common/utils/ai-parse.util";
+import {
+  pickValidProductIds,
+  sanitizeRecommendationReason,
+} from "../../common/utils/ai-parse.util";
 import {
   toCatalogItems,
   sortProductsByIdOrder,
@@ -26,6 +29,26 @@ const mapProductForResponse = (product: ProductListItem) =>
     productStockService.computeVariantSummary(product.variants),
   );
 
+const DEFAULT_REASON = "Gợi ý dựa trên sở thích và sản phẩm bạn đang xem.";
+
+const formatReasonForDisplay = (reason?: string): string => {
+  const trimmed = reason?.trim();
+  if (!trimmed) return DEFAULT_REASON;
+  const cleaned = sanitizeRecommendationReason(trimmed);
+  return cleaned || DEFAULT_REASON;
+};
+
+const resolveProductNames = async (productIds: string[]): Promise<string> => {
+  if (!productIds.length) return "";
+  const products = await aiRepository.findProductsByIds(productIds.slice(0, 5));
+  const nameById = new Map(products.map((p) => [p.id, p.name]));
+  return productIds
+    .slice(0, 5)
+    .map((id) => nameById.get(id))
+    .filter((name): name is string => Boolean(name))
+    .join(", ");
+};
+
 export const aiRecommendationService = {
   async getRecommendations(options: {
     userId?: string;
@@ -47,10 +70,12 @@ export const aiRecommendationService = {
       categoryIds = ctx.categoryIds;
       brandIds = ctx.brandIds;
       if (ctx.recentOrderProductIds.length) {
-        contextNote += `Đã mua: ${ctx.recentOrderProductIds.slice(0, 5).join(", ")}. `;
+        const purchased = await resolveProductNames(ctx.recentOrderProductIds);
+        if (purchased) contextNote += `Đã mua gần đây: ${purchased}. `;
       }
       if (ctx.wishlistProductIds.length) {
-        contextNote += `Yêu thích: ${ctx.wishlistProductIds.slice(0, 5).join(", ")}. `;
+        const wishlist = await resolveProductNames(ctx.wishlistProductIds);
+        if (wishlist) contextNote += `Yêu thích: ${wishlist}. `;
       }
     }
 
@@ -97,9 +122,7 @@ export const aiRecommendationService = {
             products: sortProductsByIdOrder(ordered, validIds).map(
               mapProductForResponse,
             ),
-            reason:
-              picked.reason ??
-              "Gợi ý dựa trên sở thích và sản phẩm bạn đang xem.",
+            reason: formatReasonForDisplay(picked.reason),
             source: "ai",
           };
         }
@@ -112,10 +135,10 @@ export const aiRecommendationService = {
             mapProductForResponse,
           ),
           reason: geminiService.isQuotaError(err)
-            ? "Gợi ý theo sản phẩm bán chạy (hạn mức Gemini tạm hết — thử đổi GEMINI_MODEL hoặc bật billing)."
+            ? "Gợi ý theo sản phẩm bán chạy."
             : geminiService.isAvailable()
               ? "Gợi ý theo sản phẩm bán chạy và đánh giá cao."
-              : "Gợi ý theo sản phẩm phổ biến (AI chưa được cấu hình).",
+              : "Gợi ý theo sản phẩm phổ biến.",
           source: "fallback",
         };
       }
@@ -129,7 +152,7 @@ export const aiRecommendationService = {
       ),
       reason: geminiService.isAvailable()
         ? "Gợi ý theo sản phẩm bán chạy và đánh giá cao."
-        : "Gợi ý theo sản phẩm phổ biến (AI chưa được cấu hình).",
+        : "Gợi ý theo sản phẩm phổ biến.",
       source: "fallback",
     };
   },

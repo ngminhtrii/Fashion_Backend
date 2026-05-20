@@ -23,3 +23,16 @@ export const pickValidProductIds = (
   }
   return result;
 };
+
+/**
+ * Remove internal code/ID from recommendation reason for display to customers.
+ */
+export const sanitizeRecommendationReason = (reason: string): string =>
+  reason
+    .replace(/\s*\(id\s*:\s*[^)]+\)/gi, "")
+    .replace(/\s*\(productId\s*:\s*[^)]+\)/gi, "")
+    .replace(/\s*\(mã\s*:\s*[^)]+\)/gi, "")
+    .replace(/,?\s*id\s*:\s*["']?[\w-]+["']?/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.])/g, "$1")
+    .trim();
