@@ -11,6 +11,7 @@ import {
 import { getPaginationParams } from "../common/utils/pagination";
 import { readPathParam } from "../common/utils/request";
 import { AuthRequest } from "../middleware/auth.middleware";
+import { ErrorVi } from "../common/constants/error-messages.vi";
 
 export const getVariants = async (
   req: Request,
@@ -87,7 +88,7 @@ export const getVariantById = async (
     });
 
     if (!variant) {
-      errorResponse(res, "Variant not found", 404);
+      errorResponse(res, ErrorVi.VARIANT_NOT_FOUND, 404);
       return;
     }
     successResponse(res, variant, "Variant retrieved");
@@ -151,11 +152,11 @@ export const createVariant = async (
     ]);
 
     if (!product) {
-      errorResponse(res, "Product not found", 404);
+      errorResponse(res, ErrorVi.PRODUCT_NOT_FOUND, 404);
       return;
     }
     if (!color) {
-      errorResponse(res, "Color not found", 404);
+      errorResponse(res, ErrorVi.COLOR_NOT_FOUND, 404);
       return;
     }
 
@@ -218,7 +219,7 @@ export const updateVariant = async (
       where: { id, deletedAt: null },
     });
     if (!existing) {
-      errorResponse(res, "Variant not found", 404);
+      errorResponse(res, ErrorVi.VARIANT_NOT_FOUND, 404);
       return;
     }
 
@@ -269,7 +270,7 @@ export const deleteVariant = async (
       where: { id, deletedAt: null },
     });
     if (!existing) {
-      errorResponse(res, "Variant not found", 404);
+      errorResponse(res, ErrorVi.VARIANT_NOT_FOUND, 404);
       return;
     }
 
@@ -294,7 +295,7 @@ export const restoreVariant = async (
       where: { id, deletedAt: { not: null } },
     });
     if (!existing) {
-      errorResponse(res, "Variant not found in trash", 404);
+      errorResponse(res, ErrorVi.VARIANT_NOT_FOUND_TRASH, 404);
       return;
     }
 
@@ -321,7 +322,7 @@ export const toggleVariantStatus = async (
       where: { id, deletedAt: null },
     });
     if (!existing) {
-      errorResponse(res, "Variant not found", 404);
+      errorResponse(res, ErrorVi.VARIANT_NOT_FOUND, 404);
       return;
     }
 
@@ -351,7 +352,7 @@ export const uploadVariantImages = async (
       | undefined;
 
     if (!files?.length) {
-      errorResponse(res, "No files uploaded", 400);
+      errorResponse(res, ErrorVi.NO_FILE_UPLOADED, 400);
       return;
     }
 
@@ -359,7 +360,7 @@ export const uploadVariantImages = async (
       where: { id, deletedAt: null },
     });
     if (!existing) {
-      errorResponse(res, "Variant not found", 404);
+      errorResponse(res, ErrorVi.VARIANT_NOT_FOUND, 404);
       return;
     }
 
@@ -407,7 +408,7 @@ export const deleteVariantImage = async (
       where: { id: imageId, variantId: id },
     });
     if (!image) {
-      errorResponse(res, "Image not found", 404);
+      errorResponse(res, ErrorVi.IMAGE_NOT_FOUND, 404);
       return;
     }
 
@@ -445,7 +446,7 @@ export const setVariantMainImage = async (
       where: { id, deletedAt: null },
     });
     if (!existing) {
-      errorResponse(res, "Variant not found", 404);
+      errorResponse(res, ErrorVi.VARIANT_NOT_FOUND, 404);
       return;
     }
 
@@ -453,7 +454,7 @@ export const setVariantMainImage = async (
       where: { id: imageId, variantId: id },
     });
     if (!image) {
-      errorResponse(res, "Image not found", 404);
+      errorResponse(res, ErrorVi.IMAGE_NOT_FOUND, 404);
       return;
     }
 
@@ -491,7 +492,7 @@ export const reorderVariantImages = async (
       where: { id, deletedAt: null },
     });
     if (!existing) {
-      errorResponse(res, "Variant not found", 404);
+      errorResponse(res, ErrorVi.VARIANT_NOT_FOUND, 404);
       return;
     }
 
@@ -512,7 +513,7 @@ export const reorderVariantImages = async (
       );
 
     if (!imageOrders.length) {
-      errorResponse(res, "Image orders are required", 400);
+      errorResponse(res, ErrorVi.IMAGE_ORDERS_REQUIRED, 400);
       return;
     }
 

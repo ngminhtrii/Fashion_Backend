@@ -5,6 +5,7 @@ import { successResponse, errorResponse, paginatedResponse, buildPagination } fr
 import { getPaginationParams } from '../common/utils/pagination';
 import { readPathParam } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
+import { ErrorVi } from '../common/constants/error-messages.vi';
 
 export const getAllReviews = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -45,7 +46,7 @@ export const getReviewById = async (req: Request, res: Response, next: NextFunct
       },
     });
 
-    if (!review) { errorResponse(res, 'Review not found', 404); return; }
+    if (!review) { errorResponse(res, ErrorVi.REVIEW_NOT_FOUND, 404); return; }
     successResponse(res, review, 'Review retrieved');
   } catch (err) { next(err); }
 };
@@ -56,7 +57,7 @@ export const toggleReviewStatus = async (req: AuthRequest, res: Response, next: 
     const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
 
     const existing = await prisma.review.findFirst({ where: { id, deletedAt: null } });
-    if (!existing) { errorResponse(res, 'Review not found', 404); return; }
+    if (!existing) { errorResponse(res, ErrorVi.REVIEW_NOT_FOUND, 404); return; }
 
     const review = await prisma.review.update({ where: { id }, data: { isActive } });
     successResponse(res, review, `Review ${isActive ? 'activated' : 'deactivated'}`);

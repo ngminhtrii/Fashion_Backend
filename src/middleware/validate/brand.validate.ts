@@ -29,7 +29,7 @@ const validateBrandDto =
       if (errors.length > 0) {
         res.status(400).json({
           success: false,
-          message: "Validation error",
+          message: "Dữ liệu không hợp lệ",
           errors: mapValidationErrors(errors),
         });
         return;
@@ -60,7 +60,7 @@ export const validateGetBrandsQuery = (
     if (err instanceof ZodError) {
       res.status(400).json({
         success: false,
-        message: "Validation error",
+        message: "Dữ liệu không hợp lệ",
         errors: err.errors.map((e) => ({
           field: e.path.join("."),
           message: e.message,

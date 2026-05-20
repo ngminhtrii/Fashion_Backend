@@ -1,6 +1,7 @@
 import { cloudinary } from "../../config/cloudinary";
 import { productRepository } from "../../repository/product.repository";
 import { AppError } from "../../exceptions/app-error";
+import { ErrorVi } from "../../common/constants/error-messages.vi";
 
 type UploadedProductFile = Express.Multer.File & {
   path: string;
@@ -12,10 +13,10 @@ export const productImageService = {
     productId: string,
     files?: UploadedProductFile[],
   ): Promise<void> {
-    if (!files?.length) throw new AppError("No files uploaded", 400);
+    if (!files?.length) throw new AppError(ErrorVi.NO_FILE_UPLOADED, 400);
 
     const product = await productRepository.findActiveById(productId);
-    if (!product) throw new AppError("Product not found", 404);
+    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
 
     const [currentLastImage, currentMainImage] = await Promise.all([
       productRepository.findLastImageByOrder(productId),
@@ -36,10 +37,10 @@ export const productImageService = {
 
   async setProductMainImage(productId: string, imageId: string): Promise<void> {
     const product = await productRepository.findActiveById(productId);
-    if (!product) throw new AppError("Product not found", 404);
+    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
 
     const image = await productRepository.findImageById(productId, imageId);
-    if (!image) throw new AppError("Image not found", 404);
+    if (!image) throw new AppError(ErrorVi.IMAGE_NOT_FOUND, 404);
 
     await productRepository.unsetMainImages(productId);
     await productRepository.setMainImage(imageId);
@@ -50,10 +51,10 @@ export const productImageService = {
     imageOrders: Array<{ id: string; displayOrder: number }>,
   ): Promise<void> {
     const product = await productRepository.findActiveById(productId);
-    if (!product) throw new AppError("Product not found", 404);
+    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
 
     if (!imageOrders.length)
-      throw new AppError("Image orders are required", 400);
+      throw new AppError(ErrorVi.IMAGE_ORDERS_REQUIRED, 400);
 
     await productRepository.reorderImages(productId, imageOrders);
   },

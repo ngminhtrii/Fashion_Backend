@@ -16,7 +16,7 @@ const validateColorDto =
       if (errors.length > 0) {
         res.status(400).json({
           success: false,
-          message: "Validation error",
+          message: "Dữ liệu không hợp lệ",
           errors: errors.flatMap((error) =>
             Object.values(error.constraints ?? {}).map((message) => ({
               field: error.property,

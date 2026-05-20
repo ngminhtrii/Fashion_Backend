@@ -8,6 +8,7 @@ import {
 } from "../dto/brand/brand.dto";
 import { toBrandDto } from "../mapper/brand.mapper";
 import { brandRepository } from "../repository/brand.repository";
+import { ErrorVi } from "../common/constants/error-messages.vi";
 
 type UploadFile =
   | (Express.Multer.File & { path: string; filename: string })
@@ -42,7 +43,7 @@ export const brandService = {
 
   async getBrandById(id: string) {
     const brand = await brandRepository.findActiveById(id);
-    if (!brand) throw new AppError("Brand not found", 404);
+    if (!brand) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
     return { data: toBrandDto(brand), message: "Brand retrieved" };
   },
 
@@ -66,7 +67,7 @@ export const brandService = {
   async updateBrand(id: string, payload: UpdateBrandDto, file: UploadFile) {
     const { name, description } = payload;
     const existing = await brandRepository.findActiveById(id);
-    if (!existing) throw new AppError("Brand not found", 404);
+    if (!existing) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
 
     let slug = existing.slug;
     if (name && name !== existing.name)
@@ -96,9 +97,9 @@ export const brandService = {
 
   async removeBrandLogo(id: string) {
     const existing = await brandRepository.findActiveById(id);
-    if (!existing) throw new AppError("Brand not found", 404);
+    if (!existing) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
     if (!existing.logoUrl && !existing.logoPublicId)
-      throw new AppError("Brand has no logo", 400);
+      throw new AppError(ErrorVi.BRAND_NO_LOGO, 400);
 
     if (existing.logoPublicId) {
       await cloudinary.uploader
@@ -115,14 +116,14 @@ export const brandService = {
 
   async deleteBrand(id: string, deletedById: string) {
     const existing = await brandRepository.findActiveById(id);
-    if (!existing) throw new AppError("Brand not found", 404);
+    if (!existing) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
     await brandRepository.softDelete(id, deletedById);
     return { data: null, message: "Brand deleted" };
   },
 
   async restoreBrand(id: string) {
     const existing = await brandRepository.findTrashedById(id);
-    if (!existing) throw new AppError("Brand not found in trash", 404);
+    if (!existing) throw new AppError(ErrorVi.BRAND_NOT_FOUND_TRASH, 404);
     const brand = await brandRepository.restore(id);
     return { data: toBrandDto(brand), message: "Brand restored" };
   },
@@ -130,7 +131,7 @@ export const brandService = {
   async toggleBrandStatus(id: string, payload: ToggleBrandStatusDto) {
     const { isActive } = payload;
     const existing = await brandRepository.findActiveById(id);
-    if (!existing) throw new AppError("Brand not found", 404);
+    if (!existing) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
     const brand = await brandRepository.update(id, { isActive });
     return {
       data: toBrandDto(brand),

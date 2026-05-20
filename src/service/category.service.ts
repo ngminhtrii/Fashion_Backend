@@ -7,6 +7,7 @@ import {
 } from '../dto/category/category.dto';
 import { toCategoryDto } from '../mapper/category.mapper';
 import { categoryRepository } from '../repository/category.repository';
+import { ErrorVi } from '../common/constants/error-messages.vi';
 
 export const categoryService = {
   async getCategories(query: { isActive?: string; type?: string }, pagination: { skip: number; limit: number }) {
@@ -29,13 +30,13 @@ export const categoryService = {
 
   async getCategoryById(id: string) {
     const category = await categoryRepository.findActiveById(id);
-    if (!category) throw new AppError('Category not found', 404);
+    if (!category) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
     return { data: toCategoryDto(category), message: 'Category retrieved' };
   },
 
   async getCategoryBySlug(slug: string) {
     const category = await categoryRepository.findActiveBySlug(slug);
-    if (!category) throw new AppError('Category not found', 404);
+    if (!category) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
     return { data: toCategoryDto(category), message: 'Category retrieved' };
   },
 
@@ -53,7 +54,7 @@ export const categoryService = {
   async updateCategory(id: string, payload: UpdateCategoryDto) {
     const data = payload;
     const existing = await categoryRepository.findActiveById(id);
-    if (!existing) throw new AppError('Category not found', 404);
+    if (!existing) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
 
     let slug = existing.slug;
     if (data.name && data.name !== existing.name) {
@@ -77,14 +78,14 @@ export const categoryService = {
 
   async deleteCategory(id: string, deletedById: string) {
     const existing = await categoryRepository.findActiveById(id);
-    if (!existing) throw new AppError('Category not found', 404);
+    if (!existing) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
     await categoryRepository.softDelete(id, deletedById);
     return { data: null, message: 'Category deleted' };
   },
 
   async restoreCategory(id: string) {
     const existing = await categoryRepository.findTrashedById(id);
-    if (!existing) throw new AppError('Category not found in trash', 404);
+    if (!existing) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND_TRASH, 404);
     const category = await categoryRepository.restore(id);
     return { data: toCategoryDto(category), message: 'Category restored' };
   },
@@ -92,7 +93,7 @@ export const categoryService = {
   async toggleCategoryStatus(id: string, payload: ToggleCategoryStatusDto) {
     const { isActive } = payload;
     const existing = await categoryRepository.findActiveById(id);
-    if (!existing) throw new AppError('Category not found', 404);
+    if (!existing) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
     const category = await categoryRepository.update(id, { isActive });
     return { data: toCategoryDto(category), message: `Category ${isActive ? 'activated' : 'deactivated'}` };
   },

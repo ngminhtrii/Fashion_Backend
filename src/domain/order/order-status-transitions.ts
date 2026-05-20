@@ -52,7 +52,7 @@ export function assertOrderStatusTransition(
 ): void {
   if (!ORDER_NEXT[from]?.includes(to)) {
     throw new AppError(
-      `Invalid order status transition: ${from} -> ${to}`,
+      `Chuyển trạng thái đơn không hợp lệ: ${from} → ${to}`,
       400,
     );
   }
@@ -68,7 +68,7 @@ export function assertPaymentStatusTransition(
   if (from === to) return;
   if (!PAYMENT_NEXT[from]?.includes(to)) {
     throw new AppError(
-      `Invalid payment status transition: ${from} -> ${to}`,
+      `Chuyển trạng thái thanh toán không hợp lệ: ${from} → ${to}`,
       400,
     );
   }
@@ -83,7 +83,7 @@ export function assertShippingStatusTransition(
 ): void {
   if (!SHIPPING_NEXT[from]?.includes(to)) {
     throw new AppError(
-      `Invalid shipping status transition: ${from} -> ${to}`,
+      `Chuyển trạng thái vận chuyển không hợp lệ: ${from} → ${to}`,
       400,
     );
   }
@@ -98,12 +98,12 @@ export function assertCanAdminConfirmOrder(params: {
   orderStatus: OrderStatus;
 }): void {
   if (params.orderStatus !== "pending") {
-    throw new AppError("Only pending orders can be confirmed by shop", 400);
+    throw new AppError("Chỉ xác nhận được đơn đang chờ xử lý", 400);
   }
   if (params.paymentMethod === "vnpay") {
     if (params.paymentStatus !== "paid") {
       throw new AppError(
-        "VNPAY orders can be confirmed only after gateway reports paid (wait for IPN/callback)",
+        "Đơn VNPAY chỉ xác nhận sau khi cổng thanh toán báo đã thanh toán (chờ IPN/callback)",
         400,
       );
     }
@@ -113,7 +113,7 @@ export function assertCanAdminConfirmOrder(params: {
     params.paymentStatus !== "unpaid" &&
     params.paymentStatus !== "pending"
   ) {
-    throw new AppError("Invalid payment state for COD confirmation", 400);
+    throw new AppError("Trạng thái thanh toán COD không hợp lệ để xác nhận", 400);
   }
 }
 
@@ -127,12 +127,12 @@ export function paymentStatusForDelivered(
   if (method === "cod") {
     if (current === "paid") return "paid";
     if (current !== "unpaid" && current !== "pending") {
-      throw new AppError("COD order must be unpaid at delivery", 400);
+      throw new AppError("Đơn COD phải chưa thanh toán khi giao hàng", 400);
     }
     return "paid";
   }
   if (current !== "paid") {
-    throw new AppError("VNPAY order must be paid before completion", 400);
+    throw new AppError("Đơn VNPAY phải đã thanh toán trước khi hoàn tất", 400);
   }
   return "paid";
 }

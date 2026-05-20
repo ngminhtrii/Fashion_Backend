@@ -1,4 +1,5 @@
 import { AppError } from "../../exceptions/app-error";
+import { ErrorVi } from "../../common/constants/error-messages.vi";
 import { orderRepository } from "../../repository/order.repository";
 import { applyCouponDiscount } from "../order/order-coupon.util";
 
@@ -27,7 +28,7 @@ export const couponService = {
       new Date(),
     );
     if (!coupon) {
-      throw new AppError("Mã giảm giá không hợp lệ hoặc đã hết hạn", 400);
+      throw new AppError(ErrorVi.COUPON_INVALID, 400);
     }
 
     if (Number(coupon.minOrderValue) > subTotal) {
@@ -38,12 +39,12 @@ export const couponService = {
     }
 
     if (coupon.maxUses && coupon.currentUses >= coupon.maxUses) {
-      throw new AppError("Mã giảm giá đã hết lượt sử dụng", 400);
+      throw new AppError(ErrorVi.COUPON_USAGE_LIMIT, 400);
     }
 
     const userCoupon = await orderRepository.findUserCoupon(userId, coupon.id);
     if (userCoupon?.isUsed) {
-      throw new AppError("Bạn đã sử dụng mã giảm giá này rồi", 400);
+      throw new AppError(ErrorVi.COUPON_ALREADY_USED, 400);
     }
 
     const discount = applyCouponDiscount(subTotal, coupon);

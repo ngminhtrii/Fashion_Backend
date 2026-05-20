@@ -5,7 +5,7 @@ export const readPathParam = (
   fieldName: string,
 ): string => {
   if (!value || Array.isArray(value)) {
-    throw new AppError(`Invalid ${fieldName}`, 400);
+    throw new AppError(`Tham số ${fieldName} không hợp lệ`, 400);
   }
   return value;
 };

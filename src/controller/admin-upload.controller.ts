@@ -9,7 +9,7 @@ export const uploadBannerImage = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const file = req.file as Uploaded | undefined;
     if (!file?.path) {
-      res.status(400).json({ success: false, message: "No file uploaded" });
+      res.status(400).json({ success: false, message: "Chưa tải lên tệp nào" });
       return;
     }
     successResponse(

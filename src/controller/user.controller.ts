@@ -4,6 +4,8 @@ import prisma from '../config/database';
 import { successResponse, errorResponse, paginatedResponse, buildPagination } from '../common/utils/response';
 import { readPathParam } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
+import { isAdminRole } from '../common/constants/auth.constants';
+import { ErrorVi } from '../common/constants/error-messages.vi';
 
 export const getProfile = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -15,7 +17,7 @@ export const getProfile = async (req: AuthRequest, res: Response, next: NextFunc
       },
     });
 
-    if (!user) { errorResponse(res, 'User not found', 404); return; }
+    if (!user) { errorResponse(res, ErrorVi.USER_NOT_FOUND, 404); return; }
     successResponse(res, user, 'Profile retrieved');
   } catch (err) { next(err); }
 };
@@ -84,7 +86,7 @@ export const updateAddress = async (req: AuthRequest, res: Response, next: NextF
     const userId = req.user!.id;
 
     const existing = await prisma.address.findFirst({ where: { id, userId } });
-    if (!existing) { errorResponse(res, 'Address not found', 404); return; }
+    if (!existing) { errorResponse(res, ErrorVi.ADDRESS_NOT_FOUND, 404); return; }
 
     if (data.isDefault) {
       await prisma.address.updateMany({ where: { userId }, data: { isDefault: false } });
@@ -101,7 +103,7 @@ export const deleteAddress = async (req: AuthRequest, res: Response, next: NextF
     const userId = req.user!.id;
 
     const existing = await prisma.address.findFirst({ where: { id, userId } });
-    if (!existing) { errorResponse(res, 'Address not found', 404); return; }
+    if (!existing) { errorResponse(res, ErrorVi.ADDRESS_NOT_FOUND, 404); return; }
 
     await prisma.address.delete({ where: { id } });
 
@@ -155,10 +157,10 @@ export const addToWishlist = async (req: AuthRequest, res: Response, next: NextF
     const userId = req.user!.id;
 
     const product = await prisma.product.findFirst({ where: { id: productId, deletedAt: null } });
-    if (!product) { errorResponse(res, 'Product not found', 404); return; }
+    if (!product) { errorResponse(res, ErrorVi.PRODUCT_NOT_FOUND, 404); return; }
 
     const existing = await prisma.wishlist.findUnique({ where: { userId_productId: { userId, productId } } });
-    if (existing) { errorResponse(res, 'Product already in wishlist', 409); return; }
+    if (existing) { errorResponse(res, ErrorVi.WISHLIST_EXISTS, 409); return; }
 
     const item = await prisma.wishlist.create({ data: { userId, productId, variantId } });
     successResponse(res, item, 'Added to wishlist', 201);
@@ -170,7 +172,7 @@ export const removeFromWishlist = async (req: AuthRequest, res: Response, next: 
     const id = readPathParam(req.params.id, 'wishlist item id');
 
     const item = await prisma.wishlist.findFirst({ where: { id, userId: req.user!.id } });
-    if (!item) { errorResponse(res, 'Wishlist item not found', 404); return; }
+    if (!item) { errorResponse(res, ErrorVi.WISHLIST_ITEM_NOT_FOUND, 404); return; }
 
     await prisma.wishlist.delete({ where: { id } });
     successResponse(res, null, 'Removed from wishlist');
@@ -227,12 +229,12 @@ export const createReview = async (req: AuthRequest, res: Response, next: NextFu
       where: { id: orderItemId, order: { userId, status: 'completed' } },
       include: { variant: { select: { productId: true } } },
     });
-    if (!orderItem) { errorResponse(res, 'Order item not found or not eligible for review', 400); return; }
+    if (!orderItem) { errorResponse(res, ErrorVi.REVIEW_ORDER_ITEM_INVALID, 400); return; }
 
     const productId = orderItem.variant.productId;
 
     const existing = await prisma.review.findUnique({ where: { orderItemId } });
-    if (existing) { errorResponse(res, 'Already reviewed this item', 409); return; }
+    if (existing) { errorResponse(res, ErrorVi.REVIEW_ALREADY_EXISTS, 409); return; }
 
     const review = await prisma.$transaction(async (tx: any) => {
       const newReview = await tx.review.create({
@@ -268,7 +270,7 @@ export const updateReview = async (req: AuthRequest, res: Response, next: NextFu
     const data = updateReviewSchema.parse(req.body);
 
     const review = await prisma.review.findFirst({ where: { id, userId: req.user!.id, deletedAt: null } });
-    if (!review) { errorResponse(res, 'Review not found', 404); return; }
+    if (!review) { errorResponse(res, ErrorVi.REVIEW_NOT_FOUND, 404); return; }
 
     const updated = await prisma.$transaction(async (tx: any) => {
       const updatedReview = await tx.review.update({ where: { id }, data });
@@ -298,7 +300,7 @@ export const deleteReview = async (req: AuthRequest, res: Response, next: NextFu
     const userId = req.user!.id;
 
     const review = await prisma.review.findFirst({ where: { id, userId, deletedAt: null } });
-    if (!review) { errorResponse(res, 'Review not found', 404); return; }
+    if (!review) { errorResponse(res, ErrorVi.REVIEW_NOT_FOUND, 404); return; }
 
     await prisma.$transaction(async (tx: any) => {
       await tx.review.update({ where: { id }, data: { deletedAt: new Date(), deletedById: userId } });
@@ -324,7 +326,7 @@ export const toggleLikeReview = async (req: AuthRequest, res: Response, next: Ne
     const userId = req.user!.id;
 
     const review = await prisma.review.findFirst({ where: { id, deletedAt: null, isActive: true } });
-    if (!review) { errorResponse(res, 'Review not found', 404); return; }
+    if (!review) { errorResponse(res, ErrorVi.REVIEW_NOT_FOUND, 404); return; }
 
     const existing = await prisma.reviewLike.findUnique({ where: { reviewId_userId: { reviewId: id, userId } } });
 
@@ -442,7 +444,7 @@ export const getAdminUserById = async (req: AuthRequest, res: Response, next: Ne
       },
     });
 
-    if (!user) { errorResponse(res, 'User not found', 404); return; }
+    if (!user) { errorResponse(res, ErrorVi.USER_NOT_FOUND, 404); return; }
     res.status(200).json({
       success: true,
       message: 'User retrieved',
@@ -513,8 +515,11 @@ export const blockAdminUser = async (req: AuthRequest, res: Response, next: Next
       where: { id: userId },
       select: { id: true, role: true },
     });
-    if (!existing) { errorResponse(res, 'User not found', 404); return; }
-    if (existing.role === 'admin') { errorResponse(res, 'Cannot block admin user', 400); return; }
+    if (!existing) { errorResponse(res, ErrorVi.USER_NOT_FOUND, 404); return; }
+    if (isAdminRole(existing.role)) {
+      errorResponse(res, 'Không thể khóa tài khoản quản trị viên', 400);
+      return;
+    }
 
     await prisma.$transaction([
       prisma.user.update({
@@ -537,7 +542,7 @@ export const logoutAdminUser = async (req: AuthRequest, res: Response, next: Nex
   try {
     const userId = readPathParam(req.params.id, 'user id');
     const existing = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
-    if (!existing) { errorResponse(res, 'User not found', 404); return; }
+    if (!existing) { errorResponse(res, ErrorVi.USER_NOT_FOUND, 404); return; }
 
     await prisma.session.updateMany({
       where: { userId, isActive: true },

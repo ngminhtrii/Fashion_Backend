@@ -23,7 +23,7 @@ export const validateUpdateHomepageSetting = async (
     if (errors.length > 0) {
       res.status(400).json({
         success: false,
-        message: "Validation error",
+        message: "Dữ liệu không hợp lệ",
         errors: mapValidationErrors(errors),
       });
       return;

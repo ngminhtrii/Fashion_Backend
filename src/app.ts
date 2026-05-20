@@ -25,7 +25,7 @@ app.use(cors({
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 200,
-  message: { success: false, message: 'Too many requests, please try again later' },
+  message: { success: false, message: 'Quá nhiều yêu cầu, vui lòng thử lại sau' },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -33,13 +33,13 @@ const limiter = rateLimit({
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
-  message: { success: false, message: 'Too many auth requests, please try again later' },
+  message: { success: false, message: 'Quá nhiều yêu cầu đăng nhập, vui lòng thử lại sau' },
 });
 
 const aiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 40,
-  message: { success: false, message: 'Too many AI requests, please try again later' },
+  message: { success: false, message: 'Quá nhiều yêu cầu AI, vui lòng thử lại sau' },
   standardHeaders: true,
   legacyHeaders: false,
 });

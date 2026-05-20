@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from "uuid";
 import { aiRepository } from "../../repository/ai.repository";
 import { AI_STORE_FAQ } from "../../common/constants/ai-faq";
 import { AppError } from "../../exceptions/app-error";
+import { ErrorVi } from "../../common/constants/error-messages.vi";
 import { intentExtractorService } from "./intent-extractor.service";
 import { productSearchService } from "./product-search.service";
 import { aiResponseService } from "./ai-response.service";
@@ -48,7 +49,7 @@ export const aiChatService = {
     guestId?: string;
   }): Promise<ChatReply> {
     const message = options.message.trim();
-    if (!message) throw new AppError("Message is required", 400);
+    if (!message) throw new AppError(ErrorVi.CHAT_MESSAGE_REQUIRED, 400);
 
     const session = await this.resolveSession(
       options.sessionId,
@@ -133,17 +134,17 @@ export const aiChatService = {
         userId,
         undefined,
       );
-      if (!session) throw new AppError("Chat session not found", 404);
+      if (!session) throw new AppError(ErrorVi.CHAT_SESSION_NOT_FOUND, 404);
       return session;
     }
     if (!guestId?.trim())
-      throw new AppError("guestId is required for guest chat", 400);
+      throw new AppError(ErrorVi.CHAT_GUEST_ID_REQUIRED, 400);
     const session = await aiRepository.findChatSessionForOwner(
       sessionId,
       undefined,
       guestId.trim(),
     );
-    if (!session) throw new AppError("Chat session not found", 404);
+    if (!session) throw new AppError(ErrorVi.CHAT_SESSION_NOT_FOUND, 404);
     return session;
   },
 

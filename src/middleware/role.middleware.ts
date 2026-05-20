@@ -1,19 +1,27 @@
-import { Response, NextFunction } from 'express';
-import { AuthRequest } from './auth.middleware';
-import { errorResponse } from '../common/utils/response';
+import { Response, NextFunction } from "express";
+import { AuthRequest } from "./auth.middleware";
+import { errorResponse } from "../common/utils/response";
+import { isAdminRole } from "../common/constants/auth.constants";
 
+/**
+ * Yêu cầu quản trị viên
+ * @param req - request
+ * @param res - response
+ * @param next - next function
+ * @returns void
+ */
 export const requireAdmin = (
   req: AuthRequest,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): void => {
   if (!req.user) {
-    errorResponse(res, 'Authentication required', 401);
+    errorResponse(res, "Yêu cầu đăng nhập", 401);
     return;
   }
 
-  if (req.user.role !== 'admin') {
-    errorResponse(res, 'Admin access required', 403);
+  if (!isAdminRole(req.user.role)) {
+    errorResponse(res, "Chỉ quản trị viên mới được truy cập", 403);
     return;
   }
 

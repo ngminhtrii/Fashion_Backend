@@ -32,37 +32,37 @@ async function applyVerifiedVnpayResult(
   const amount = amountCents / 100;
 
   if (!orderId) {
-    return { orderId: undefined, isSuccess: false, message: "Missing txn ref" };
+    return { orderId: undefined, isSuccess: false, message: "Thiếu mã giao dịch" };
   }
 
   const order = await orderRepository.findOrderById(orderId);
   if (!order) {
-    return { orderId, isSuccess: false, message: "Order not found" };
+    return { orderId, isSuccess: false, message: "Không tìm thấy đơn hàng" };
   }
 
   if (order.paymentMethod !== "vnpay") {
-    return { orderId, isSuccess: false, message: "Not a VNPAY order" };
+    return { orderId, isSuccess: false, message: "Đơn không thanh toán qua VNPAY" };
   }
 
   const expected = Number(order.totalAfterDiscountAndShipping);
   if (!Number.isFinite(amount) || Math.round(amount) !== Math.round(expected)) {
-    return { orderId, isSuccess: false, message: "Amount mismatch" };
+    return { orderId, isSuccess: false, message: "Số tiền không khớp" };
   }
 
   const isGatewaySuccess = isVnpayGatewaySuccess(query);
 
   if (order.paymentStatus === "paid" && isGatewaySuccess) {
-    return { orderId, isSuccess: true, message: "Already confirmed" };
+    return { orderId, isSuccess: true, message: "Đơn đã được xác nhận trước đó" };
   }
   if (order.paymentStatus === "paid" && !isGatewaySuccess) {
-    return { orderId, isSuccess: true, message: "Already paid" };
+    return { orderId, isSuccess: true, message: "Đơn đã thanh toán" };
   }
   if (
     order.paymentStatus === "failed" &&
     !isGatewaySuccess &&
     order.status === "cancelled"
   ) {
-    return { orderId, isSuccess: false, message: "Already recorded" };
+    return { orderId, isSuccess: false, message: "Giao dịch đã được ghi nhận" };
   }
 
   await orderRepository.runTransaction(async (tx) => {
@@ -227,7 +227,7 @@ export const paymentService = {
         success: false,
         validSignature: false,
         paymentStatus: "INVALID",
-        message: "Invalid payment signature",
+        message: "Chữ ký thanh toán không hợp lệ",
         gatewaySuccess: false,
       };
     }
@@ -244,7 +244,7 @@ export const paymentService = {
         success: false,
         validSignature: true,
         paymentStatus: "INVALID",
-        message: "Invalid transaction reference",
+        message: "Mã tham chiếu giao dịch không hợp lệ",
         gatewaySuccess,
       };
     }
@@ -256,7 +256,7 @@ export const paymentService = {
         validSignature: true,
         paymentStatus: "NOT_FOUND",
         orderId,
-        message: "Order not found",
+        message: "Không tìm thấy đơn hàng",
         gatewaySuccess,
       };
     }
@@ -281,7 +281,7 @@ export const paymentService = {
         orderCode: order.code,
         transactionId: transactionId ?? order.paymentTransactionId ?? undefined,
         amount,
-        message: "Payment confirmed",
+        message: "Thanh toán đã xác nhận",
         gatewaySuccess: true,
       };
     }
@@ -295,7 +295,7 @@ export const paymentService = {
         orderCode: order.code,
         transactionId,
         amount,
-        message: "Payment received, awaiting confirmation",
+        message: "Đã nhận thanh toán, chờ xác nhận",
         gatewaySuccess: true,
       };
     }
@@ -309,7 +309,7 @@ export const paymentService = {
         orderCode: order.code,
         transactionId,
         amount,
-        message: `Payment failed (code: ${responseCode ?? "unknown"})`,
+        message: `Thanh toán thất bại (mã: ${responseCode ?? "không xác định"})`,
         gatewaySuccess: false,
       };
     }
@@ -322,7 +322,7 @@ export const paymentService = {
       orderCode: order.code,
       transactionId,
       amount,
-      message: "Payment verified",
+      message: "Đã xác minh thanh toán",
       gatewaySuccess,
     };
   },

@@ -1,0 +1,90 @@
+/**
+ * Thông báo lỗi API
+ * @returns ErrorVi
+ */
+export const ErrorVi = {
+  VALIDATION: "Dữ liệu không hợp lệ",
+  AUTH_REQUIRED: "Yêu cầu đăng nhập",
+  TOKEN_INVALID: "Token không hợp lệ hoặc đã hết hạn",
+  USER_NOT_FOUND: "Không tìm thấy người dùng",
+  USER_BLOCKED: "Tài khoản của bạn đã bị khóa",
+  ADMIN_ONLY: "Chỉ quản trị viên mới được truy cập",
+
+  PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm",
+  PRODUCT_NOT_FOUND_TRASH: "Không tìm thấy sản phẩm trong thùng rác",
+  CATEGORY_NOT_FOUND: "Không tìm thấy danh mục",
+  CATEGORY_NOT_FOUND_TRASH: "Không tìm thấy danh mục trong thùng rác",
+  BRAND_NOT_FOUND: "Không tìm thấy thương hiệu",
+  BRAND_NOT_FOUND_TRASH: "Không tìm thấy thương hiệu trong thùng rác",
+  BRAND_NO_LOGO: "Thương hiệu chưa có logo",
+  COLOR_NOT_FOUND: "Không tìm thấy màu",
+  COLOR_NOT_FOUND_TRASH: "Không tìm thấy màu trong thùng rác",
+  VARIANT_NOT_FOUND: "Không tìm thấy biến thể",
+  VARIANT_NOT_FOUND_TRASH: "Không tìm thấy biến thể trong thùng rác",
+  SIZE_NOT_FOUND: "Không tìm thấy size",
+  SIZE_NOT_FOUND_TRASH: "Không tìm thấy size trong thùng rác",
+  IMAGE_NOT_FOUND: "Không tìm thấy hình ảnh",
+  NO_FILE_UPLOADED: "Chưa tải lên tệp nào",
+  IMAGE_ORDERS_REQUIRED: "Cần danh sách thứ tự ảnh",
+
+  ORDER_NOT_FOUND: "Không tìm thấy đơn hàng",
+  ORDER_CREATE_FAILED: "Tạo đơn hàng thất bại, vui lòng thử lại",
+  ORDER_ALREADY_CANCELLED: "Đơn hàng đã được hủy",
+  ORDER_CANNOT_CANCEL_COMPLETED: "Không thể hủy đơn đã hoàn thành",
+  ORDER_CANNOT_CANCEL_SHIPPING: "Không thể hủy khi đơn đang giao hoặc đã giao",
+  ORDER_VNPAY_PAID_NO_SELF_CANCEL:
+    "Đơn VNPAY đã thanh toán không thể tự hủy tại đây",
+  ORDER_CANCEL_REQUEST_EXISTS: "Đã gửi yêu cầu hủy đơn trước đó",
+  ORDER_CANNOT_CANCEL: "Không thể hủy đơn hàng này",
+  ORDER_SHIPPING_TERMINAL: "Không thể đổi vận chuyển cho đơn ở trạng thái cuối",
+  ORDER_INVALID_STATE: "Trạng thái đơn hàng không hợp lệ",
+  ORDER_REFUND_PAID_ONLY: "Chỉ hoàn tiền được đơn đã thanh toán",
+  ORDER_VNPAY_DELIVERY_FAILED:
+    "Đơn VNPAY đã thanh toán không đánh dấu giao thất bại tại đây; dùng luồng hoàn tiền",
+  CANCEL_REQUEST_NOT_FOUND: "Không tìm thấy yêu cầu hủy",
+  CANCEL_REQUEST_PROCESSED: "Yêu cầu hủy đã được xử lý",
+  ORDER_REPAY_INELIGIBLE:
+    "Đơn không tồn tại hoặc không đủ điều kiện thanh toán lại",
+
+  COUPON_NOT_FOUND: "Không tìm thấy mã giảm giá",
+  COUPON_CODE_EXISTS: "Mã giảm giá đã tồn tại",
+  COUPON_UNAVAILABLE: "Mã giảm giá không tồn tại hoặc không khả dụng",
+  COUPON_ALREADY_COLLECTED: "Bạn đã lưu mã giảm giá này rồi",
+  COUPON_ALREADY_USED: "Bạn đã sử dụng mã giảm giá này rồi",
+  COUPON_INVALID: "Mã giảm giá không hợp lệ hoặc đã hết hạn",
+  COUPON_USAGE_LIMIT: "Mã giảm giá đã hết lượt sử dụng",
+
+  ADDRESS_NOT_FOUND: "Không tìm thấy địa chỉ",
+  WISHLIST_EXISTS: "Sản phẩm đã có trong danh sách yêu thích",
+  WISHLIST_ITEM_NOT_FOUND: "Không tìm thấy mục yêu thích",
+  REVIEW_NOT_FOUND: "Không tìm thấy đánh giá",
+  REVIEW_ORDER_ITEM_INVALID:
+    "Không tìm thấy mục đơn hoặc chưa đủ điều kiện đánh giá",
+  REVIEW_ALREADY_EXISTS: "Bạn đã đánh giá mục này rồi",
+  NO_AVATAR: "Chưa có ảnh đại diện để xóa",
+
+  EMAIL_REGISTERED: "Email đã được đăng ký",
+  OTP_INVALID: "Mã OTP không hợp lệ hoặc đã hết hạn",
+  LOGIN_INVALID: "Email hoặc mật khẩu không đúng",
+  EMAIL_NOT_VERIFIED: "Vui lòng xác minh email trước khi đăng nhập",
+  REFRESH_REQUIRED: "Thiếu refresh token",
+  REFRESH_INVALID: "Refresh token không hợp lệ hoặc đã hết hạn",
+  PASSWORD_WRONG: "Mật khẩu hiện tại không đúng",
+  SESSION_NOT_FOUND: "Không tìm thấy phiên đăng nhập",
+  USER_CODE_LIMIT: "Đã đạt giới hạn mã người dùng (tối đa 99999)",
+  USER_CODE_GENERATE_FAILED: "Không tạo được mã người dùng, vui lòng thử lại",
+  REGISTER_EMAIL_FAILED: "Đăng ký thất bại vì không gửi được email xác minh",
+
+  AI_NOT_CONFIGURED: "Dịch vụ AI chưa được cấu hình. Liên hệ quản trị viên.",
+  AI_EMPTY_RESPONSE: "AI không trả về nội dung",
+  AI_INVALID_JSON: "AI trả về dữ liệu JSON không hợp lệ",
+  AI_UNAVAILABLE: "Dịch vụ AI tạm thời không khả dụng",
+  CHAT_MESSAGE_REQUIRED: "Nội dung tin nhắn là bắt buộc",
+  CHAT_SESSION_NOT_FOUND: "Không tìm thấy phiên chat",
+  CHAT_GUEST_ID_REQUIRED: "Cần guestId cho khách chưa đăng nhập",
+
+  INVALID_CATEGORY_TYPE: "Loại danh mục không hợp lệ",
+  RATE_LIMIT: "Quá nhiều yêu cầu, vui lòng thử lại sau",
+  RATE_LIMIT_AUTH: "Quá nhiều yêu cầu đăng nhập, vui lòng thử lại sau",
+  RATE_LIMIT_AI: "Quá nhiều yêu cầu AI, vui lòng thử lại sau",
+} as const;

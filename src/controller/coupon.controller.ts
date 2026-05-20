@@ -11,7 +11,16 @@ import {
 } from "../common/utils/response";
 import { getPaginationParams } from "../common/utils/pagination";
 import { AuthRequest } from "../middleware/auth.middleware";
+import { isAdminRole } from "../common/constants/auth.constants";
+import { ErrorVi } from "../common/constants/error-messages.vi";
 
+/**
+ * Lấy danh sách coupon
+ * @param req - request
+ * @param res - response
+ * @param next - next function
+ * @returns void
+ */
 export const getCoupons = async (
   req: AuthRequest,
   res: Response,
@@ -19,7 +28,7 @@ export const getCoupons = async (
 ): Promise<void> => {
   try {
     const { page, limit, skip } = getPaginationParams(req);
-    const isAdmin = req.user?.role === "admin";
+    const isAdmin = req.user ? isAdminRole(req.user.role) : false;
 
     const where = isAdmin
       ? {}
@@ -46,7 +55,13 @@ export const getCoupons = async (
   }
 };
 
-/** Public catalog: no auth; only active, public, in-date coupons. */
+/**
+ * Lấy danh sách coupon công khai
+ * @param req - request
+ * @param res - response
+ * @param next - next function
+ * @returns void
+ */
 export const getPublicCoupons = async (
   req: Request,
   res: Response,
@@ -82,6 +97,13 @@ export const getPublicCoupons = async (
   }
 };
 
+/**
+ * Lấy coupon theo id
+ * @param req - request
+ * @param res - response
+ * @param next - next function
+ * @returns void
+ */
 export const getCouponById = async (
   req: AuthRequest,
   res: Response,
@@ -92,7 +114,7 @@ export const getCouponById = async (
       where: { id: readPathParam(req.params.id, "coupon id") },
     });
     if (!coupon) {
-      errorResponse(res, "Coupon not found", 404);
+      errorResponse(res, ErrorVi.COUPON_NOT_FOUND, 404);
       return;
     }
     successResponse(res, coupon, "Coupon retrieved");
@@ -106,6 +128,10 @@ const dateLike = z
   .min(1)
   .refine((s) => !Number.isNaN(new Date(s).getTime()), "Invalid date");
 
+/**
+ * Các trường của coupon
+ * @returns CouponFields
+ */
 const couponFields = {
   code: z.string().min(3).max(50).toUpperCase(),
   description: z.string().min(5),
@@ -119,12 +145,27 @@ const couponFields = {
   isPublic: z.boolean().optional().default(true),
 };
 
+/**
+ * Schema tạo coupon
+ * @returns CouponCreateSchema
+ */
 const couponCreateSchema = z.object(couponFields);
 
+/**
+ * Schema cập nhật coupon
+ * @returns CouponUpdateSchema
+ */
 const couponUpdateSchema = couponCreateSchema.partial().extend({
   status: z.enum(["active", "inactive", "expired", "archived"]).optional(),
 });
 
+/**
+ * Tạo coupon
+ * @param req - request
+ * @param res - response
+ * @param next - next function
+ * @returns void
+ */
 export const createCoupon = async (
   req: AuthRequest,
   res: Response,
@@ -137,7 +178,7 @@ export const createCoupon = async (
       where: { code: data.code },
     });
     if (existing) {
-      errorResponse(res, "Coupon code already exists", 409);
+      errorResponse(res, ErrorVi.COUPON_CODE_EXISTS, 409);
       return;
     }
 
@@ -162,6 +203,13 @@ export const createCoupon = async (
   }
 };
 
+/**
+ * Cập nhật coupon
+ * @param req - request
+ * @param res - response
+ * @param next - next function
+ * @returns void
+ */
 export const updateCoupon = async (
   req: AuthRequest,
   res: Response,
@@ -173,7 +221,7 @@ export const updateCoupon = async (
 
     const existing = await prisma.coupon.findUnique({ where: { id } });
     if (!existing) {
-      errorResponse(res, "Coupon not found", 404);
+      errorResponse(res, ErrorVi.COUPON_NOT_FOUND, 404);
       return;
     }
 
@@ -203,6 +251,13 @@ export const updateCoupon = async (
   }
 };
 
+/**
+ * Xóa coupon
+ * @param req - request
+ * @param res - response
+ * @param next - next function
+ * @returns void
+ */
 export const deleteCoupon = async (
   req: AuthRequest,
   res: Response,
@@ -212,7 +267,7 @@ export const deleteCoupon = async (
     const id = readPathParam(req.params.id, "coupon id");
     const existing = await prisma.coupon.findUnique({ where: { id } });
     if (!existing) {
-      errorResponse(res, "Coupon not found", 404);
+      errorResponse(res, ErrorVi.COUPON_NOT_FOUND, 404);
       return;
     }
 
@@ -223,6 +278,13 @@ export const deleteCoupon = async (
   }
 };
 
+/**
+ * Thu thập coupon
+ * @param req - request
+ * @param res - response
+ * @param next - next function
+ * @returns void
+ */
 export const collectCoupon = async (
   req: AuthRequest,
   res: Response,
@@ -243,7 +305,7 @@ export const collectCoupon = async (
     });
 
     if (!coupon) {
-      errorResponse(res, "Coupon not found or not available", 404);
+      errorResponse(res, ErrorVi.COUPON_UNAVAILABLE, 404);
       return;
     }
 
@@ -252,7 +314,7 @@ export const collectCoupon = async (
     });
 
     if (existing) {
-      errorResponse(res, "You have already collected this coupon", 409);
+      errorResponse(res, ErrorVi.COUPON_ALREADY_COLLECTED, 409);
       return;
     }
 
@@ -267,6 +329,13 @@ export const collectCoupon = async (
   }
 };
 
+/**
+ * Lấy danh sách coupon của người dùng
+ * @param req - request
+ * @param res - response
+ * @param next - next function
+ * @returns void
+ */
 export const getMyCoupons = async (
   req: AuthRequest,
   res: Response,
@@ -292,6 +361,13 @@ export const getMyCoupons = async (
   }
 };
 
+/**
+ * Xác thực coupon
+ * @param req - request
+ * @param res - response
+ * @param next - next function
+ * @returns void
+ */
 export const validateCoupon = async (
   req: AuthRequest,
   res: Response,
@@ -312,17 +388,21 @@ export const validateCoupon = async (
     });
 
     if (!coupon) {
-      errorResponse(res, "Invalid or expired coupon", 400);
+      errorResponse(res, ErrorVi.COUPON_INVALID, 400);
       return;
     }
 
     if (Number(coupon.minOrderValue) > orderValue) {
-      errorResponse(res, `Minimum order value is ${coupon.minOrderValue}`, 400);
+      errorResponse(
+        res,
+        `Đơn hàng tối thiểu ${coupon.minOrderValue} VND để dùng mã này`,
+        400,
+      );
       return;
     }
 
     if (coupon.maxUses && coupon.currentUses >= coupon.maxUses) {
-      errorResponse(res, "Coupon has reached its usage limit", 400);
+      errorResponse(res, ErrorVi.COUPON_USAGE_LIMIT, 400);
       return;
     }
 

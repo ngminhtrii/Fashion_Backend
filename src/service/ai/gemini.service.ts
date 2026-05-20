@@ -1,5 +1,6 @@
 import { getGeminiModel, getGeminiModelCandidates, isGeminiConfigured } from '../../config/gemini';
 import { AppError } from '../../exceptions/app-error';
+import { ErrorVi } from '../../common/constants/error-messages.vi';
 import { extractJsonObject } from '../../common/utils/ai-parse.util';
 import {
   isGeminiQuotaOrRateLimitError,
@@ -7,15 +8,17 @@ import {
   isGeminiModelNotFoundError,
 } from '../../common/utils/gemini-error.util';
 
-/** Thrown when all Gemini models failed (quota, 404, etc.) — triggers app-level fallback. */
+/**
+ * Thrown when all Gemini models failed
+ * @returns GeminiUnavailableError
+ */
 export class GeminiUnavailableError extends Error {
-  constructor(message = 'Gemini API unavailable (quota or model error)') {
+  constructor(message = ErrorVi.AI_UNAVAILABLE) {
     super(message);
     this.name = 'GeminiUnavailableError';
   }
 }
 
-/** @deprecated Use GeminiUnavailableError */
 export const GeminiQuotaError = GeminiUnavailableError;
 
 export const geminiService = {
@@ -37,10 +40,7 @@ export const geminiService = {
 
   assertAvailable(): void {
     if (!this.isAvailable()) {
-      throw new AppError(
-        'AI service is not configured. Contact administrator.',
-        503,
-      );
+      throw new AppError(ErrorVi.AI_NOT_CONFIGURED, 503);
     }
   },
 
@@ -55,7 +55,7 @@ export const geminiService = {
         const result = await model.generateContent(userPrompt);
         const text = result.response.text();
         if (!text?.trim()) {
-          throw new AppError('Empty response from AI model', 502);
+          throw new AppError(ErrorVi.AI_EMPTY_RESPONSE, 502);
         }
         return text.trim();
       } catch (err) {
@@ -84,7 +84,7 @@ export const geminiService = {
     try {
       return extractJsonObject(raw) as T;
     } catch {
-      throw new AppError('AI returned invalid JSON', 502);
+      throw new AppError(ErrorVi.AI_INVALID_JSON, 502);
     }
   },
 };

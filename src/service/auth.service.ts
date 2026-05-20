@@ -11,6 +11,7 @@ import { sendOtpEmail } from "../config/mail";
 import { AppError } from "../exceptions/app-error";
 import { toAuthUserDto, toSessionDto } from "../mapper/auth.mapper";
 import { authRepository } from "../repository/auth.repository";
+import { ErrorVi } from "../common/constants/error-messages.vi";
 
 const generateOtp = (): string =>
   Math.floor(100000 + Math.random() * 900000).toString();
@@ -43,7 +44,7 @@ const resetPasswordSchema = z
     confirmPassword: z.string(),
   })
   .refine((d) => d.password === d.confirmPassword, {
-    message: "Passwords do not match",
+    message: "Mật khẩu xác nhận không khớp",
     path: ["confirmPassword"],
   });
 
@@ -54,7 +55,7 @@ const changePasswordSchema = z
     confirmPassword: z.string(),
   })
   .refine((d) => d.newPassword === d.confirmPassword, {
-    message: "Passwords do not match",
+    message: "Mật khẩu xác nhận không khớp",
     path: ["confirmPassword"],
   });
 
@@ -65,7 +66,7 @@ const updateProfileSchema = z
     avatarUrl: z.string().url().optional().nullable(),
   })
   .refine((d) => Object.keys(d).length > 0, {
-    message: "At least one field is required",
+    message: "Cần ít nhất một trường để cập nhật",
   });
 
 const detectBrowserName = (userAgent: string): string => {
@@ -97,7 +98,7 @@ export const authService = {
   async register(payload: unknown) {
     const { name, email, password } = registerSchema.parse(payload);
     const existingUser = await authRepository.findUserByEmail(email);
-    if (existingUser) throw new AppError("Email already registered", 409);
+    if (existingUser) throw new AppError(ErrorVi.EMAIL_REGISTERED, 409);
 
     const hashedPassword = await bcrypt.hash(password, 12);
     let user: Awaited<
@@ -116,7 +117,7 @@ export const authService = {
           error instanceof Error &&
           error.message === "USER_CODE_LIMIT_REACHED"
         ) {
-          throw new AppError("User code limit reached (max 99999)", 500);
+          throw new AppError(ErrorVi.USER_CODE_LIMIT, 500);
         }
         if (
           error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -127,11 +128,7 @@ export const authService = {
         throw error;
       }
     }
-    if (!user)
-      throw new AppError(
-        "Could not generate user code. Please try again.",
-        500,
-      );
+    if (!user) throw new AppError(ErrorVi.USER_CODE_GENERATE_FAILED, 500);
 
     const otp = generateOtp();
     await authRepository.createOtp({
@@ -144,13 +141,8 @@ export const authService = {
       await sendOtpEmail(email, otp, "verify");
     } catch (error) {
       if (process.env.NODE_ENV === "production") {
-        throw new AppError(
-          "Registration failed because verification email could not be sent",
-          500,
-        );
+        throw new AppError(ErrorVi.REGISTER_EMAIL_FAILED, 500);
       }
-
-      // In development we allow progress even when SMTP is not configured.
       await authRepository.verifyUserByEmail(email);
       return {
         statusCode: 201,
@@ -170,7 +162,7 @@ export const authService = {
   async verifyOtp(payload: unknown) {
     const { email, otp } = verifyOtpSchema.parse(payload);
     const otpRecord = await authRepository.findValidEmailVerifyOtp(email, otp);
-    if (!otpRecord) throw new AppError("Invalid or expired OTP", 400);
+    if (!otpRecord) throw new AppError(ErrorVi.OTP_INVALID, 400);
 
     await authRepository.verifyEmailWithOtp(otpRecord.id, email);
     return { message: "Email verified successfully", data: null };
@@ -184,11 +176,9 @@ export const authService = {
     const { email, password } = loginSchema.parse(payload);
     const user = await authRepository.findUserByEmail(email);
     if (!user || !(await bcrypt.compare(password, user.password)))
-      throw new AppError("Invalid email or password", 401);
-    if (!user.isVerified)
-      throw new AppError("Please verify your email first", 403);
-    if (!user.isActive)
-      throw new AppError("Your account has been blocked", 403);
+      throw new AppError(ErrorVi.LOGIN_INVALID, 401);
+    if (!user.isVerified) throw new AppError(ErrorVi.EMAIL_NOT_VERIFIED, 403);
+    if (!user.isActive) throw new AppError(ErrorVi.USER_BLOCKED, 403);
 
     const tokenPayload = { id: user.id, email: user.email, role: user.role };
     const accessToken = generateAccessToken(tokenPayload);
@@ -215,14 +205,14 @@ export const authService = {
 
   async getMe(userId: string) {
     const user = await authRepository.findProfileById(userId);
-    if (!user) throw new AppError("User not found", 404);
+    if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
     return { message: "Profile retrieved", data: toAuthUserDto(user) };
   },
 
   async updateMe(userId: string, payload: unknown) {
     const data = updateProfileSchema.parse(payload);
     const user = await authRepository.findUserById(userId);
-    if (!user) throw new AppError("User not found", 404);
+    if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
 
     const updated = await authRepository.updateUserProfile(userId, data);
     return {
@@ -233,7 +223,7 @@ export const authService = {
 
   async deleteMe(userId: string) {
     const user = await authRepository.findUserById(userId);
-    if (!user) throw new AppError("User not found", 404);
+    if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
     await authRepository.deactivateUserAndSessions(userId);
     return { message: "Account deactivated successfully", data: null };
   },
@@ -246,18 +236,21 @@ export const authService = {
   },
 
   async refreshToken(refreshToken: string | undefined) {
-    if (!refreshToken) throw new AppError("Refresh token required", 401);
+    if (!refreshToken) throw new AppError(ErrorVi.REFRESH_REQUIRED, 401);
     const decoded = verifyRefreshToken(refreshToken);
 
     const session =
       await authRepository.findActiveSessionByRefreshToken(refreshToken);
-    if (!session) throw new AppError("Invalid or expired refresh token", 401);
+    if (!session) throw new AppError(ErrorVi.REFRESH_INVALID, 401);
 
     const refreshedUser = await authRepository.findUserForTokenRefresh(
       decoded.id,
     );
     if (!refreshedUser || !refreshedUser.isActive)
-      throw new AppError("User not found or blocked", 401);
+      throw new AppError(
+        "Không tìm thấy người dùng hoặc tài khoản đã bị khóa",
+        401,
+      );
 
     const accessToken = generateAccessToken({
       id: refreshedUser.id,
@@ -293,10 +286,10 @@ export const authService = {
       email,
       otp,
     );
-    if (!otpRecord) throw new AppError("Invalid or expired OTP", 400);
+    if (!otpRecord) throw new AppError(ErrorVi.OTP_INVALID, 400);
 
     const user = await authRepository.userIdOnlyByEmail(email);
-    if (!user) throw new AppError("User not found", 404);
+    if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
 
     const hashedPassword = await bcrypt.hash(password, 12);
     await authRepository.applyPasswordReset(
@@ -312,10 +305,10 @@ export const authService = {
     const { currentPassword, newPassword } =
       changePasswordSchema.parse(payload);
     const user = await authRepository.findUserById(userId);
-    if (!user) throw new AppError("User not found", 404);
+    if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
 
     const isMatch = await bcrypt.compare(currentPassword, user.password);
-    if (!isMatch) throw new AppError("Current password is incorrect", 400);
+    if (!isMatch) throw new AppError(ErrorVi.PASSWORD_WRONG, 400);
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
     await authRepository.updateUserPassword(user.id, hashedPassword);
@@ -329,7 +322,7 @@ export const authService = {
 
   async revokeSession(userId: string, sessionId: string) {
     const session = await authRepository.findUserSession(sessionId, userId);
-    if (!session) throw new AppError("Session not found", 404);
+    if (!session) throw new AppError(ErrorVi.SESSION_NOT_FOUND, 404);
 
     await authRepository.deactivateSession(sessionId);
     return { message: "Session revoked", data: null };

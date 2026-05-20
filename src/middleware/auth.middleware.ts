@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyAccessToken, JwtPayload } from '../common/utils/jwt';
 import { errorResponse } from '../common/utils/response';
+import { ErrorVi } from '../common/constants/error-messages.vi';
 import { userRepository } from '../repository/user.repository';
 
 export interface AuthRequest extends Request {
@@ -21,7 +22,7 @@ export const authenticate = async (
     }
 
     if (!token) {
-      errorResponse(res, 'Authentication required', 401);
+      errorResponse(res, ErrorVi.AUTH_REQUIRED, 401);
       return;
     }
 
@@ -30,18 +31,18 @@ export const authenticate = async (
     const user = await userRepository.findAuthContext(decoded.id);
 
     if (!user) {
-      errorResponse(res, 'User not found', 401);
+      errorResponse(res, ErrorVi.USER_NOT_FOUND, 401);
       return;
     }
 
     if (!user.isActive) {
-      errorResponse(res, 'Your account has been blocked', 403);
+      errorResponse(res, ErrorVi.USER_BLOCKED, 403);
       return;
     }
 
     req.user = { id: user.id, email: user.email, role: user.role };
     next();
   } catch {
-    errorResponse(res, 'Invalid or expired token', 401);
+    errorResponse(res, ErrorVi.TOKEN_INVALID, 401);
   }
 };

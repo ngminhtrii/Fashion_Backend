@@ -18,8 +18,11 @@ import {
   paymentStatusForDelivered,
 } from "../../domain/order/order-status-transitions";
 import { paymentSummaryFromOrder } from "../../dto/order/order.mapper";
-
-type Role = "admin" | "user" | string;
+import {
+  isAdminRole,
+  type UserRole,
+} from "../../common/constants/auth.constants";
+import { ErrorVi } from "../../common/constants/error-messages.vi";
 
 function mapPublicOrder<T extends { status: string; shippingStatus?: string }>(
   row: T,
@@ -38,7 +41,7 @@ function mapPublicOrder<T extends { status: string; shippingStatus?: string }>(
 export const orderService = {
   async listOrders(params: {
     userId: string;
-    role: Role;
+    role: UserRole;
     skip: number;
     limit: number;
     status?: string;
@@ -46,7 +49,7 @@ export const orderService = {
     shippingStatus?: string;
     search?: string;
   }) {
-    const isAdmin = params.role === "admin";
+    const isAdmin = isAdminRole(params.role);
     const where: Prisma.OrderWhereInput = {};
     if (!isAdmin) where.userId = params.userId;
     if (params.status) where.status = params.status as OrderStatus;
@@ -228,7 +231,7 @@ export const orderService = {
     const fullOrder = await orderRepository.findOrderFullAfterCreate(
       createdOrder.id,
     );
-    if (!fullOrder) throw new AppError("Order not found after create", 500);
+    if (!fullOrder) throw new AppError(ErrorVi.ORDER_CREATE_FAILED, 500);
 
     const publicOrder = mapPublicOrder(fullOrder);
 
@@ -246,41 +249,35 @@ export const orderService = {
     return { order: publicOrder, paymentUrl: undefined as string | undefined };
   },
 
-  async getOrderById(orderId: string, userId: string, role: Role) {
-    const isAdmin = role === "admin";
+  async getOrderById(orderId: string, userId: string, role: UserRole) {
+    const isAdmin = isAdminRole(role);
     const where: Prisma.OrderWhereInput = {
       id: orderId,
       ...(isAdmin ? {} : { userId }),
     };
     const order = await orderRepository.findOrderByIdForDetail(where, isAdmin);
-    if (!order) throw new AppError("Order not found", 404);
+    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
     return mapPublicOrder(order);
   },
 
   async cancelOrder(orderId: string, userId: string, reason: string) {
     const order = await orderRepository.findOrderFirst({ id: orderId, userId });
-    if (!order) throw new AppError("Order not found", 404);
+    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
     if (order.status === "cancelled")
-      throw new AppError("Order already cancelled", 400);
+      throw new AppError(ErrorVi.ORDER_ALREADY_CANCELLED, 400);
     if (order.status === "completed" || order.status === "refunded") {
-      throw new AppError("Cannot cancel a completed order", 400);
+      throw new AppError(ErrorVi.ORDER_CANNOT_CANCEL_COMPLETED, 400);
     }
     if (
       order.shippingStatus === "shipping" ||
       order.shippingStatus === "delivered"
     ) {
-      throw new AppError(
-        "Cannot cancel while shipment is in transit or delivered",
-        400,
-      );
+      throw new AppError(ErrorVi.ORDER_CANNOT_CANCEL_SHIPPING, 400);
     }
 
     if (order.status === "pending") {
       if (order.paymentMethod === "vnpay" && order.paymentStatus === "paid") {
-        throw new AppError(
-          "Paid VNPAY order cannot be self-cancelled here",
-          400,
-        );
+        throw new AppError(ErrorVi.ORDER_VNPAY_PAID_NO_SELF_CANCEL, 400);
       }
       await orderRepository.runTransaction(async (tx) => {
         await orderRepository.updateOrder(tx, orderId, {
@@ -323,7 +320,7 @@ export const orderService = {
       const existingRequest =
         await orderRepository.findCancelRequestByOrderId(orderId);
       if (existingRequest)
-        throw new AppError("Cancel request already submitted", 409);
+        throw new AppError(ErrorVi.ORDER_CANCEL_REQUEST_EXISTS, 409);
 
       const request = await orderRepository.runTransaction(async (tx) => {
         const req = await orderRepository.createCancelRequest(tx, {
@@ -339,7 +336,7 @@ export const orderService = {
       return { type: "request_submitted" as const, data: request };
     }
 
-    throw new AppError("Cannot cancel this order", 400);
+    throw new AppError(ErrorVi.ORDER_CANNOT_CANCEL, 400);
   },
 
   async listUserCancelRequests(userId: string) {
@@ -358,7 +355,7 @@ export const orderService = {
     }
     if (status === "shipping") {
       const order = await orderRepository.findOrderById(orderId);
-      if (!order) throw new AppError("Order not found", 404);
+      if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
       await orderRepository.runTransaction(async (tx) => {
         const fresh = await tx.order.findUnique({ where: { id: orderId } });
         if (!fresh) return;
@@ -396,7 +393,7 @@ export const orderService = {
 
   async confirmOrder(orderId: string, adminUserId: string, note?: string) {
     const order = await orderRepository.findOrderById(orderId);
-    if (!order) throw new AppError("Order not found", 404);
+    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
     assertCanAdminConfirmOrder({
       paymentMethod: order.paymentMethod,
       paymentStatus: order.paymentStatus,
@@ -417,9 +414,9 @@ export const orderService = {
     note?: string,
   ) {
     const order = await orderRepository.findOrderById(orderId);
-    if (!order) throw new AppError("Order not found", 404);
+    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
     if (order.status === "cancelled" || order.status === "completed") {
-      throw new AppError("Cannot change shipping for terminal orders", 400);
+      throw new AppError(ErrorVi.ORDER_SHIPPING_TERMINAL, 400);
     }
     assertShippingStatusTransition(order.shippingStatus, next);
     await orderRepository.runTransaction(async (tx) => {
@@ -449,9 +446,9 @@ export const orderService = {
 
   async markDelivered(orderId: string, adminUserId: string, note?: string) {
     const order = await orderRepository.findOrderById(orderId);
-    if (!order) throw new AppError("Order not found", 404);
+    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
     if (order.status === "cancelled" || order.status === "completed") {
-      throw new AppError("Invalid order state", 400);
+      throw new AppError(ErrorVi.ORDER_INVALID_STATE, 400);
     }
     const shippingReady =
       order.shippingStatus === "shipping" ||
@@ -513,12 +510,9 @@ export const orderService = {
     note?: string,
   ) {
     const order = await orderRepository.findOrderById(orderId);
-    if (!order) throw new AppError("Order not found", 404);
+    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
     if (order.paymentMethod === "vnpay" && order.paymentStatus === "paid") {
-      throw new AppError(
-        "Paid VNPAY orders cannot be marked delivery-failed here; use refund flow",
-        400,
-      );
+      throw new AppError(ErrorVi.ORDER_VNPAY_DELIVERY_FAILED, 400);
     }
     assertShippingStatusTransition(order.shippingStatus, "delivery_failed");
     assertOrderStatusTransition(order.status, "cancelled");
@@ -566,9 +560,9 @@ export const orderService = {
     note?: string,
   ) {
     const order = await orderRepository.findOrderById(orderId);
-    if (!order) throw new AppError("Order not found", 404);
+    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
     if (order.paymentStatus !== "paid") {
-      throw new AppError("Only paid orders can be refunded", 400);
+      throw new AppError(ErrorVi.ORDER_REFUND_PAID_ONLY, 400);
     }
     const nextPay: PaymentStatus = partial ? "partial_refund" : "refunded";
     assertPaymentStatusTransition(order.paymentStatus, nextPay);
@@ -627,13 +621,13 @@ export const orderService = {
     const { status, adminResponse } = body;
 
     const cancelReq = await orderRepository.findCancelRequestById(requestId);
-    if (!cancelReq) throw new AppError("Cancel request not found", 404);
+    if (!cancelReq) throw new AppError(ErrorVi.CANCEL_REQUEST_NOT_FOUND, 404);
     if (cancelReq.status !== "pending") {
-      throw new AppError("Request already processed", 400);
+      throw new AppError(ErrorVi.CANCEL_REQUEST_PROCESSED, 400);
     }
 
     const order = await orderRepository.findOrderById(cancelReq.orderId);
-    if (!order) throw new AppError("Order not found", 404);
+    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
 
     await orderRepository.runTransaction(async (tx) => {
       await orderRepository.updateCancelRequest(tx, requestId, {
@@ -712,12 +706,12 @@ export const orderService = {
       userId,
     );
     if (!order) {
-      throw new AppError("Order not found or not eligible for repayment", 404);
+      throw new AppError(ErrorVi.ORDER_REPAY_INELIGIBLE, 404);
     }
 
     const txnRef = await orderRepository.runTransaction(async (tx) => {
       const fresh = await tx.order.findUnique({ where: { id: orderId } });
-      if (!fresh) throw new AppError("Order not found", 404);
+      if (!fresh) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
       if (fresh.paymentStatus === "failed") {
         assertPaymentStatusTransition(fresh.paymentStatus, "pending");
       }
@@ -742,7 +736,7 @@ export const orderService = {
     });
 
     const refreshed = await orderRepository.findOrderById(orderId);
-    if (!refreshed) throw new AppError("Order not found", 404);
+    if (!refreshed) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
     return paymentService.createVnpayPaymentUrlForOrder(
       refreshed.id,
       Number(refreshed.totalAfterDiscountAndShipping),

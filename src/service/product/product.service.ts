@@ -16,6 +16,7 @@ import { productRepository } from "../../repository/product.repository";
 import { productStockService } from "./product-stock.service";
 import { GetProductsQuery, ProductPagination } from "../../types/product.types";
 import { PRODUCT_SORT } from "../../common/constants/product.constants";
+import { ErrorVi } from "../../common/constants/error-messages.vi";
 
 const PRICE_SORT_FETCH_CAP = 2000;
 
@@ -111,7 +112,7 @@ export const productService = {
 
   async getProductById(id: string) {
     const product = await productRepository.findById(id);
-    if (!product) throw new AppError("Product not found", 404);
+    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
 
     return {
       data: productMapper.withSummary(
@@ -124,7 +125,7 @@ export const productService = {
 
   async getProductBySlug(slug: string) {
     const product = await productRepository.findBySlug(slug);
-    if (!product) throw new AppError("Product not found", 404);
+    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
 
     return {
       data: productMapper.withSummary(
@@ -143,8 +144,8 @@ export const productService = {
       productRepository.findBrandById(brandId),
     ]);
 
-    if (!category) throw new AppError("Category not found", 404);
-    if (!brand) throw new AppError("Brand not found", 404);
+    if (!category) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
+    if (!brand) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
 
     const slug = await generateUniqueSlug(data.name, "product");
     const product = await productRepository.create({
@@ -165,7 +166,7 @@ export const productService = {
 
   async updateProduct(id: string, payload: UpdateProductDto) {
     const existing = await productRepository.findActiveById(id);
-    if (!existing) throw new AppError("Product not found", 404);
+    if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
 
     let slug = existing.slug;
     if (payload.name && payload.name !== existing.name) {
@@ -196,7 +197,7 @@ export const productService = {
 
   async deleteProduct(id: string, deletedById: string) {
     const existing = await productRepository.findActiveById(id);
-    if (!existing) throw new AppError("Product not found", 404);
+    if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
 
     await productRepository.softDelete(id, deletedById);
     return { data: null, message: "Product deleted" };
@@ -204,7 +205,7 @@ export const productService = {
 
   async restoreProduct(id: string) {
     const existing = await productRepository.findDeletedById(id);
-    if (!existing) throw new AppError("Product not found in trash", 404);
+    if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND_TRASH, 404);
 
     const product = await productRepository.restore(id);
     return { data: product, message: "Product restored" };
@@ -212,7 +213,7 @@ export const productService = {
 
   async toggleProductStatus(id: string, isActive: boolean) {
     const existing = await productRepository.findActiveById(id);
-    if (!existing) throw new AppError("Product not found", 404);
+    if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
 
     const product = await productRepository.updateStatus(id, isActive);
     return {
@@ -223,7 +224,7 @@ export const productService = {
 
   async getProductStockSummary(id: string) {
     const product = await productRepository.findByIdForStockSummary(id);
-    if (!product) throw new AppError("Product not found", 404);
+    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
 
     return {
       data: productMapper.withSummary(
@@ -260,7 +261,7 @@ export const productService = {
 
   async deleteProductImage(id: string, imageId: string) {
     const image = await productRepository.findImageById(id, imageId);
-    if (!image) throw new AppError("Image not found", 404);
+    if (!image) throw new AppError(ErrorVi.IMAGE_NOT_FOUND, 404);
 
     await productImageService.deleteProductImage(id, imageId);
     return { data: null, message: "Image deleted" };

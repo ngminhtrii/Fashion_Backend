@@ -1,9 +1,11 @@
+import type { UserRole } from "../common/constants/auth.constants";
+
 interface UserEntity {
   id: string;
   userCode?: number | null;
   name: string;
   email: string;
-  role: string;
+  role: UserRole;
   phone?: string | null;
   isVerified?: boolean;
   isActive?: boolean;

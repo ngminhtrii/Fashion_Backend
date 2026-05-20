@@ -7,6 +7,7 @@ import { successResponse, errorResponse, paginatedResponse, buildPagination } fr
 import { getPaginationParams } from '../common/utils/pagination';
 import { readPathParam } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
+import { ErrorVi } from '../common/constants/error-messages.vi';
 
 const CATEGORY_TYPES = ['clothing', 'footwear', 'headwear', 'bag', 'belt'] as const satisfies readonly PrismaCategoryType[];
 type RouteCategoryType = (typeof CATEGORY_TYPES)[number];
@@ -43,7 +44,7 @@ export const getDeletedSizes = async (req: Request, res: Response, next: NextFun
 export const getSizeById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const size = await prisma.size.findFirst({ where: { id: readPathParam(req.params.id, 'size id'), deletedAt: null } });
-    if (!size) { errorResponse(res, 'Size not found', 404); return; }
+    if (!size) { errorResponse(res, ErrorVi.SIZE_NOT_FOUND, 404); return; }
     successResponse(res, size, 'Size retrieved');
   } catch (err) { next(err); }
 };
@@ -57,7 +58,7 @@ export const getSizesByType = async (req: Request, res: Response, next: NextFunc
         ? (typeRaw as PrismaCategoryType)
         : null);
     if (!type) {
-      errorResponse(res, 'Invalid category type', 400);
+      errorResponse(res, ErrorVi.INVALID_CATEGORY_TYPE, 400);
       return;
     }
 
@@ -90,7 +91,7 @@ export const updateSize = async (req: AuthRequest, res: Response, next: NextFunc
     const data = sizeSchema.partial().parse(req.body);
 
     const existing = await prisma.size.findFirst({ where: { id, deletedAt: null } });
-    if (!existing) { errorResponse(res, 'Size not found', 404); return; }
+    if (!existing) { errorResponse(res, ErrorVi.SIZE_NOT_FOUND, 404); return; }
 
     const size = await prisma.size.update({
       where: { id },
@@ -108,7 +109,7 @@ export const deleteSize = async (req: AuthRequest, res: Response, next: NextFunc
   try {
     const id = readPathParam(req.params.id, 'size id');
     const existing = await prisma.size.findFirst({ where: { id, deletedAt: null } });
-    if (!existing) { errorResponse(res, 'Size not found', 404); return; }
+    if (!existing) { errorResponse(res, ErrorVi.SIZE_NOT_FOUND, 404); return; }
 
     await prisma.size.update({ where: { id }, data: { deletedAt: new Date(), deletedById: req.user!.id } });
     successResponse(res, null, 'Size deleted');
@@ -119,7 +120,7 @@ export const restoreSize = async (req: AuthRequest, res: Response, next: NextFun
   try {
     const id = readPathParam(req.params.id, 'size id');
     const existing = await prisma.size.findFirst({ where: { id, deletedAt: { not: null } } });
-    if (!existing) { errorResponse(res, 'Size not found in trash', 404); return; }
+    if (!existing) { errorResponse(res, ErrorVi.SIZE_NOT_FOUND_TRASH, 404); return; }
 
     const size = await prisma.size.update({ where: { id }, data: { deletedAt: null, deletedById: null } });
     successResponse(res, size, 'Size restored');
