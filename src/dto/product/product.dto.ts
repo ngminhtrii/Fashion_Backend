@@ -1,12 +1,8 @@
-import { Type } from "class-transformer";
-import {
-  IsNotEmpty,
-  IsNumber,
-  IsString,
-  MaxLength,
-  MinLength,
-} from "class-validator";
+import { IsNotEmpty, IsString, MaxLength, MinLength } from "class-validator";
 
+/**
+ * DTO để tạo sản phẩm mới
+ */
 export class CreateProductDto {
   @IsString()
   @IsNotEmpty()
@@ -18,15 +14,18 @@ export class CreateProductDto {
   @IsNotEmpty()
   description!: string;
 
-  @Type(() => Number)
-  @IsNumber()
-  categoryId!: number;
+  @IsString()
+  @IsNotEmpty()
+  categoryId!: string;
 
-  @Type(() => Number)
-  @IsNumber()
-  brandId!: number;
+  @IsString()
+  @IsNotEmpty()
+  brandId!: string;
 }
 
+/**
+ * DTO để cập nhật sản phẩm
+ */
 export class UpdateProductDto {
   @IsString()
   @IsNotEmpty()
@@ -38,11 +37,11 @@ export class UpdateProductDto {
   @IsNotEmpty()
   description?: string;
 
-  @Type(() => Number)
-  @IsNumber()
-  categoryId?: number;
+  @IsString()
+  @IsNotEmpty()
+  categoryId?: string;
 
-  @Type(() => Number)
-  @IsNumber()
-  brandId?: number;
+  @IsString()
+  @IsNotEmpty()
+  brandId?: string;
 }

@@ -7,7 +7,8 @@ import type {
 import { AppError } from "../../exceptions/app-error";
 import { orderRepository } from "../../repository/order.repository";
 import { generateOrderCode } from "../../common/utils/order-code";
-import { applyCouponDiscount } from "./order-coupon.util";
+import { DEFAULT_SHIPPING_FEE } from "../../common/constants/order.constants";
+import { couponService } from "../coupon/coupon.service";
 import { paymentService } from "../../modules/payment/payment.service";
 import {
   assertCanAdminConfirmOrder,
@@ -92,11 +93,11 @@ export const orderService = {
     const { addressId, paymentMethod, note, couponCode } = body;
 
     const address = await orderRepository.findAddressForUser(addressId, userId);
-    if (!address) throw new AppError("Address not found", 404);
+    if (!address) throw new AppError("Không tìm thấy địa chỉ giao hàng", 404);
 
     const cart = await orderRepository.findCartWithSelectedItems(userId);
     if (!cart || cart.items.length === 0) {
-      throw new AppError("No selected items in cart", 400);
+      throw new AppError("Chưa chọn sản phẩm nào trong giỏ", 400);
     }
 
     const subTotal = cart.items.reduce(
@@ -104,37 +105,20 @@ export const orderService = {
         acc + Number(item.price) * item.quantity,
       0,
     );
-    const shippingFee = 30000;
+    const shippingFee = DEFAULT_SHIPPING_FEE;
     let discount = 0;
     let couponData: Awaited<
       ReturnType<typeof orderRepository.findActiveCouponByCode>
     > = null;
 
     if (couponCode) {
-      const coupon = await orderRepository.findActiveCouponByCode(
-        couponCode,
-        new Date(),
-      );
-      if (!coupon) throw new AppError("Invalid or expired coupon", 400);
-      if (Number(coupon.minOrderValue) > subTotal) {
-        throw new AppError(
-          `Minimum order value is ${coupon.minOrderValue}`,
-          400,
-        );
-      }
-      if (coupon.maxUses && coupon.currentUses >= coupon.maxUses) {
-        throw new AppError("Coupon has reached its usage limit", 400);
-      }
-
-      const userCoupon = await orderRepository.findUserCoupon(
+      const resolved = await couponService.resolveForCheckout(
         userId,
-        coupon.id,
+        couponCode,
+        subTotal,
       );
-      if (userCoupon?.isUsed)
-        throw new AppError("You have already used this coupon", 400);
-
-      discount = applyCouponDiscount(subTotal, coupon);
-      couponData = coupon;
+      discount = resolved.discount;
+      couponData = resolved.coupon;
     }
 
     const total = subTotal + shippingFee - discount;
@@ -151,7 +135,10 @@ export const orderService = {
           item.sizeId,
         );
         if (!variantSize || variantSize.quantity < item.quantity) {
-          throw new AppError(`Insufficient stock for ${item.productName}`, 400);
+          throw new AppError(
+            `Không đủ tồn kho cho sản phẩm ${item.productName}`,
+            400,
+          );
         }
       }
 

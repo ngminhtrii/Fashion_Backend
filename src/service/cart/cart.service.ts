@@ -1,0 +1,223 @@
+import { AppError } from "../../exceptions/app-error";
+import { DEFAULT_SHIPPING_FEE } from "../../common/constants/order.constants";
+import type {
+  AddCartItemInput,
+  PreviewOrderInput,
+  UpdateCartItemInput,
+} from "../../dto/cart/cart.schemas";
+import { cartRepository } from "../../repository/cart.repository";
+import { couponService } from "../coupon/coupon.service";
+
+/**
+ * Lấy hoặc tạo giỏ hàng theo userId.
+ * @param userId - id người dùng
+ * @return bản ghi cart
+ */
+const getOrCreateCartRecord = async (userId: string) => {
+  let cart = await cartRepository.findByUserId(userId);
+  if (!cart) {
+    cart = await cartRepository.createForUser(userId);
+  }
+  return cart;
+};
+
+/**
+ * Nạp giỏ hàng kèm items và quan hệ hiển thị.
+ * @param cartId - id giỏ hàng
+ * @return giỏ hàng đầy đủ
+ */
+const loadPopulatedCart = (cartId: string) =>
+  cartRepository.findPopulatedById(cartId);
+
+/**
+ * Lấy giỏ hàng của user; tạo mới nếu chưa có.
+ * @param userId - id người dùng
+ * @return giỏ hàng đã populate
+ */
+const requireCartForUser = async (userId: string) => {
+  const cart = await cartRepository.findByUserId(userId);
+  if (!cart) {
+    throw new AppError("Không tìm thấy giỏ hàng", 404);
+  }
+  return cart;
+};
+
+/**
+ * Kiểm tra tồn kho đủ cho số lượng yêu cầu.
+ * @param available - số lượng tồn
+ * @param requested - số lượng cần
+ */
+const assertStockAvailable = (available: number, requested: number) => {
+  if (available < requested) {
+    throw new AppError(`Chỉ còn ${available} sản phẩm trong kho`, 400);
+  }
+};
+
+export const cartService = {
+  async getCart(userId: string) {
+    const cart = await getOrCreateCartRecord(userId);
+    return loadPopulatedCart(cart.id);
+  },
+
+  async addItem(userId: string, input: AddCartItemInput) {
+    const { variantId, sizeId, quantity } = input;
+
+    const cart = await cartRepository.runTransaction(async (tx) => {
+      const variant = await cartRepository.findActiveVariant(tx, variantId);
+      if (!variant) {
+        throw new AppError("Biến thể không tồn tại hoặc đã ngừng bán", 404);
+      }
+
+      const variantSize = await cartRepository.findVariantSize(
+        tx,
+        variantId,
+        sizeId,
+      );
+      if (!variantSize) {
+        throw new AppError("Size không khả dụng cho biến thể này", 404);
+      }
+
+      let cartRecord = await tx.cart.findUnique({ where: { userId } });
+      if (!cartRecord) {
+        cartRecord = await tx.cart.create({ data: { userId } });
+      }
+
+      const existing = await cartRepository.findCartItem(
+        tx,
+        cartRecord.id,
+        variantId,
+        sizeId,
+      );
+
+      const newQty = existing ? existing.quantity + quantity : quantity;
+      assertStockAvailable(variantSize.quantity, newQty);
+
+      const productName = variant.product.name;
+      const image =
+        variant.images[0]?.url || variant.product.images[0]?.url || "";
+
+      await cartRepository.upsertCartItem(tx, {
+        existingId: existing?.id,
+        cartId: cartRecord.id,
+        variantId,
+        sizeId,
+        quantity: newQty,
+        price: variant.price,
+        productName,
+        image,
+      });
+
+      return cartRecord;
+    });
+
+    return loadPopulatedCart(cart.id);
+  },
+
+  async updateItem(userId: string, itemId: string, input: UpdateCartItemInput) {
+    const { quantity } = input;
+    const cart = await requireCartForUser(userId);
+
+    const item = await cartRepository.findCartItemById(cart.id, itemId);
+    if (!item) {
+      throw new AppError("Không tìm thấy sản phẩm trong giỏ", 404);
+    }
+
+    await cartRepository.runTransaction(async (tx) => {
+      const variantSize = await cartRepository.findVariantSize(
+        tx,
+        item.variantId,
+        item.sizeId,
+      );
+      if (!variantSize) {
+        throw new AppError("Size không khả dụng cho biến thể này", 404);
+      }
+      assertStockAvailable(variantSize.quantity, quantity);
+      await tx.cartItem.update({ where: { id: itemId }, data: { quantity } });
+    });
+
+    return loadPopulatedCart(cart.id);
+  },
+
+  async removeItem(userId: string, itemId: string) {
+    const cart = await requireCartForUser(userId);
+    const item = await cartRepository.findCartItemById(cart.id, itemId);
+    if (!item) {
+      throw new AppError("Không tìm thấy sản phẩm trong giỏ", 404);
+    }
+
+    await cartRepository.deleteCartItem(itemId);
+    return loadPopulatedCart(cart.id);
+  },
+
+  async clearCart(userId: string) {
+    const cart = await requireCartForUser(userId);
+    await cartRepository.deleteAllItems(cart.id);
+  },
+
+  async toggleSelectItem(userId: string, itemId: string, isSelected: boolean) {
+    const cart = await requireCartForUser(userId);
+    const item = await cartRepository.findCartItemById(cart.id, itemId);
+    if (!item) {
+      throw new AppError("Không tìm thấy sản phẩm trong giỏ", 404);
+    }
+
+    await cartRepository.updateCartItemSelection(itemId, isSelected);
+  },
+
+  async selectAllItems(userId: string, isSelected: boolean) {
+    const cart = await requireCartForUser(userId);
+    await cartRepository.updateAllItemsSelection(cart.id, isSelected);
+  },
+
+  async previewOrder(userId: string, input: PreviewOrderInput) {
+    const { couponCode } = input;
+
+    const cart = await cartRepository.findCartWithSelectedItems(userId);
+    if (!cart || cart.items.length === 0) {
+      throw new AppError("Chưa chọn sản phẩm nào trong giỏ", 400);
+    }
+
+    const subTotal = cart.items.reduce(
+      (acc, item) => acc + Number(item.price) * item.quantity,
+      0,
+    );
+    const shippingFee = DEFAULT_SHIPPING_FEE;
+    let discount = 0;
+    let couponInfo: {
+      id: string;
+      code: string;
+      type: string;
+      value: unknown;
+      maxDiscount: unknown;
+      discount: number;
+    } | null = null;
+
+    if (couponCode) {
+      const resolved = await couponService.resolveForCheckout(
+        userId,
+        couponCode,
+        subTotal,
+      );
+      discount = resolved.discount;
+      couponInfo = {
+        id: resolved.coupon.id,
+        code: resolved.coupon.code,
+        type: resolved.coupon.type,
+        value: resolved.coupon.value,
+        maxDiscount: resolved.coupon.maxDiscount,
+        discount,
+      };
+    }
+
+    const total = subTotal + shippingFee - discount;
+
+    return {
+      items: cart.items,
+      subTotal,
+      shippingFee,
+      discount,
+      total,
+      coupon: couponInfo,
+    };
+  },
+};
