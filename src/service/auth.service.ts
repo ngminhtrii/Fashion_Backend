@@ -1,6 +1,5 @@
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
-import { z } from "zod";
 import {
   generateAccessToken,
   generateRefreshToken,
@@ -8,66 +7,23 @@ import {
   verifyRefreshToken,
 } from "../common/utils/jwt";
 import { sendOtpEmail } from "../config/mail";
+import type {
+  ChangePasswordInput,
+  ForgotPasswordInput,
+  LoginInput,
+  RegisterInput,
+  ResetPasswordInput,
+  UpdateProfileInput,
+  VerifyOtpInput,
+} from "../dto/auth/auth.schemas";
 import { AppError } from "../exceptions/app-error";
 import { toAuthUserDto, toSessionDto } from "../mapper/auth.mapper";
 import { authRepository } from "../repository/auth.repository";
 import { ErrorVi } from "../common/constants/error-messages.vi";
+import { AuthSuccessVi } from "../common/constants/success-messages.vi";
 
 const generateOtp = (): string =>
   Math.floor(100000 + Math.random() * 900000).toString();
-
-const registerSchema = z.object({
-  name: z.string().min(2).max(100),
-  email: z.string().email(),
-  password: z.string().min(8).max(100),
-});
-
-const verifyOtpSchema = z.object({
-  email: z.string().email(),
-  otp: z.string().length(6),
-});
-
-const loginSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().trim().min(1),
-});
-
-const forgotPasswordSchema = z.object({
-  email: z.string().email(),
-});
-
-const resetPasswordSchema = z
-  .object({
-    email: z.string().email(),
-    otp: z.string().length(6),
-    password: z.string().min(8).max(100),
-    confirmPassword: z.string(),
-  })
-  .refine((d) => d.password === d.confirmPassword, {
-    message: "Mật khẩu xác nhận không khớp",
-    path: ["confirmPassword"],
-  });
-
-const changePasswordSchema = z
-  .object({
-    currentPassword: z.string().min(1),
-    newPassword: z.string().min(8).max(100),
-    confirmPassword: z.string(),
-  })
-  .refine((d) => d.newPassword === d.confirmPassword, {
-    message: "Mật khẩu xác nhận không khớp",
-    path: ["confirmPassword"],
-  });
-
-const updateProfileSchema = z
-  .object({
-    name: z.string().min(2).max(100).optional(),
-    phone: z.string().min(8).max(20).optional().nullable(),
-    avatarUrl: z.string().url().optional().nullable(),
-  })
-  .refine((d) => Object.keys(d).length > 0, {
-    message: "Cần ít nhất một trường để cập nhật",
-  });
 
 const detectBrowserName = (userAgent: string): string => {
   const ua = userAgent.toLowerCase();
@@ -95,8 +51,8 @@ const detectOsName = (userAgent: string): string => {
 };
 
 export const authService = {
-  async register(payload: unknown) {
-    const { name, email, password } = registerSchema.parse(payload);
+  async register(payload: RegisterInput) {
+    const { name, email, password } = payload;
     const existingUser = await authRepository.findUserByEmail(email);
     if (existingUser) throw new AppError(ErrorVi.EMAIL_REGISTERED, 409);
 
@@ -146,34 +102,33 @@ export const authService = {
       await authRepository.verifyUserByEmail(email);
       return {
         statusCode: 201,
-        message:
-          "Registration successful (development fallback: email service unavailable, account auto-verified).",
+        message: AuthSuccessVi.REGISTER_DEV_FALLBACK,
         data: { user: toAuthUserDto({ ...user, isVerified: true }) },
       };
     }
 
     return {
       statusCode: 201,
-      message: "Registration successful. Please check your email for OTP.",
+      message: AuthSuccessVi.REGISTER,
       data: { user: toAuthUserDto(user) },
     };
   },
 
-  async verifyOtp(payload: unknown) {
-    const { email, otp } = verifyOtpSchema.parse(payload);
+  async verifyOtp(payload: VerifyOtpInput) {
+    const { email, otp } = payload;
     const otpRecord = await authRepository.findValidEmailVerifyOtp(email, otp);
     if (!otpRecord) throw new AppError(ErrorVi.OTP_INVALID, 400);
 
     await authRepository.verifyEmailWithOtp(otpRecord.id, email);
-    return { message: "Email verified successfully", data: null };
+    return { message: AuthSuccessVi.VERIFY_OTP, data: null };
   },
 
   async login(
-    payload: unknown,
+    payload: LoginInput,
     userAgent: string,
     ipAddress: string | undefined,
   ) {
-    const { email, password } = loginSchema.parse(payload);
+    const { email, password } = payload;
     const user = await authRepository.findUserByEmail(email);
     if (!user || !(await bcrypt.compare(password, user.password)))
       throw new AppError(ErrorVi.LOGIN_INVALID, 401);
@@ -198,7 +153,7 @@ export const authService = {
     });
 
     return {
-      message: "Login successful",
+      message: AuthSuccessVi.LOGIN,
       data: { accessToken, user: toAuthUserDto(user), refreshToken },
     };
   },
@@ -206,17 +161,17 @@ export const authService = {
   async getMe(userId: string) {
     const user = await authRepository.findProfileById(userId);
     if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
-    return { message: "Profile retrieved", data: toAuthUserDto(user) };
+    return { message: AuthSuccessVi.PROFILE_RETRIEVED, data: toAuthUserDto(user) };
   },
 
-  async updateMe(userId: string, payload: unknown) {
-    const data = updateProfileSchema.parse(payload);
+  async updateMe(userId: string, payload: UpdateProfileInput) {
+    const data = payload;
     const user = await authRepository.findUserById(userId);
     if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
 
     const updated = await authRepository.updateUserProfile(userId, data);
     return {
-      message: "Profile updated successfully",
+      message: AuthSuccessVi.PROFILE_UPDATED,
       data: toAuthUserDto(updated),
     };
   },
@@ -225,14 +180,14 @@ export const authService = {
     const user = await authRepository.findUserById(userId);
     if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
     await authRepository.deactivateUserAndSessions(userId);
-    return { message: "Account deactivated successfully", data: null };
+    return { message: AuthSuccessVi.ACCOUNT_DEACTIVATED, data: null };
   },
 
   async logout(refreshToken: string | undefined) {
     if (refreshToken) {
       await authRepository.deactivateSessionsByRefreshToken(refreshToken);
     }
-    return { message: "Logged out successfully", data: null };
+    return { message: AuthSuccessVi.LOGOUT, data: null };
   },
 
   async refreshToken(refreshToken: string | undefined) {
@@ -247,10 +202,7 @@ export const authService = {
       decoded.id,
     );
     if (!refreshedUser || !refreshedUser.isActive)
-      throw new AppError(
-        "Không tìm thấy người dùng hoặc tài khoản đã bị khóa",
-        401,
-      );
+      throw new AppError(ErrorVi.REFRESH_USER_INVALID, 401);
 
     const accessToken = generateAccessToken({
       id: refreshedUser.id,
@@ -258,11 +210,11 @@ export const authService = {
       role: refreshedUser.role,
     });
     await authRepository.touchSessionLastActive(session.id);
-    return { message: "Token refreshed", data: { accessToken } };
+    return { message: AuthSuccessVi.TOKEN_REFRESHED, data: { accessToken } };
   },
 
-  async forgotPassword(payload: unknown) {
-    const { email } = forgotPasswordSchema.parse(payload);
+  async forgotPassword(payload: ForgotPasswordInput) {
+    const { email } = payload;
     const exists = await authRepository.findUserByEmail(email);
     if (exists) {
       const otp = generateOtp();
@@ -275,13 +227,13 @@ export const authService = {
       await sendOtpEmail(email, otp, "reset");
     }
     return {
-      message: "If that email exists, a reset OTP has been sent",
+      message: AuthSuccessVi.FORGOT_PASSWORD,
       data: null,
     };
   },
 
-  async resetPassword(payload: unknown) {
-    const { email, otp, password } = resetPasswordSchema.parse(payload);
+  async resetPassword(payload: ResetPasswordInput) {
+    const { email, otp, password } = payload;
     const otpRecord = await authRepository.findValidPasswordResetOtp(
       email,
       otp,
@@ -298,12 +250,11 @@ export const authService = {
       hashedPassword,
       user.id,
     );
-    return { message: "Password reset successfully", data: null };
+    return { message: AuthSuccessVi.RESET_PASSWORD, data: null };
   },
 
-  async changePassword(userId: string, payload: unknown) {
-    const { currentPassword, newPassword } =
-      changePasswordSchema.parse(payload);
+  async changePassword(userId: string, payload: ChangePasswordInput) {
+    const { currentPassword, newPassword } = payload;
     const user = await authRepository.findUserById(userId);
     if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
 
@@ -312,12 +263,15 @@ export const authService = {
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
     await authRepository.updateUserPassword(user.id, hashedPassword);
-    return { message: "Password changed successfully", data: null };
+    return { message: AuthSuccessVi.CHANGE_PASSWORD, data: null };
   },
 
   async getSessions(userId: string) {
     const sessions = await authRepository.listActiveSessions(userId);
-    return { message: "Sessions retrieved", data: sessions.map(toSessionDto) };
+    return {
+      message: AuthSuccessVi.SESSIONS_RETRIEVED,
+      data: sessions.map(toSessionDto),
+    };
   },
 
   async revokeSession(userId: string, sessionId: string) {
@@ -325,6 +279,6 @@ export const authService = {
     if (!session) throw new AppError(ErrorVi.SESSION_NOT_FOUND, 404);
 
     await authRepository.deactivateSession(sessionId);
-    return { message: "Session revoked", data: null };
+    return { message: AuthSuccessVi.SESSION_REVOKED, data: null };
   },
 };

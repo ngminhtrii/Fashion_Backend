@@ -69,6 +69,7 @@ export const ErrorVi = {
   EMAIL_NOT_VERIFIED: "Vui lòng xác minh email trước khi đăng nhập",
   REFRESH_REQUIRED: "Thiếu refresh token",
   REFRESH_INVALID: "Refresh token không hợp lệ hoặc đã hết hạn",
+  REFRESH_USER_INVALID: "Không tìm thấy người dùng hoặc tài khoản đã bị khóa",
   PASSWORD_WRONG: "Mật khẩu hiện tại không đúng",
   SESSION_NOT_FOUND: "Không tìm thấy phiên đăng nhập",
   USER_CODE_LIMIT: "Đã đạt giới hạn mã người dùng (tối đa 99999)",

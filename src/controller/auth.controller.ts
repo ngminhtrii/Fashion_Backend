@@ -2,6 +2,15 @@ import { Request, Response } from 'express';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { successResponse } from '../common/utils/response';
 import { asyncHandler } from '../common/utils/async-handler';
+import {
+  changePasswordSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  registerSchema,
+  resetPasswordSchema,
+  updateProfileSchema,
+  verifyOtpSchema,
+} from '../dto/auth/auth.schemas';
 import { authService } from '../service/auth.service';
 import { readPathParam } from '../common/utils/request';
 
@@ -15,17 +24,21 @@ const setRefreshTokenCookie = (res: Response, token: string): void => {
 };
 
 export const register = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-  const result = await authService.register(req.body);
+  const result = await authService.register(registerSchema.parse(req.body));
   successResponse(res, result.data, result.message, result.statusCode ?? 200);
 });
 
 export const verifyOtp = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-  const result = await authService.verifyOtp(req.body);
+  const result = await authService.verifyOtp(verifyOtpSchema.parse(req.body));
   successResponse(res, result.data, result.message);
 });
 
 export const login = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-  const result = await authService.login(req.body, (req.headers['user-agent'] as string) || '', req.ip);
+  const result = await authService.login(
+    loginSchema.parse(req.body),
+    (req.headers['user-agent'] as string) || '',
+    req.ip,
+  );
   setRefreshTokenCookie(res, result.data.refreshToken);
   successResponse(
     res,
@@ -44,7 +57,7 @@ export const getMe = asyncHandler(async (req: AuthRequest, res: Response): Promi
 });
 
 export const updateMe = asyncHandler(async (req: AuthRequest, res: Response): Promise<void> => {
-  const result = await authService.updateMe(req.user!.id, req.body);
+  const result = await authService.updateMe(req.user!.id, updateProfileSchema.parse(req.body));
   successResponse(res, result.data, result.message);
 });
 
@@ -66,18 +79,21 @@ export const refreshToken = asyncHandler(async (req: Request, res: Response): Pr
 });
 
 export const forgotPassword = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-  const result = await authService.forgotPassword(req.body);
+  const result = await authService.forgotPassword(forgotPasswordSchema.parse(req.body));
   successResponse(res, result.data, result.message);
 });
 
 export const resetPassword = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-  const result = await authService.resetPassword(req.body);
+  const result = await authService.resetPassword(resetPasswordSchema.parse(req.body));
   res.clearCookie('refreshToken');
   successResponse(res, result.data, result.message);
 });
 
 export const changePassword = asyncHandler(async (req: AuthRequest, res: Response): Promise<void> => {
-  const result = await authService.changePassword(req.user!.id, req.body);
+  const result = await authService.changePassword(
+    req.user!.id,
+    changePasswordSchema.parse(req.body),
+  );
   successResponse(res, result.data, result.message);
 });
 

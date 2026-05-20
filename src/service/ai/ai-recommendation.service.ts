@@ -1,16 +1,15 @@
-import { z } from 'zod';
-import { aiRepository } from '../../repository/ai.repository';
-import { productMapper } from '../../mapper/product.mapper';
-import { productStockService } from '../product/product-stock.service';
-import { geminiService } from './gemini.service';
-import { pickValidProductIds } from '../../common/utils/ai-parse.util';
-import { toCatalogItems, sortProductsByIdOrder, CatalogItemForAi } from './ai-catalog.util';
-import { ProductListItem } from '../../types/product.types';
-
-const recommendationSchema = z.object({
-  productIds: z.array(z.string()).max(20),
-  reason: z.string().max(500).optional(),
-});
+import { recommendationOutputSchema } from "../../dto/ai/ai-output.schemas";
+import { aiRepository } from "../../repository/ai.repository";
+import { productMapper } from "../../mapper/product.mapper";
+import { productStockService } from "../product/product-stock.service";
+import { geminiService } from "./gemini.service";
+import { pickValidProductIds } from "../../common/utils/ai-parse.util";
+import {
+  toCatalogItems,
+  sortProductsByIdOrder,
+  CatalogItemForAi,
+} from "./ai-catalog.util";
+import { ProductListItem } from "../../types/product.types";
 
 const DEFAULT_LIMIT = 8;
 const MAX_LIMIT = 12;
@@ -18,7 +17,7 @@ const MAX_LIMIT = 12;
 export type RecommendationResult = {
   products: ReturnType<typeof mapProductForResponse>[];
   reason: string;
-  source: 'ai' | 'fallback';
+  source: "ai" | "fallback";
 };
 
 const mapProductForResponse = (product: ProductListItem) =>
@@ -33,27 +32,32 @@ export const aiRecommendationService = {
     productId?: string;
     limit?: number;
   }): Promise<RecommendationResult> {
-    const limit = Math.min(Math.max(options.limit ?? DEFAULT_LIMIT, 1), MAX_LIMIT);
+    const limit = Math.min(
+      Math.max(options.limit ?? DEFAULT_LIMIT, 1),
+      MAX_LIMIT,
+    );
     const excludeIds = options.productId ? [options.productId] : [];
 
     let categoryIds: string[] = [];
     let brandIds: string[] = [];
-    let contextNote = '';
+    let contextNote = "";
 
     if (options.userId) {
       const ctx = await aiRepository.getUserContext(options.userId);
       categoryIds = ctx.categoryIds;
       brandIds = ctx.brandIds;
       if (ctx.recentOrderProductIds.length) {
-        contextNote += `Đã mua: ${ctx.recentOrderProductIds.slice(0, 5).join(', ')}. `;
+        contextNote += `Đã mua: ${ctx.recentOrderProductIds.slice(0, 5).join(", ")}. `;
       }
       if (ctx.wishlistProductIds.length) {
-        contextNote += `Yêu thích: ${ctx.wishlistProductIds.slice(0, 5).join(', ')}. `;
+        contextNote += `Yêu thích: ${ctx.wishlistProductIds.slice(0, 5).join(", ")}. `;
       }
     }
 
     if (options.productId) {
-      const current = await aiRepository.findActiveProductMeta(options.productId);
+      const current = await aiRepository.findActiveProductMeta(
+        options.productId,
+      );
       if (current) {
         categoryIds = [...new Set([...categoryIds, current.categoryId])];
         brandIds = [...new Set([...brandIds, current.brandId])];
@@ -71,8 +75,8 @@ export const aiRecommendationService = {
     if (!candidates.length) {
       return {
         products: [],
-        reason: 'Hiện chưa có sản phẩm phù hợp để gợi ý.',
-        source: 'fallback',
+        reason: "Hiện chưa có sản phẩm phù hợp để gợi ý.",
+        source: "fallback",
       };
     }
 
@@ -82,27 +86,37 @@ export const aiRecommendationService = {
     if (geminiService.isAvailable()) {
       try {
         const picked = await this.pickWithGemini(catalog, limit, contextNote);
-        const validIds = pickValidProductIds(picked.productIds, allowedIds, limit);
+        const validIds = pickValidProductIds(
+          picked.productIds,
+          allowedIds,
+          limit,
+        );
         if (validIds.length) {
           const ordered = await aiRepository.findProductsByIds(validIds);
           return {
-            products: sortProductsByIdOrder(ordered, validIds).map(mapProductForResponse),
-            reason: picked.reason ?? 'Gợi ý dựa trên sở thích và sản phẩm bạn đang xem.',
-            source: 'ai',
+            products: sortProductsByIdOrder(ordered, validIds).map(
+              mapProductForResponse,
+            ),
+            reason:
+              picked.reason ??
+              "Gợi ý dựa trên sở thích và sản phẩm bạn đang xem.",
+            source: "ai",
           };
         }
       } catch (err) {
-        console.warn('[AI Recommendation] Gemini failed, using fallback:', err);
+        console.warn("[AI Recommendation] Gemini failed, using fallback:", err);
         const fallbackIds = candidates.slice(0, limit).map((c) => c.id);
         const ordered = await aiRepository.findProductsByIds(fallbackIds);
         return {
-          products: sortProductsByIdOrder(ordered, fallbackIds).map(mapProductForResponse),
+          products: sortProductsByIdOrder(ordered, fallbackIds).map(
+            mapProductForResponse,
+          ),
           reason: geminiService.isQuotaError(err)
-            ? 'Gợi ý theo sản phẩm bán chạy (hạn mức Gemini tạm hết — thử đổi GEMINI_MODEL hoặc bật billing).'
+            ? "Gợi ý theo sản phẩm bán chạy (hạn mức Gemini tạm hết — thử đổi GEMINI_MODEL hoặc bật billing)."
             : geminiService.isAvailable()
-              ? 'Gợi ý theo sản phẩm bán chạy và đánh giá cao.'
-              : 'Gợi ý theo sản phẩm phổ biến (AI chưa được cấu hình).',
-          source: 'fallback',
+              ? "Gợi ý theo sản phẩm bán chạy và đánh giá cao."
+              : "Gợi ý theo sản phẩm phổ biến (AI chưa được cấu hình).",
+          source: "fallback",
         };
       }
     }
@@ -110,11 +124,13 @@ export const aiRecommendationService = {
     const fallbackIds = candidates.slice(0, limit).map((c) => c.id);
     const ordered = await aiRepository.findProductsByIds(fallbackIds);
     return {
-      products: sortProductsByIdOrder(ordered, fallbackIds).map(mapProductForResponse),
+      products: sortProductsByIdOrder(ordered, fallbackIds).map(
+        mapProductForResponse,
+      ),
       reason: geminiService.isAvailable()
-        ? 'Gợi ý theo sản phẩm bán chạy và đánh giá cao.'
-        : 'Gợi ý theo sản phẩm phổ biến (AI chưa được cấu hình).',
-      source: 'fallback',
+        ? "Gợi ý theo sản phẩm bán chạy và đánh giá cao."
+        : "Gợi ý theo sản phẩm phổ biến (AI chưa được cấu hình).",
+      source: "fallback",
     };
   },
 
@@ -127,14 +143,17 @@ export const aiRecommendationService = {
 Chỉ chọn productId có trong danh sách CATALOG. Không bịa ID.
 Trả JSON: {"productIds":["..."], "reason":"..."} với tối đa ${limit} id, ưu tiên còn hàng (inStock=true).`;
 
-    const userPrompt = `CONTEXT: ${contextNote || 'Khách mới, không có lịch sử.'}
+    const userPrompt = `CONTEXT: ${contextNote || "Khách mới, không có lịch sử."}
 
 CATALOG:
 ${JSON.stringify(catalog)}
 
 Chọn ${limit} sản phẩm phù hợp nhất.`;
 
-    const parsed = await geminiService.generateJson<unknown>(system, userPrompt);
-    return recommendationSchema.parse(parsed);
+    const parsed = await geminiService.generateJson<unknown>(
+      system,
+      userPrompt,
+    );
+    return recommendationOutputSchema.parse(parsed);
   },
 };
