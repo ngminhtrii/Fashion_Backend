@@ -161,7 +161,10 @@ export const authService = {
   async getMe(userId: string) {
     const user = await authRepository.findProfileById(userId);
     if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
-    return { message: AuthSuccessVi.PROFILE_RETRIEVED, data: toAuthUserDto(user) };
+    return {
+      message: AuthSuccessVi.PROFILE_RETRIEVED,
+      data: toAuthUserDto(user),
+    };
   },
 
   async updateMe(userId: string, payload: UpdateProfileInput) {
