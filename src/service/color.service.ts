@@ -44,7 +44,7 @@ export const colorService = {
   async getColorById(id: string) {
     const color = await colorRepository.findActiveById(id);
     if (!color) throw new AppError(ErrorVi.COLOR_NOT_FOUND, 404);
-    return { data: toColorDto(color), message: "Color retrieved" };
+    return { data: toColorDto(color), message: "Đã lấy màu sắc thành công" };
   },
 
   /**
@@ -71,7 +71,7 @@ export const colorService = {
     const color = await colorRepository.create(data);
     return {
       data: toColorDto(color),
-      message: "Color created",
+      message: "Đã tạo màu sắc thành công",
       statusCode: 201,
     };
   },
@@ -93,7 +93,10 @@ export const colorService = {
         type: payload.type as PrismaColorType,
       }),
     });
-    return { data: toColorDto(color), message: "Color updated" };
+    return {
+      data: toColorDto(color),
+      message: "Đã cập nhật màu sắc thành công",
+    };
   },
 
   /**
@@ -106,7 +109,7 @@ export const colorService = {
     const existing = await colorRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.COLOR_NOT_FOUND, 404);
     await colorRepository.softDelete(id, deletedById);
-    return { data: null, message: "Color deleted" };
+    return { data: null, message: "Đã xóa màu sắc thành công" };
   },
 
   /**
@@ -118,6 +121,9 @@ export const colorService = {
     const existing = await colorRepository.findTrashedById(id);
     if (!existing) throw new AppError(ErrorVi.COLOR_NOT_FOUND_TRASH, 404);
     const color = await colorRepository.restore(id);
-    return { data: toColorDto(color), message: "Color restored" };
+    return {
+      data: toColorDto(color),
+      message: "Đã khôi phục màu sắc thành công",
+    };
   },
 };

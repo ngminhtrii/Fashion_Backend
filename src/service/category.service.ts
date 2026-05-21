@@ -58,7 +58,10 @@ export const categoryService = {
   async getCategoryById(id: string) {
     const category = await categoryRepository.findActiveById(id);
     if (!category) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
-    return { data: toCategoryDto(category), message: "Category retrieved" };
+    return {
+      data: toCategoryDto(category),
+      message: "Đã lấy danh mục thành công",
+    };
   },
 
   /**
@@ -69,7 +72,10 @@ export const categoryService = {
   async getCategoryBySlug(slug: string) {
     const category = await categoryRepository.findActiveBySlug(slug);
     if (!category) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
-    return { data: toCategoryDto(category), message: "Category retrieved" };
+    return {
+      data: toCategoryDto(category),
+      message: "Đã lấy danh mục thành công",
+    };
   },
 
   /**
@@ -87,7 +93,7 @@ export const categoryService = {
     });
     return {
       data: toCategoryDto(category),
-      message: "Category created",
+      message: "Đã tạo danh mục thành công",
       statusCode: 201,
     };
   },
@@ -120,7 +126,10 @@ export const categoryService = {
         bannerImageUrl: data.bannerImageUrl,
       }),
     });
-    return { data: toCategoryDto(category), message: "Category updated" };
+    return {
+      data: toCategoryDto(category),
+      message: "Đã cập nhật danh mục thành công",
+    };
   },
 
   /**
@@ -133,7 +142,7 @@ export const categoryService = {
     const existing = await categoryRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
     await categoryRepository.softDelete(id, deletedById);
-    return { data: null, message: "Category deleted" };
+    return { data: null, message: "Đã xóa danh mục thành công" };
   },
 
   /**
@@ -145,7 +154,10 @@ export const categoryService = {
     const existing = await categoryRepository.findTrashedById(id);
     if (!existing) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND_TRASH, 404);
     const category = await categoryRepository.restore(id);
-    return { data: toCategoryDto(category), message: "Category restored" };
+    return {
+      data: toCategoryDto(category),
+      message: "Đã khôi phục danh mục thành công",
+    };
   },
 
   /**
@@ -161,7 +173,7 @@ export const categoryService = {
     const category = await categoryRepository.update(id, { isActive });
     return {
       data: toCategoryDto(category),
-      message: `Category ${isActive ? "activated" : "deactivated"}`,
+      message: `Danh mục ${isActive ? "đã bật" : "đã tắt"}`,
     };
   },
 };

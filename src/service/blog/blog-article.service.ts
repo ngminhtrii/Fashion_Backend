@@ -1,15 +1,15 @@
-import slugify from 'slugify';
-import { ArticleStatus } from '../../common/constants/blog.enums';
-import { blogRepository } from '../../repository/blog.repository';
-import { blogContentAiService } from './blog-content-ai.service';
-import { sanitizeArticleContent } from '../../common/utils/sanitize-content.util';
-import { buildPagination } from '../../common/utils/response';
+import slugify from "slugify";
+import { ArticleStatus } from "../../common/constants/blog.enums";
+import { blogRepository } from "../../repository/blog.repository";
+import { blogContentAiService } from "./blog-content-ai.service";
+import { sanitizeArticleContent } from "../../common/utils/sanitize-content.util";
+import { buildPagination } from "../../common/utils/response";
 import type {
   BlogArticleListQuery,
   BlogGenerateInput,
   UpsertBlogArticleInput,
-} from '../../types/blog.types';
-import { AppError } from '../../exceptions/app-error';
+} from "../../types/blog.types";
+import { AppError } from "../../exceptions/app-error";
 
 const toPublicCard = (row: {
   id: string;
@@ -32,7 +32,9 @@ const toPublicCard = (row: {
   category: row.category,
 });
 
-const toAdminDetail = (row: NonNullable<Awaited<ReturnType<typeof blogRepository.findById>>>) => ({
+const toAdminDetail = (
+  row: NonNullable<Awaited<ReturnType<typeof blogRepository.findById>>>,
+) => ({
   id: row.id,
   title: row.title,
   slug: row.slug,
@@ -85,16 +87,16 @@ export const blogArticleService = {
     }
     return {
       data: rows.map(toPublicCard),
-      message: 'Fashion news retrieved',
+      message: "Đã lấy tin tức thời trang thành công",
     };
   },
 
   async getPublicBySlug(slug: string) {
     const row = await blogRepository.findBySlugPublic(slug);
-    if (!row) throw new AppError('Bài viết không tồn tại', 404);
+    if (!row) throw new AppError("Bài viết không tồn tại", 404);
     return {
       data: toAdminDetail(row),
-      message: 'Article retrieved',
+      message: "Đã lấy bài viết thành công",
     };
   },
 
@@ -117,19 +119,19 @@ export const blogArticleService = {
         isFeatured: Boolean(r.featured),
       })),
       pagination: buildPagination(page, limit, total),
-      message: 'Articles listed',
+      message: "Đã lấy danh sách bài viết thành công",
     };
   },
 
   async getAdminById(id: string) {
     const row = await blogRepository.findById(id);
-    if (!row) throw new AppError('Bài viết không tồn tại', 404);
-    return { data: toAdminDetail(row), message: 'Article retrieved' };
+    if (!row) throw new AppError("Bài viết không tồn tại", 404);
+    return { data: toAdminDetail(row), message: "Đã lấy bài viết thành công" };
   },
 
   async generateWithAi(input: BlogGenerateInput, adminUserId?: string) {
     const generated = await blogContentAiService.generate(input, adminUserId);
-    return { data: generated, message: 'AI content generated' };
+    return { data: generated, message: "Đã tạo nội dung từ AI thành công" };
   },
 
   async createFromInput(input: UpsertBlogArticleInput, authorId?: string) {
@@ -146,7 +148,7 @@ export const blogArticleService = {
       contentType: input.contentType,
       tone: input.tone,
       audience: input.audience,
-      language: input.language ?? 'vi',
+      language: input.language ?? "vi",
       season: input.season,
       gender: input.gender,
       style: input.style,
@@ -163,12 +165,17 @@ export const blogArticleService = {
       ctaLink: input.ctaLink,
       generatedByAI: false,
       author: authorId ? { connect: { id: authorId } } : undefined,
-      category: input.categoryId ? { connect: { id: input.categoryId } } : undefined,
+      category: input.categoryId
+        ? { connect: { id: input.categoryId } }
+        : undefined,
     });
 
     await this.applyRelations(row.id, input);
     const full = await blogRepository.findById(row.id);
-    return { data: toAdminDetail(full!), message: 'Article created' };
+    return {
+      data: toAdminDetail(full!),
+      message: "Đã tạo bài viết thành công",
+    };
   },
 
   async createFromAiPayload(
@@ -209,13 +216,16 @@ export const blogArticleService = {
         generatedByAI: true,
       });
       const full = await blogRepository.findById(res.data.id);
-      return { data: toAdminDetail(full!), message: 'Draft created from AI' };
+      return {
+        data: toAdminDetail(full!),
+        message: "Đã tạo bản nháp từ AI thành công",
+      };
     });
   },
 
   async update(id: string, input: UpsertBlogArticleInput) {
     const existing = await blogRepository.findById(id);
-    if (!existing) throw new AppError('Bài viết không tồn tại', 404);
+    if (!existing) throw new AppError("Bài viết không tồn tại", 404);
 
     const slug = input.slug
       ? await this.ensureUniqueSlug(input.slug, id)
@@ -226,7 +236,7 @@ export const blogArticleService = {
       status === ArticleStatus.published
         ? input.publishedAt
           ? new Date(input.publishedAt)
-          : existing.publishedAt ?? new Date()
+          : (existing.publishedAt ?? new Date())
         : status === ArticleStatus.draft
           ? null
           : existing.publishedAt;
@@ -259,12 +269,15 @@ export const blogArticleService = {
 
     await this.applyRelations(id, input);
     const full = await blogRepository.findById(id);
-    return { data: toAdminDetail(full!), message: 'Article updated' };
+    return {
+      data: toAdminDetail(full!),
+      message: "Đã cập nhật bài viết thành công",
+    };
   },
 
   async regenerate(id: string, input: BlogGenerateInput, adminUserId?: string) {
     const existing = await blogRepository.findById(id);
-    if (!existing) throw new AppError('Bài viết không tồn tại', 404);
+    if (!existing) throw new AppError("Bài viết không tồn tại", 404);
 
     const generated = await blogContentAiService.generate(input, adminUserId);
 
@@ -290,29 +303,35 @@ export const blogArticleService = {
     });
 
     if (generated.suggestedProductIds.length) {
-      await blogRepository.replaceProductRefs(id, generated.suggestedProductIds);
+      await blogRepository.replaceProductRefs(
+        id,
+        generated.suggestedProductIds,
+      );
     }
 
     const full = await blogRepository.findById(id);
     return {
       data: { article: toAdminDetail(full!), generated },
-      message: 'Article regenerated',
+      message: "Đã tạo lại bài viết thành công",
     };
   },
 
   async remove(id: string) {
     await blogRepository.deleteArticle(id);
-    return { data: null, message: 'Article deleted' };
+    return { data: null, message: "Đã xóa bài viết thành công" };
   },
 
   async listCategories() {
     const rows = await blogRepository.listCategories();
-    return { data: rows, message: 'Categories retrieved' };
+    return { data: rows, message: "Đã lấy danh sách danh mục thành công" };
   },
 
   async listTrendingKeywords() {
     const rows = await blogRepository.listTrendingKeywords();
-    return { data: rows, message: 'Trending keywords retrieved' };
+    return {
+      data: rows,
+      message: "Đã lấy danh sách từ khóa xu hướng thành công",
+    };
   },
 
   async applyRelations(articleId: string, input: UpsertBlogArticleInput) {
@@ -334,7 +353,10 @@ export const blogArticleService = {
       await blogRepository.syncTags(articleId, input.tagNames);
     }
     if (input.isFeatured) {
-      await blogRepository.upsertFeatured(articleId, input.featuredSortOrder ?? 0);
+      await blogRepository.upsertFeatured(
+        articleId,
+        input.featuredSortOrder ?? 0,
+      );
     } else if (input.isFeatured === false) {
       await blogRepository.removeFeatured(articleId);
     }

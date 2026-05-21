@@ -63,7 +63,7 @@ export const homepageSettingService = {
         sideImageUrl: "",
       });
     }
-    return { data: toPublic(row), message: "Homepage settings retrieved" };
+    return { data: toPublic(row), message: "Đã lấy cấu hình trang chủ thành công" };
   },
 
   /**
@@ -125,6 +125,6 @@ export const homepageSettingService = {
       ),
     };
     const row = await homepageSettingRepository.upsertSingleton(merged);
-    return { data: toPublic(row), message: "Homepage settings updated" };
+    return { data: toPublic(row), message: "Đã cập nhật cấu hình trang chủ thành công" };
   },
 };
