@@ -1,5 +1,7 @@
 /**
- * Extract JSON object from Gemini text (may include markdown fences).
+ * lấy json object từ text của gemini
+ * @param raw - text của gemini
+ * @returns json object
  */
 export const extractJsonObject = (raw: string): unknown => {
   const trimmed = raw.trim();
@@ -8,6 +10,13 @@ export const extractJsonObject = (raw: string): unknown => {
   return JSON.parse(candidate);
 };
 
+/**
+ * chọn id sản phẩm hợp lệ từ id yêu cầu
+ * @param requestedIds - id yêu cầu
+ * @param allowedIds - id cho phép
+ * @param limit - giới hạn số lượng id
+ * @returns id sản phẩm hợp lệ
+ */
 export const pickValidProductIds = (
   requestedIds: string[],
   allowedIds: Set<string>,
@@ -25,7 +34,9 @@ export const pickValidProductIds = (
 };
 
 /**
- * Remove internal code/ID from recommendation reason for display to customers.
+ * xóa ID khỏi lý do gợi ý để hiển thị cho khách hàng.
+ * @param reason - lý do gợi ý
+ * @returns lý do gợi ý không chứa ID
  */
 export const sanitizeRecommendationReason = (reason: string): string =>
   reason

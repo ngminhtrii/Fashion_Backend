@@ -1,3 +1,5 @@
+import { SuccessVi } from "../../common/constants/success-messages.vi";
+import { recommendationBodySchema } from "../../middleware/validate/ai.validate";
 import { recommendationOutputSchema } from "../../dto/ai/ai-output.schemas";
 import { aiRepository } from "../../repository/ai.repository";
 import { productMapper } from "../../mapper/product.mapper";
@@ -50,6 +52,16 @@ const resolveProductNames = async (productIds: string[]): Promise<string> => {
 };
 
 export const aiRecommendationService = {
+  async getRecommendationsFromBody(body: unknown, userId?: string) {
+    const parsed = recommendationBodySchema.parse(body ?? {});
+    const data = await this.getRecommendations({
+      userId,
+      productId: parsed.productId,
+      limit: parsed.limit,
+    });
+    return { data, message: SuccessVi.AI_RECOMMENDATIONS_GENERATED };
+  },
+
   async getRecommendations(options: {
     userId?: string;
     productId?: string;

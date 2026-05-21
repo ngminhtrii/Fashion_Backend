@@ -1,4 +1,4 @@
-import { Response } from 'express';
+import { Response } from "express";
 
 export interface PaginationMeta {
   page: number;
@@ -9,11 +9,17 @@ export interface PaginationMeta {
   hasPrev: boolean;
 }
 
+export type SuccessPayload<T = unknown> = {
+  data: T;
+  message: string;
+  statusCode?: number;
+};
+
 export const successResponse = (
   res: Response,
   data: unknown,
-  message = 'Success',
-  statusCode = 200
+  message: string,
+  statusCode = 200,
 ): Response => {
   return res.status(statusCode).json({
     success: true,
@@ -22,11 +28,24 @@ export const successResponse = (
   });
 };
 
+export const respondSuccess = <T>(
+  res: Response,
+  payload: SuccessPayload<T>,
+  overrides?: Partial<Pick<SuccessPayload<T>, "statusCode" | "message">>,
+): Response => {
+  return successResponse(
+    res,
+    payload.data,
+    overrides?.message ?? payload.message,
+    overrides?.statusCode ?? payload.statusCode ?? 200,
+  );
+};
+
 export const paginatedResponse = (
   res: Response,
   data: unknown[],
   pagination: PaginationMeta,
-  message = 'Success'
+  message: string,
 ): Response => {
   return res.status(200).json({
     success: true,
@@ -40,7 +59,7 @@ export const errorResponse = (
   res: Response,
   message: string,
   statusCode = 400,
-  errors: unknown[] = []
+  errors: unknown[] = [],
 ): Response => {
   return res.status(statusCode).json({
     success: false,
@@ -49,7 +68,11 @@ export const errorResponse = (
   });
 };
 
-export const buildPagination = (page: number, limit: number, total: number): PaginationMeta => {
+export const buildPagination = (
+  page: number,
+  limit: number,
+  total: number,
+): PaginationMeta => {
   const totalPages = Math.ceil(total / limit);
   return {
     page,

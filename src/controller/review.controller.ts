@@ -6,6 +6,7 @@ import { getPaginationParams } from '../common/utils/pagination';
 import { readPathParam } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { ErrorVi } from '../common/constants/error-messages.vi';
+import { SuccessVi } from '../common/constants/success-messages.vi';
 
 export const getAllReviews = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -30,7 +31,7 @@ export const getAllReviews = async (req: Request, res: Response, next: NextFunct
       prisma.review.count({ where }),
     ]);
 
-    paginatedResponse(res, reviews, buildPagination(page, limit, total));
+    paginatedResponse(res, reviews, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
   } catch (err) { next(err); }
 };
 

@@ -20,7 +20,7 @@ import { AppError } from "../exceptions/app-error";
 import { toAuthUserDto, toSessionDto } from "../mapper/auth.mapper";
 import { authRepository } from "../repository/auth.repository";
 import { ErrorVi } from "../common/constants/error-messages.vi";
-import { AuthSuccessVi } from "../common/constants/success-messages.vi";
+import { SuccessVi } from "../common/constants/success-messages.vi";
 
 const generateOtp = (): string =>
   Math.floor(100000 + Math.random() * 900000).toString();
@@ -102,14 +102,14 @@ export const authService = {
       await authRepository.verifyUserByEmail(email);
       return {
         statusCode: 201,
-        message: AuthSuccessVi.REGISTER_DEV_FALLBACK,
+        message: SuccessVi.REGISTER_DEV_FALLBACK,
         data: { user: toAuthUserDto({ ...user, isVerified: true }) },
       };
     }
 
     return {
       statusCode: 201,
-      message: AuthSuccessVi.REGISTER,
+      message: SuccessVi.REGISTER,
       data: { user: toAuthUserDto(user) },
     };
   },
@@ -120,7 +120,7 @@ export const authService = {
     if (!otpRecord) throw new AppError(ErrorVi.OTP_INVALID, 400);
 
     await authRepository.verifyEmailWithOtp(otpRecord.id, email);
-    return { message: AuthSuccessVi.VERIFY_OTP, data: null };
+    return { message: SuccessVi.VERIFY_OTP, data: null };
   },
 
   async login(
@@ -153,7 +153,7 @@ export const authService = {
     });
 
     return {
-      message: AuthSuccessVi.LOGIN,
+      message: SuccessVi.LOGIN,
       data: { accessToken, user: toAuthUserDto(user), refreshToken },
     };
   },
@@ -162,7 +162,7 @@ export const authService = {
     const user = await authRepository.findProfileById(userId);
     if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
     return {
-      message: AuthSuccessVi.PROFILE_RETRIEVED,
+      message: SuccessVi.PROFILE_RETRIEVED,
       data: toAuthUserDto(user),
     };
   },
@@ -174,7 +174,7 @@ export const authService = {
 
     const updated = await authRepository.updateUserProfile(userId, data);
     return {
-      message: AuthSuccessVi.PROFILE_UPDATED,
+      message: SuccessVi.PROFILE_UPDATED,
       data: toAuthUserDto(updated),
     };
   },
@@ -183,14 +183,14 @@ export const authService = {
     const user = await authRepository.findUserById(userId);
     if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
     await authRepository.deactivateUserAndSessions(userId);
-    return { message: AuthSuccessVi.ACCOUNT_DEACTIVATED, data: null };
+    return { message: SuccessVi.ACCOUNT_DEACTIVATED, data: null };
   },
 
   async logout(refreshToken: string | undefined) {
     if (refreshToken) {
       await authRepository.deactivateSessionsByRefreshToken(refreshToken);
     }
-    return { message: AuthSuccessVi.LOGOUT, data: null };
+    return { message: SuccessVi.LOGOUT, data: null };
   },
 
   async refreshToken(refreshToken: string | undefined) {
@@ -213,7 +213,7 @@ export const authService = {
       role: refreshedUser.role,
     });
     await authRepository.touchSessionLastActive(session.id);
-    return { message: AuthSuccessVi.TOKEN_REFRESHED, data: { accessToken } };
+    return { message: SuccessVi.TOKEN_REFRESHED, data: { accessToken } };
   },
 
   async forgotPassword(payload: ForgotPasswordInput) {
@@ -230,7 +230,7 @@ export const authService = {
       await sendOtpEmail(email, otp, "reset");
     }
     return {
-      message: AuthSuccessVi.FORGOT_PASSWORD,
+      message: SuccessVi.FORGOT_PASSWORD,
       data: null,
     };
   },
@@ -253,7 +253,7 @@ export const authService = {
       hashedPassword,
       user.id,
     );
-    return { message: AuthSuccessVi.RESET_PASSWORD, data: null };
+    return { message: SuccessVi.RESET_PASSWORD, data: null };
   },
 
   async changePassword(userId: string, payload: ChangePasswordInput) {
@@ -266,13 +266,13 @@ export const authService = {
 
     const hashedPassword = await bcrypt.hash(newPassword, 12);
     await authRepository.updateUserPassword(user.id, hashedPassword);
-    return { message: AuthSuccessVi.CHANGE_PASSWORD, data: null };
+    return { message: SuccessVi.CHANGE_PASSWORD, data: null };
   },
 
   async getSessions(userId: string) {
     const sessions = await authRepository.listActiveSessions(userId);
     return {
-      message: AuthSuccessVi.SESSIONS_RETRIEVED,
+      message: SuccessVi.SESSIONS_RETRIEVED,
       data: sessions.map(toSessionDto),
     };
   },
@@ -282,6 +282,6 @@ export const authService = {
     if (!session) throw new AppError(ErrorVi.SESSION_NOT_FOUND, 404);
 
     await authRepository.deactivateSession(sessionId);
-    return { message: AuthSuccessVi.SESSION_REVOKED, data: null };
+    return { message: SuccessVi.SESSION_REVOKED, data: null };
   },
 };

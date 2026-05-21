@@ -12,6 +12,7 @@ import { getPaginationParams } from "../common/utils/pagination";
 import { readPathParam } from "../common/utils/request";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { ErrorVi } from "../common/constants/error-messages.vi";
+import { SuccessVi } from "../common/constants/success-messages.vi";
 
 export const getVariants = async (
   req: Request,
@@ -37,7 +38,7 @@ export const getVariants = async (
       prisma.variant.count({ where: { deletedAt: null } }),
     ]);
 
-    paginatedResponse(res, variants, buildPagination(page, limit, total));
+    paginatedResponse(res, variants, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
   } catch (err) {
     next(err);
   }
@@ -62,7 +63,7 @@ export const getDeletedVariants = async (
       prisma.variant.count({ where: { deletedAt: { not: null } } }),
     ]);
 
-    paginatedResponse(res, variants, buildPagination(page, limit, total));
+    paginatedResponse(res, variants, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
   } catch (err) {
     next(err);
   }

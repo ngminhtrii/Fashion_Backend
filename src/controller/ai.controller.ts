@@ -1,59 +1,47 @@
-import { Response } from 'express';
-import { asyncHandler } from '../common/utils/async-handler';
-import { successResponse } from '../common/utils/response';
-import { AuthRequest } from '../middleware/auth.middleware';
-import { aiRecommendationService } from '../service/ai/ai-recommendation.service';
-import { aiChatService } from '../service/ai/ai-chat.service';
-import {
-  recommendationBodySchema,
-  createChatSessionSchema,
-  chatMessageSchema,
-  chatSessionParamsSchema,
-  chatHistoryQuerySchema,
-} from '../middleware/validate/ai.validate';
+import { Response } from "express";
+import { asyncHandler } from "../common/utils/async-handler";
+import { respondSuccess } from "../common/utils/response";
+import { AuthRequest } from "../middleware/auth.middleware";
+import { aiRecommendationService } from "../service/ai/ai-recommendation.service";
+import { aiChatService } from "../service/ai/ai-chat.service";
 
 export const postRecommendations = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
-    const body = recommendationBodySchema.parse(req.body ?? {});
-    const result = await aiRecommendationService.getRecommendations({
-      userId: req.user?.id,
-      productId: body.productId,
-      limit: body.limit,
-    });
-    successResponse(res, result, 'Recommendations generated');
+    const result = await aiRecommendationService.getRecommendationsFromBody(
+      req.body,
+      req.user?.id,
+    );
+    respondSuccess(res, result);
   },
 );
 
 export const postChatSession = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
-    const body = createChatSessionSchema.parse(req.body ?? {});
-    const payload = await aiChatService.createSession(req.user?.id, body.guestId);
-    successResponse(res, payload, 'Chat session created', 201);
+    const result = await aiChatService.createSessionFromBody(
+      req.body,
+      req.user?.id,
+    );
+    respondSuccess(res, result);
   },
 );
 
 export const postChatMessage = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
-    const body = chatMessageSchema.parse(req.body);
-    const result = await aiChatService.sendMessage({
-      sessionId: body.sessionId,
-      message: body.message,
-      userId: req.user?.id,
-      guestId: body.guestId,
-    });
-    successResponse(res, result, 'Reply generated');
+    const result = await aiChatService.sendMessageFromBody(
+      req.body,
+      req.user?.id,
+    );
+    respondSuccess(res, result);
   },
 );
 
 export const getChatMessages = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
-    const { sessionId } = chatSessionParamsSchema.parse(req.params);
-    const query = chatHistoryQuerySchema.parse(req.query);
-    const result = await aiChatService.getSessionMessages(
-      sessionId,
+    const result = await aiChatService.getSessionMessagesFromRequest(
+      req.params,
+      req.query,
       req.user?.id,
-      query.guestId,
     );
-    successResponse(res, result, 'Chat history retrieved');
+    respondSuccess(res, result);
   },
 );

@@ -13,6 +13,7 @@ import { getPaginationParams } from "../common/utils/pagination";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { isAdminRole } from "../common/constants/auth.constants";
 import { ErrorVi } from "../common/constants/error-messages.vi";
+import { SuccessVi } from "../common/constants/success-messages.vi";
 
 /**
  * Lấy danh sách coupon
@@ -49,7 +50,7 @@ export const getCoupons = async (
       prisma.coupon.count({ where }),
     ]);
 
-    paginatedResponse(res, coupons, buildPagination(page, limit, total));
+    paginatedResponse(res, coupons, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
   } catch (err) {
     next(err);
   }
@@ -91,7 +92,7 @@ export const getPublicCoupons = async (
       prisma.coupon.count({ where }),
     ]);
 
-    paginatedResponse(res, coupons, buildPagination(page, limit, total));
+    paginatedResponse(res, coupons, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
   } catch (err) {
     next(err);
   }
@@ -355,7 +356,7 @@ export const getMyCoupons = async (
       prisma.userCoupon.count({ where: { userId: req.user!.id } }),
     ]);
 
-    paginatedResponse(res, userCoupons, buildPagination(page, limit, total));
+    paginatedResponse(res, userCoupons, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
   } catch (err) {
     next(err);
   }

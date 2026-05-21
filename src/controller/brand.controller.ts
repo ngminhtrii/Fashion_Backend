@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import {
-  successResponse,
+  respondSuccess,
   paginatedResponse,
   buildPagination,
 } from "../common/utils/response";
@@ -9,6 +9,7 @@ import { AuthRequest } from "../middleware/auth.middleware";
 import { asyncHandler } from "../common/utils/async-handler";
 import { brandService } from "../service/brand.service";
 import { firstQueryString, readPathParam } from "../common/utils/request";
+import { SuccessVi } from "../common/constants/success-messages.vi";
 
 export const getBrands = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
@@ -21,6 +22,7 @@ export const getBrands = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
+      SuccessVi.LIST_RETRIEVED,
     );
   },
 );
@@ -33,6 +35,7 @@ export const getDeletedBrands = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
+      SuccessVi.LIST_RETRIEVED,
     );
   },
 );
@@ -41,7 +44,7 @@ export const getBrandById = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const brandId = readPathParam(req.params.id, "brand id");
     const result = await brandService.getBrandById(brandId);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -53,7 +56,7 @@ export const createBrand = asyncHandler(
         | (Express.Multer.File & { path: string; filename: string })
         | undefined,
     );
-    successResponse(res, result.data, result.message, result.statusCode ?? 200);
+    respondSuccess(res, result);
   },
 );
 
@@ -67,7 +70,7 @@ export const updateBrand = asyncHandler(
         | (Express.Multer.File & { path: string; filename: string })
         | undefined,
     );
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -75,7 +78,7 @@ export const removeBrandLogo = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const brandId = readPathParam(req.params.id, "brand id");
     const result = await brandService.removeBrandLogo(brandId);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -83,7 +86,7 @@ export const deleteBrand = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const brandId = readPathParam(req.params.id, "brand id");
     const result = await brandService.deleteBrand(brandId, req.user!.id);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -91,7 +94,7 @@ export const restoreBrand = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const brandId = readPathParam(req.params.id, "brand id");
     const result = await brandService.restoreBrand(brandId);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -99,6 +102,6 @@ export const toggleBrandStatus = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const brandId = readPathParam(req.params.id, "brand id");
     const result = await brandService.toggleBrandStatus(brandId, req.body);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );

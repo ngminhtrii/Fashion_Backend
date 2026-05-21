@@ -14,11 +14,13 @@ import {
 } from "../dto/order/order.schemas";
 import {
   successResponse,
+  respondSuccess,
   paginatedResponse,
   buildPagination,
 } from "../common/utils/response";
 import { getPaginationParams } from "../common/utils/pagination";
 import { readPathParam, firstQueryString } from "../common/utils/request";
+import { SuccessVi } from "../common/constants/success-messages.vi";
 
 const resolveClientIp = (req: Request): string => {
   const forwarded = req.headers["x-forwarded-for"];
@@ -28,8 +30,8 @@ const resolveClientIp = (req: Request): string => {
       : Array.isArray(forwarded)
         ? forwarded[0]?.split(",")[0]?.trim()
         : undefined;
-  const rawIp = fromForwarded || req.ip || req.socket.remoteAddress || "127.0.0.1";
-  // VNPay works more reliably with IPv4 literals.
+  const rawIp =
+    fromForwarded || req.ip || req.socket.remoteAddress || "127.0.0.1";
   if (rawIp === "::1" || rawIp === "0:0:0:0:0:0:0:1") return "127.0.0.1";
   if (rawIp.startsWith("::ffff:")) return rawIp.slice(7);
   return rawIp;
@@ -48,7 +50,12 @@ export const getOrders = asyncHandler(
       shippingStatus: firstQueryString(req.query.shippingStatus),
       search: firstQueryString(req.query.search),
     });
-    paginatedResponse(res, orders, buildPagination(page, limit, total));
+    paginatedResponse(
+      res,
+      orders,
+      buildPagination(page, limit, total),
+      SuccessVi.LIST_RETRIEVED,
+    );
   },
 );
 
@@ -84,7 +91,11 @@ export const cancelOrder = asyncHandler(
     if (result.type === "cancelled") {
       successResponse(res, null, "Order cancelled");
     } else {
-      successResponse(res, result.data, "Cancel request submitted", 201);
+      respondSuccess(res, {
+        data: result.data,
+        message: "Cancel request submitted",
+        statusCode: 201,
+      });
     }
   },
 );
@@ -159,7 +170,12 @@ export const getCancelRequests = asyncHandler(
       limit,
       status,
     });
-    paginatedResponse(res, requests, buildPagination(page, limit, total));
+    paginatedResponse(
+      res,
+      requests,
+      buildPagination(page, limit, total),
+      SuccessVi.LIST_RETRIEVED,
+    );
   },
 );
 
@@ -187,4 +203,3 @@ export const repayOrder = asyncHandler(
     successResponse(res, { paymentUrl }, "Payment URL generated");
   },
 );
-

@@ -1,28 +1,32 @@
-import { Response } from 'express';
-import { asyncHandler } from '../common/utils/async-handler';
-import { successResponse, paginatedResponse } from '../common/utils/response';
-import { AuthRequest } from '../middleware/auth.middleware';
-import { blogArticleService } from '../service/blog/blog-article.service';
+import { Response } from "express";
+import { asyncHandler } from "../common/utils/async-handler";
+import {
+  successResponse,
+  respondSuccess,
+  paginatedResponse,
+} from "../common/utils/response";
+import { AuthRequest } from "../middleware/auth.middleware";
+import { blogArticleService } from "../service/blog/blog-article.service";
 import {
   BlogContentType,
   type ArticleStatus,
-} from '../common/constants/blog.enums';
+} from "../common/constants/blog.enums";
 
 export const getFashionNews = asyncHandler(async (req, res: Response) => {
   const limit = Math.min(Number(req.query.limit) || 3, 12);
   const result = await blogArticleService.getHomeNews(limit);
-  successResponse(res, result.data, result.message);
+  respondSuccess(res, result);
 });
 
 export const getPublicArticle = asyncHandler(async (req, res: Response) => {
   const slug = String(req.params.slug);
   const result = await blogArticleService.getPublicBySlug(slug);
-  successResponse(res, result.data, result.message);
+  respondSuccess(res, result);
 });
 
 export const getTrendingKeywords = asyncHandler(async (_req, res: Response) => {
   const result = await blogArticleService.listTrendingKeywords();
-  successResponse(res, result.data, result.message);
+  respondSuccess(res, result);
 });
 
 export const listAdminArticles = asyncHandler(async (req, res: Response) => {
@@ -38,13 +42,16 @@ export const listAdminArticles = asyncHandler(async (req, res: Response) => {
 
 export const getAdminArticle = asyncHandler(async (req, res: Response) => {
   const result = await blogArticleService.getAdminById(String(req.params.id));
-  successResponse(res, result.data, result.message);
+  respondSuccess(res, result);
 });
 
 export const postGenerateArticle = asyncHandler(
   async (req: AuthRequest, res: Response) => {
-    const result = await blogArticleService.generateWithAi(req.body, req.user?.id);
-    successResponse(res, result.data, result.message);
+    const result = await blogArticleService.generateWithAi(
+      req.body,
+      req.user?.id,
+    );
+    respondSuccess(res, result);
   },
 );
 
@@ -59,21 +66,29 @@ export const postCreateDraftFromAi = asyncHandler(
       req.body.generation,
       req.user?.id,
     );
-    successResponse(res, created.data, created.message, 201);
+    respondSuccess(res, created, { statusCode: 201 });
   },
 );
 
 export const postCreateArticle = asyncHandler(
   async (req: AuthRequest, res: Response) => {
-    const result = await blogArticleService.createFromInput(req.body, req.user?.id);
-    successResponse(res, result.data, result.message, 201);
+    const result = await blogArticleService.createFromInput(
+      req.body,
+      req.user?.id,
+    );
+    respondSuccess(res, result, { statusCode: 201 });
   },
 );
 
-export const putUpdateArticle = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const result = await blogArticleService.update(String(req.params.id), req.body);
-  successResponse(res, result.data, result.message);
-});
+export const putUpdateArticle = asyncHandler(
+  async (req: AuthRequest, res: Response) => {
+    const result = await blogArticleService.update(
+      String(req.params.id),
+      req.body,
+    );
+    respondSuccess(res, result);
+  },
+);
 
 export const postRegenerateArticle = asyncHandler(
   async (req: AuthRequest, res: Response) => {
@@ -82,21 +97,23 @@ export const postRegenerateArticle = asyncHandler(
       req.body,
       req.user?.id,
     );
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
-export const deleteArticle = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const result = await blogArticleService.remove(String(req.params.id));
-  successResponse(res, result.data, result.message);
-});
+export const deleteArticle = asyncHandler(
+  async (req: AuthRequest, res: Response) => {
+    const result = await blogArticleService.remove(String(req.params.id));
+    respondSuccess(res, result);
+  },
+);
 
 export const getBlogCategories = asyncHandler(async (_req, res: Response) => {
   const result = await blogArticleService.listCategories();
-  successResponse(res, result.data, result.message);
+  respondSuccess(res, result);
 });
 
 export const getContentTypes = asyncHandler(async (_req, res: Response) => {
   const types = Object.values(BlogContentType);
-  successResponse(res, types, 'Content types');
+  successResponse(res, types, "Content types");
 });

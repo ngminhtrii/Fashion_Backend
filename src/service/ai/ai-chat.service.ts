@@ -4,10 +4,20 @@ import { aiRepository } from "../../repository/ai.repository";
 import { AI_STORE_FAQ } from "../../common/constants/ai-faq";
 import { AppError } from "../../exceptions/app-error";
 import { ErrorVi } from "../../common/constants/error-messages.vi";
+import { SuccessVi } from "../../common/constants/success-messages.vi";
+import {
+  createChatSessionSchema,
+  chatMessageSchema,
+  chatSessionParamsSchema,
+  chatHistoryQuerySchema,
+} from "../../middleware/validate/ai.validate";
 import { intentExtractorService } from "./intent-extractor.service";
 import { productSearchService } from "./product-search.service";
 import { aiResponseService } from "./ai-response.service";
-import { toChatProductCards, toChatProductSummary } from "../../mapper/ai-product.mapper";
+import {
+  toChatProductCards,
+  toChatProductSummary,
+} from "../../mapper/ai-product.mapper";
 import { ExtractedIntent } from "../../types/ai/intent.types";
 
 const CHAT_HISTORY_LIMIT = 12;
@@ -25,6 +35,38 @@ export type ChatReply = {
 };
 
 export const aiChatService = {
+  async createSessionFromBody(body: unknown, userId?: string) {
+    const parsed = createChatSessionSchema.parse(body ?? {});
+    const data = await this.createSession(userId, parsed.guestId);
+    return {
+      data,
+      message: SuccessVi.AI_CHAT_SESSION_CREATED,
+      statusCode: 201,
+    };
+  },
+
+  async sendMessageFromBody(body: unknown, userId?: string) {
+    const parsed = chatMessageSchema.parse(body);
+    const data = await this.sendMessage({
+      sessionId: parsed.sessionId,
+      message: parsed.message,
+      userId,
+      guestId: parsed.guestId,
+    });
+    return { data, message: SuccessVi.AI_CHAT_REPLY_GENERATED };
+  },
+
+  async getSessionMessagesFromRequest(
+    params: unknown,
+    query: unknown,
+    userId?: string,
+  ) {
+    const { sessionId } = chatSessionParamsSchema.parse(params);
+    const { guestId } = chatHistoryQuerySchema.parse(query);
+    const data = await this.getSessionMessages(sessionId, userId, guestId);
+    return { data, message: SuccessVi.AI_CHAT_HISTORY_RETRIEVED };
+  },
+
   async createSession(
     userId?: string,
     guestId?: string,
@@ -152,7 +194,9 @@ export const aiChatService = {
     const parts: string[] = [];
     const metadata: Record<string, unknown> = { intent: intent.intent };
     let products: ChatReply["products"];
-    let searchResult: Awaited<ReturnType<typeof productSearchService.search>> | undefined;
+    let searchResult:
+      | Awaited<ReturnType<typeof productSearchService.search>>
+      | undefined;
     let searchMeta: Record<string, unknown> | undefined;
 
     if (intent.intent === "support") {
@@ -199,6 +243,12 @@ export const aiChatService = {
       }
     }
 
-    return { text: parts.join("\n\n"), metadata, products, searchResult, searchMeta };
+    return {
+      text: parts.join("\n\n"),
+      metadata,
+      products,
+      searchResult,
+      searchMeta,
+    };
   },
 };

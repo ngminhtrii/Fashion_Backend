@@ -1,7 +1,3 @@
-/**
- * Thông báo lỗi API
- * @returns ErrorVi
- */
 export const ErrorVi = {
   VALIDATION: "Dữ liệu không hợp lệ",
   AUTH_REQUIRED: "Yêu cầu đăng nhập",

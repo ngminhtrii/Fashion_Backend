@@ -8,6 +8,7 @@ import { getPaginationParams } from '../common/utils/pagination';
 import { readPathParam } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { ErrorVi } from '../common/constants/error-messages.vi';
+import { SuccessVi } from '../common/constants/success-messages.vi';
 
 const CATEGORY_TYPES = ['clothing', 'footwear', 'headwear', 'bag', 'belt'] as const satisfies readonly PrismaCategoryType[];
 type RouteCategoryType = (typeof CATEGORY_TYPES)[number];
@@ -24,7 +25,7 @@ export const getSizes = async (req: Request, res: Response, next: NextFunction):
       prisma.size.count({ where }),
     ]);
 
-    paginatedResponse(res, sizes, buildPagination(page, limit, total));
+    paginatedResponse(res, sizes, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
   } catch (err) { next(err); }
 };
 
@@ -37,7 +38,7 @@ export const getDeletedSizes = async (req: Request, res: Response, next: NextFun
       prisma.size.count({ where: { deletedAt: { not: null } } }),
     ]);
 
-    paginatedResponse(res, sizes, buildPagination(page, limit, total));
+    paginatedResponse(res, sizes, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
   } catch (err) { next(err); }
 };
 

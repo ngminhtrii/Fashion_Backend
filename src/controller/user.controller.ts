@@ -6,6 +6,7 @@ import { readPathParam } from '../common/utils/request';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { isAdminRole } from '../common/constants/auth.constants';
 import { ErrorVi } from '../common/constants/error-messages.vi';
+import { SuccessVi } from '../common/constants/success-messages.vi';
 
 export const getProfile = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
   try {
@@ -209,7 +210,7 @@ export const getMyReviews = async (req: AuthRequest, res: Response, next: NextFu
       prisma.review.count({ where }),
     ]);
 
-    paginatedResponse(res, reviews, buildPagination(page, limit, total), 'Reviews retrieved');
+    paginatedResponse(res, reviews, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
   } catch (err) { next(err); }
 };
 

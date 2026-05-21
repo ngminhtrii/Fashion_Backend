@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import {
-  successResponse,
+  respondSuccess,
   paginatedResponse,
   buildPagination,
 } from "../common/utils/response";
@@ -9,6 +9,7 @@ import { readPathParam, firstQueryString } from "../common/utils/request";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { asyncHandler } from "../common/utils/async-handler";
 import { productService } from "../service/product/product.service";
+import { SuccessVi } from "../common/constants/success-messages.vi";
 
 export const getProducts = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
@@ -18,6 +19,7 @@ export const getProducts = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
+      SuccessVi.LIST_RETRIEVED,
     );
   },
 );
@@ -25,7 +27,7 @@ export const getProducts = asyncHandler(
 export const getStoreStats = asyncHandler(
   async (_req: Request, res: Response): Promise<void> => {
     const result = await productService.getStoreStats();
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -37,6 +39,7 @@ export const getDeletedProducts = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
+      SuccessVi.LIST_RETRIEVED,
     );
   },
 );
@@ -45,7 +48,7 @@ export const getProductById = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
     const result = await productService.getProductById(productId);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -53,7 +56,7 @@ export const getProductBySlug = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const slug = readPathParam(req.params.slug, "slug");
     const result = await productService.getProductBySlug(slug);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -63,7 +66,7 @@ export const createProduct = asyncHandler(
       | (Express.Multer.File & { path: string; filename: string })[]
       | undefined;
     const result = await productService.createProduct(req.body, files);
-    successResponse(res, result.data, result.message, result.statusCode ?? 200);
+    respondSuccess(res, result);
   },
 );
 
@@ -71,7 +74,7 @@ export const updateProduct = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
     const result = await productService.updateProduct(productId, req.body);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -79,7 +82,7 @@ export const deleteProduct = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
     const result = await productService.deleteProduct(productId, req.user!.id);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -87,7 +90,7 @@ export const restoreProduct = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
     const result = await productService.restoreProduct(productId);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -98,7 +101,7 @@ export const toggleProductStatus = asyncHandler(
       productId,
       req.body.isActive,
     );
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -106,7 +109,7 @@ export const refreshProductStockStatus = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
     const result = await productService.refreshProductStockStatus(productId);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -123,6 +126,7 @@ export const getProductReviews = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
+      SuccessVi.LIST_RETRIEVED,
     );
   },
 );
@@ -132,7 +136,7 @@ export const deleteProductImage = asyncHandler(
     const productId = readPathParam(req.params.id, "product id");
     const imageId = readPathParam(req.params.imageId, "image id");
     const result = await productService.deleteProductImage(productId, imageId);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -143,7 +147,7 @@ export const uploadProductImages = asyncHandler(
       | (Express.Multer.File & { path: string; filename: string })[]
       | undefined;
     const result = await productService.uploadProductImages(productId, files);
-    successResponse(res, result.data, result.message, result.statusCode ?? 200);
+    respondSuccess(res, result);
   },
 );
 
@@ -152,7 +156,7 @@ export const setProductMainImage = asyncHandler(
     const productId = readPathParam(req.params.id, "product id");
     const imageId = readPathParam(req.params.imageId, "image id");
     const result = await productService.setProductMainImage(productId, imageId);
-    successResponse(res, result.data, result.message);
+    respondSuccess(res, result);
   },
 );
 
@@ -170,11 +174,15 @@ export const reorderProductImages = asyncHandler(
         id: item._id || item.id || "",
         displayOrder: Number(item.displayOrder),
       }))
-      .filter((item: { id: string; displayOrder: number }) =>
-        item.id && Number.isFinite(item.displayOrder),
+      .filter(
+        (item: { id: string; displayOrder: number }) =>
+          item.id && Number.isFinite(item.displayOrder),
       );
 
-    const result = await productService.reorderProductImages(productId, imageOrders);
-    successResponse(res, result.data, result.message);
+    const result = await productService.reorderProductImages(
+      productId,
+      imageOrders,
+    );
+    respondSuccess(res, result);
   },
 );
