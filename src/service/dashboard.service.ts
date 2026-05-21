@@ -9,9 +9,20 @@ export {
 
 type ReportPeriodType = "week" | "month" | "year";
 
+/**
+ * Tính toán lợi nhuận trên doanh thu
+ * @param revenue Doanh thu
+ * @param profit Lợi nhuận
+ * @returns Số lợi nhuận trên doanh thu
+ */
 export const roundMargin = (revenue: number, profit: number): number =>
   revenue > 0 ? Math.round((profit / revenue) * 10000) / 100 : 0;
 
+/**
+ * Lấy khoảng thời gian báo cáo
+ * @param period Loại báo cáo
+ * @returns Khoảng thời gian báo cáo
+ */
 export const getReportDateRange = (
   period: ReportPeriodType,
 ): { start: Date; end: Date; startDate: string; endDate: string } => {
@@ -39,6 +50,12 @@ export const getReportDateRange = (
   };
 };
 
+/**
+ * Phân tích khoảng thời gian
+ * @param startDate Ngày bắt đầu
+ * @param endDate Ngày kết thúc
+ * @returns Khoảng thời gian
+ */
 export const parseDateRange = (
   startDate?: string,
   endDate?: string,
@@ -61,6 +78,13 @@ export const parseDateRange = (
   };
 };
 
+/**
+ * Xác định khoảng thời gian báo cáo sản phẩm bán chạy
+ * @param reportPeriodType Loại báo cáo
+ * @param startDate Ngày bắt đầu
+ * @param endDate Ngày kết thúc
+ * @returns Khoảng thời gian báo cáo sản phẩm bán chạy
+ */
 export const resolveTopProductsDateRange = (
   reportPeriodType?: string,
   startDate?: string,
@@ -85,6 +109,11 @@ export const resolveTopProductsDateRange = (
   return { ...getReportDateRange(period), reportPeriodType: period };
 };
 
+/**
+ * Định dạng ngày báo cáo
+ * @param reportDate Ngày báo cáo
+ * @returns Ngày báo cáo định dạng
+ */
 const formatReportDate = (reportDate: Date | unknown): string => {
   const reportDateValue =
     reportDate instanceof Date ? reportDate : new Date(String(reportDate));
@@ -93,6 +122,12 @@ const formatReportDate = (reportDate: Date | unknown): string => {
     : reportDateValue.toLocaleDateString("en-CA");
 };
 
+/**
+ * Tính tổng các giá trị
+ * @param items Mảng các giá trị
+ * @param pick Hàm lấy giá trị
+ * @returns Tổng các giá trị
+ */
 const sumBy = <T>(items: T[], pick: (item: T) => number): number =>
   items.reduce((sum, item) => sum + pick(item), 0);
 

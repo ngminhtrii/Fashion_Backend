@@ -5,6 +5,11 @@ import {
 import { ProductSummary, VariantForSummary } from "../../types/product.types";
 
 export const productStockService = {
+  /**
+   * Tính toán tóm tắt biến thể
+   * @param variants Danh sách biến thể
+   * @returns ProductSummary
+   */
   computeVariantSummary(variants: VariantForSummary[]): ProductSummary {
     const activeVariants = variants.filter(
       (variant) => variant.isActive && !variant.deletedAt,

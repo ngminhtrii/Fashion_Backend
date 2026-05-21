@@ -8,11 +8,20 @@ type UploadFile =
   | (Express.Multer.File & { path: string; filename: string })
   | undefined;
 
+/**
+ * Xóa tài sản Cloudinary
+ * @param publicId ID public của tài sản
+ */
 const destroyCloudinaryAsset = async (publicId: string | null | undefined) => {
   if (!publicId) return;
   await cloudinary.uploader.destroy(publicId).catch(() => undefined);
 };
 
+/**
+ * Yêu cầu người dùng có ảnh đại diện
+ * @param userId ID người dùng
+ * @returns Promise<{ id: string; avatarUrl: string | null; avatarPublicId: string | null }>
+ */
 const requireUserWithAvatar = async (userId: string) => {
   const user = await imageRepository.findUserAvatarFields(userId);
   if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);

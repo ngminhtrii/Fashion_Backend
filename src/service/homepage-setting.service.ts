@@ -7,7 +7,6 @@ function asRecord(input: unknown): Record<string, unknown> {
   return {};
 }
 
-/** Đọc field từ body JSON (camelCase hoặc snake_case) — tránh mất sideImageUrl khi merge. */
 function pickStr(
   p: Record<string, unknown>,
   camel: string,
@@ -46,6 +45,10 @@ const toPublic = (row: {
 });
 
 export const homepageSettingService = {
+  /**
+   * Lấy cấu hình trang chủ
+   * @returns Promise<{ data: HomepageSettingDto; message: string }>
+   */
   async getPublic() {
     let row = await homepageSettingRepository.findSingleton();
     if (!row) {
@@ -63,23 +66,63 @@ export const homepageSettingService = {
     return { data: toPublic(row), message: "Homepage settings retrieved" };
   },
 
+  /**
+   * Cập nhật cấu hình trang chủ
+   * @param payload Payload
+   * @returns Promise<{ data: HomepageSettingDto; message: string }>
+   */
   async update(payload: unknown) {
     const p = asRecord(payload);
     const current = await homepageSettingRepository.findSingleton();
     const merged = {
-      heroTitle: pickStr(p, "heroTitle", "hero_title", current?.heroTitle ?? ""),
-      heroSubtitle: pickStr(p, "heroSubtitle", "hero_subtitle", current?.heroSubtitle ?? ""),
-      heroImageUrl: pickStr(p, "heroImageUrl", "hero_image_url", current?.heroImageUrl ?? ""),
-      heroButtonText: pickStr(p, "heroButtonText", "hero_button_text", current?.heroButtonText ?? ""),
+      heroTitle: pickStr(
+        p,
+        "heroTitle",
+        "hero_title",
+        current?.heroTitle ?? "",
+      ),
+      heroSubtitle: pickStr(
+        p,
+        "heroSubtitle",
+        "hero_subtitle",
+        current?.heroSubtitle ?? "",
+      ),
+      heroImageUrl: pickStr(
+        p,
+        "heroImageUrl",
+        "hero_image_url",
+        current?.heroImageUrl ?? "",
+      ),
+      heroButtonText: pickStr(
+        p,
+        "heroButtonText",
+        "hero_button_text",
+        current?.heroButtonText ?? "",
+      ),
       heroButtonLink: pickStr(
         p,
         "heroButtonLink",
         "hero_button_link",
         current?.heroButtonLink ?? "/products",
       ),
-      sideTitle: pickStr(p, "sideTitle", "side_title", current?.sideTitle ?? ""),
-      sideSubtitle: pickStr(p, "sideSubtitle", "side_subtitle", current?.sideSubtitle ?? ""),
-      sideImageUrl: pickStr(p, "sideImageUrl", "side_image_url", current?.sideImageUrl ?? ""),
+      sideTitle: pickStr(
+        p,
+        "sideTitle",
+        "side_title",
+        current?.sideTitle ?? "",
+      ),
+      sideSubtitle: pickStr(
+        p,
+        "sideSubtitle",
+        "side_subtitle",
+        current?.sideSubtitle ?? "",
+      ),
+      sideImageUrl: pickStr(
+        p,
+        "sideImageUrl",
+        "side_image_url",
+        current?.sideImageUrl ?? "",
+      ),
     };
     const row = await homepageSettingRepository.upsertSingleton(merged);
     return { data: toPublic(row), message: "Homepage settings updated" };

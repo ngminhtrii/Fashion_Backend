@@ -13,6 +13,11 @@ import type {
 } from "../dto/size/size.schemas";
 import { sizeRepository } from "../repository/size.repository";
 
+/**
+ * Giải mã và xử lý loại kích thước
+ * @param typeRaw Loại kích thước
+ * @returns Loại kích thước
+ */
 const resolveRouteCategoryType = (typeRaw: string): CategoryType => {
   const decoded = decodeURIComponent(typeRaw);
   const resolved =

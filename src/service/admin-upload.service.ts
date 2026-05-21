@@ -7,6 +7,11 @@ type UploadFile =
   | undefined;
 
 export const adminUploadService = {
+  /**
+   * Tải ảnh banner lên
+   * @param file File
+   * @returns Promise<{ data: { url: string; publicId: string }; message: string; statusCode: number }>
+   */
   uploadBannerImage(file: UploadFile) {
     if (!file?.path) {
       throw new AppError(ErrorVi.NO_FILE_UPLOADED, 400);

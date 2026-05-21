@@ -16,6 +16,12 @@ type UploadFile =
   | undefined;
 
 export const brandService = {
+  /**
+   * Lấy danh sách thương hiệu
+   * @param query Query
+   * @param pagination Pagination
+   * @returns Promise<{ data: BrandDto[]; total: number; message: string }>
+   */
   async getBrands(
     query: { isActive?: string },
     pagination: { skip: number; limit: number },
@@ -38,6 +44,11 @@ export const brandService = {
     };
   },
 
+  /**
+   * Lấy danh sách thương hiệu đã xóa
+   * @param pagination Pagination
+   * @returns Promise<{ data: BrandDto[]; total: number; message: string }>
+   */
   async getDeletedBrands(pagination: { skip: number; limit: number }) {
     const [brands, total] = await brandRepository.listDeleted(
       pagination.skip,
@@ -50,12 +61,23 @@ export const brandService = {
     };
   },
 
+  /**
+   * Lấy thương hiệu theo ID
+   * @param id ID thương hiệu
+   * @returns Promise<{ data: BrandDto; message: string }>
+   */
   async getBrandById(id: string) {
     const brand = await brandRepository.findActiveById(id);
     if (!brand) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
     return { data: toBrandDto(brand), message: SuccessVi.BRAND_RETRIEVED };
   },
 
+  /**
+   * Tạo thương hiệu
+   * @param payload Payload
+   * @param file File
+   * @returns Promise<{ data: BrandDto; message: string; statusCode: number }>
+   */
   async createBrand(payload: CreateBrandDto, file: UploadFile) {
     const { name, description } = payload;
     const slug = await generateUniqueSlug(name, "brand");
@@ -73,6 +95,13 @@ export const brandService = {
     };
   },
 
+  /**
+   * Cập nhật thương hiệu
+   * @param id ID thương hiệu
+   * @param payload Payload
+   * @param file File
+   * @returns Promise<{ data: BrandDto; message: string }>
+   */
   async updateBrand(id: string, payload: UpdateBrandDto, file: UploadFile) {
     const { name, description } = payload;
     const existing = await brandRepository.findActiveById(id);
@@ -104,6 +133,11 @@ export const brandService = {
     return { data: toBrandDto(brand), message: SuccessVi.BRAND_UPDATED };
   },
 
+  /**
+   * Xóa logo thương hiệu
+   * @param id ID thương hiệu
+   * @returns Promise<{ data: BrandDto; message: string }>
+   */
   async removeBrandLogo(id: string) {
     const existing = await brandRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
@@ -123,6 +157,12 @@ export const brandService = {
     return { data: toBrandDto(brand), message: SuccessVi.BRAND_LOGO_REMOVED };
   },
 
+  /**
+   * Xóa thương hiệu
+   * @param id ID thương hiệu
+   * @param deletedById ID người xóa
+   * @returns Promise<{ data: null; message: string }>
+   */
   async deleteBrand(id: string, deletedById: string) {
     const existing = await brandRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
@@ -130,6 +170,11 @@ export const brandService = {
     return { data: null, message: SuccessVi.BRAND_DELETED };
   },
 
+  /**
+   * Khôi phục thương hiệu
+   * @param id ID thương hiệu
+   * @returns Promise<{ data: BrandDto; message: string }>
+   */
   async restoreBrand(id: string) {
     const existing = await brandRepository.findTrashedById(id);
     if (!existing) throw new AppError(ErrorVi.BRAND_NOT_FOUND_TRASH, 404);
@@ -137,6 +182,12 @@ export const brandService = {
     return { data: toBrandDto(brand), message: SuccessVi.BRAND_RESTORED };
   },
 
+  /**
+   * Bật/tắt trạng thái thương hiệu
+   * @param id ID thương hiệu
+   * @param payload Payload
+   * @returns Promise<{ data: BrandDto; message: string }>
+   */
   async toggleBrandStatus(id: string, payload: ToggleBrandStatusDto) {
     const { isActive } = payload;
     const existing = await brandRepository.findActiveById(id);

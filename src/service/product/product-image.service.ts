@@ -9,6 +9,12 @@ type UploadedProductFile = Express.Multer.File & {
 };
 
 export const productImageService = {
+  /**
+   * Tải ảnh sản phẩm
+   * @param productId ID sản phẩm
+   * @param files Files
+   * @returns Promise<void>
+   */
   async uploadProductImages(
     productId: string,
     files?: UploadedProductFile[],
@@ -35,6 +41,12 @@ export const productImageService = {
     );
   },
 
+  /**
+   * Đặt ảnh chính sản phẩm
+   * @param productId ID sản phẩm
+   * @param imageId ID ảnh
+   * @returns Promise<void>
+   */
   async setProductMainImage(productId: string, imageId: string): Promise<void> {
     const product = await productRepository.findActiveById(productId);
     if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
@@ -46,6 +58,12 @@ export const productImageService = {
     await productRepository.setMainImage(imageId);
   },
 
+  /**
+   * Sắp xếp lại ảnh sản phẩm
+   * @param productId ID sản phẩm
+   * @param imageOrders Danh sách thứ tự ảnh
+   * @returns Promise<void>
+   */
   async reorderProductImages(
     productId: string,
     imageOrders: Array<{ id: string; displayOrder: number }>,
@@ -59,6 +77,12 @@ export const productImageService = {
     await productRepository.reorderImages(productId, imageOrders);
   },
 
+  /**
+   * Xóa ảnh sản phẩm
+   * @param productId ID sản phẩm
+   * @param imageId ID ảnh
+   * @returns Promise<void>
+   */
   async deleteProductImage(productId: string, imageId: string): Promise<void> {
     const image = await productRepository.findImageById(productId, imageId);
     if (!image) return;

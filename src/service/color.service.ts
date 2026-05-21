@@ -6,6 +6,11 @@ import { colorRepository } from "../repository/color.repository";
 import { ErrorVi } from "../common/constants/error-messages.vi";
 
 export const colorService = {
+  /**
+   * Lấy danh sách màu sắc
+   * @param pagination Pagination
+   * @returns Promise<{ data: ColorDto[]; total: number; message: string }>
+   */
   async getColors(pagination: { skip: number; limit: number }) {
     const [colors, total] = await colorRepository.listActive(
       pagination.skip,
@@ -14,6 +19,11 @@ export const colorService = {
     return { data: colors.map(toColorDto), total };
   },
 
+  /**
+   * Lấy danh sách màu sắc đã xóa
+   * @param pagination Pagination
+   * @returns Promise<{ data: ColorDto[]; total: number; message: string }>
+   */
   async getDeletedColors(pagination: { skip: number; limit: number }) {
     const [colors, total] = await colorRepository.listDeleted(
       pagination.skip,
@@ -22,12 +32,22 @@ export const colorService = {
     return { data: colors.map(toColorDto), total };
   },
 
+  /**
+   * Lấy màu sắc theo ID
+   * @param id ID màu sắc
+   * @returns Promise<{ data: ColorDto; message: string }>
+   */
   async getColorById(id: string) {
     const color = await colorRepository.findActiveById(id);
     if (!color) throw new AppError(ErrorVi.COLOR_NOT_FOUND, 404);
     return { data: toColorDto(color), message: "Color retrieved" };
   },
 
+  /**
+   * Tạo màu sắc
+   * @param payload Payload
+   * @returns Promise<{ data: ColorDto; message: string; statusCode: number }>
+   */
   async createColor(payload: CreateColorDto) {
     const data = {
       ...payload,
@@ -44,6 +64,12 @@ export const colorService = {
     };
   },
 
+  /**
+   * Cập nhật màu sắc
+   * @param id ID màu sắc
+   * @param payload Payload
+   * @returns Promise<{ data: ColorDto; message: string }>
+   */
   async updateColor(id: string, payload: UpdateColorDto) {
     const existing = await colorRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.COLOR_NOT_FOUND, 404);
@@ -58,6 +84,12 @@ export const colorService = {
     return { data: toColorDto(color), message: "Color updated" };
   },
 
+  /**
+   * Xóa màu sắc
+   * @param id ID màu sắc
+   * @param deletedById ID người xóa
+   * @returns Promise<{ data: null; message: string }>
+   */
   async deleteColor(id: string, deletedById: string) {
     const existing = await colorRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.COLOR_NOT_FOUND, 404);
@@ -65,6 +97,11 @@ export const colorService = {
     return { data: null, message: "Color deleted" };
   },
 
+  /**
+   * Khôi phục màu sắc
+   * @param id ID màu sắc
+   * @returns Promise<{ data: ColorDto; message: string }>
+   */
   async restoreColor(id: string) {
     const existing = await colorRepository.findTrashedById(id);
     if (!existing) throw new AppError(ErrorVi.COLOR_NOT_FOUND_TRASH, 404);

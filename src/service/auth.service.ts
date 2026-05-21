@@ -51,6 +51,11 @@ const detectOsName = (userAgent: string): string => {
 };
 
 export const authService = {
+  /**
+   * Đăng ký tài khoản
+   * @param payload Payload
+   * @returns Promise<{ data: AuthUserDto; message: string; statusCode: number }>
+   */
   async register(payload: RegisterInput) {
     const { name, email, password } = payload;
     const existingUser = await authRepository.findUserByEmail(email);
@@ -114,6 +119,11 @@ export const authService = {
     };
   },
 
+  /**
+   * Xác thực OTP
+   * @param payload Payload
+   * @returns Promise<{ data: null; message: string }>
+   */
   async verifyOtp(payload: VerifyOtpInput) {
     const { email, otp } = payload;
     const otpRecord = await authRepository.findValidEmailVerifyOtp(email, otp);
@@ -123,6 +133,13 @@ export const authService = {
     return { message: SuccessVi.VERIFY_OTP, data: null };
   },
 
+  /**
+   * Đăng nhập
+   * @param payload Payload
+   * @param userAgent User agent
+   * @param ipAddress IP address
+   * @returns Promise<{ data: { accessToken: string; user: AuthUserDto; refreshToken: string }; message: string }>
+   */
   async login(
     payload: LoginInput,
     userAgent: string,
@@ -158,6 +175,11 @@ export const authService = {
     };
   },
 
+  /**
+   * Lấy thông tin người dùng
+   * @param userId User ID
+   * @returns Promise<{ data: AuthUserDto; message: string }>
+   */
   async getMe(userId: string) {
     const user = await authRepository.findProfileById(userId);
     if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
@@ -167,6 +189,12 @@ export const authService = {
     };
   },
 
+  /**
+   * Cập nhật thông tin người dùng
+   * @param userId User ID
+   * @param payload Payload
+   * @returns Promise<{ data: AuthUserDto; message: string }>
+   */
   async updateMe(userId: string, payload: UpdateProfileInput) {
     const data = payload;
     const user = await authRepository.findUserById(userId);
@@ -179,6 +207,11 @@ export const authService = {
     };
   },
 
+  /**
+   * Xóa tài khoản
+   * @param userId User ID
+   * @returns Promise<{ data: null; message: string }>
+   */
   async deleteMe(userId: string) {
     const user = await authRepository.findUserById(userId);
     if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
@@ -186,6 +219,11 @@ export const authService = {
     return { message: SuccessVi.ACCOUNT_DEACTIVATED, data: null };
   },
 
+  /**
+   * Đăng xuất
+   * @param refreshToken Refresh token
+   * @returns Promise<{ data: null; message: string }>
+   */
   async logout(refreshToken: string | undefined) {
     if (refreshToken) {
       await authRepository.deactivateSessionsByRefreshToken(refreshToken);
@@ -193,6 +231,11 @@ export const authService = {
     return { message: SuccessVi.LOGOUT, data: null };
   },
 
+  /**
+   * Làm mới token
+   * @param refreshToken Refresh token
+   * @returns Promise<{ data: { accessToken: string }; message: string }>
+   */
   async refreshToken(refreshToken: string | undefined) {
     if (!refreshToken) throw new AppError(ErrorVi.REFRESH_REQUIRED, 401);
     const decoded = verifyRefreshToken(refreshToken);
@@ -216,6 +259,11 @@ export const authService = {
     return { message: SuccessVi.TOKEN_REFRESHED, data: { accessToken } };
   },
 
+  /**
+   * Quên mật khẩu
+   * @param payload Payload
+   * @returns Promise<{ data: null; message: string }>
+   */
   async forgotPassword(payload: ForgotPasswordInput) {
     const { email } = payload;
     const exists = await authRepository.findUserByEmail(email);
@@ -235,6 +283,11 @@ export const authService = {
     };
   },
 
+  /**
+   * Đặt lại mật khẩu
+   * @param payload Payload
+   * @returns Promise<{ data: null; message: string }>
+   */
   async resetPassword(payload: ResetPasswordInput) {
     const { email, otp, password } = payload;
     const otpRecord = await authRepository.findValidPasswordResetOtp(
@@ -256,6 +309,12 @@ export const authService = {
     return { message: SuccessVi.RESET_PASSWORD, data: null };
   },
 
+  /**
+   * Đổi mật khẩu
+   * @param userId User ID
+   * @param payload Payload
+   * @returns Promise<{ data: null; message: string }>
+   */
   async changePassword(userId: string, payload: ChangePasswordInput) {
     const { currentPassword, newPassword } = payload;
     const user = await authRepository.findUserById(userId);
@@ -269,6 +328,11 @@ export const authService = {
     return { message: SuccessVi.CHANGE_PASSWORD, data: null };
   },
 
+  /**
+   * Lấy danh sách phiên đăng nhập
+   * @param userId User ID
+   * @returns Promise<{ data: SessionDto[]; message: string }>
+   */
   async getSessions(userId: string) {
     const sessions = await authRepository.listActiveSessions(userId);
     return {
@@ -277,6 +341,12 @@ export const authService = {
     };
   },
 
+  /**
+   * Hủy phiên đăng nhập
+   * @param userId User ID
+   * @param sessionId Session ID
+   * @returns Promise<{ data: null; message: string }>
+   */
   async revokeSession(userId: string, sessionId: string) {
     const session = await authRepository.findUserSession(sessionId, userId);
     if (!session) throw new AppError(ErrorVi.SESSION_NOT_FOUND, 404);
