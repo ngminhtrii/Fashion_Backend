@@ -106,7 +106,7 @@ export const userRepository = {
   /**
    * Tìm người dùng theo ID
    * @param id ID người dùng
-   * @returns Promise<User | null>
+   * @returns Người dùng theo ID
    */
   findAuthContext(id: string) {
     return prisma.user.findUnique({
@@ -124,7 +124,7 @@ export const userRepository = {
   /**
    * Tìm người dùng theo ID
    * @param id ID người dùng
-   * @returns Promise<User | null>
+   * @returns Người dùng theo ID
    */
   findProfile(id: string) {
     return prisma.user.findUnique({
@@ -137,7 +137,7 @@ export const userRepository = {
    * Cập nhật người dùng
    * @param id ID người dùng
    * @param data Data
-   * @returns Promise<User>
+   * @returns Người dùng đã cập nhật
    */
   updateProfile(id: string, data: Prisma.UserUpdateInput) {
     return prisma.user.update({
@@ -150,7 +150,7 @@ export const userRepository = {
   /**
    * Lấy danh sách địa chỉ
    * @param userId ID người dùng
-   * @returns Promise<Address[]>
+   * @returns Danh sách địa chỉ
    */
   listAddresses(userId: string) {
     return prisma.address.findMany({
@@ -162,7 +162,7 @@ export const userRepository = {
   /**
    * Xóa địa chỉ mặc định
    * @param userId ID người dùng
-   * @returns Promise<void>
+   * @returns Địa chỉ mặc định đã xóa
    */
   clearDefaultAddresses(userId: string) {
     return prisma.address.updateMany({
@@ -174,7 +174,7 @@ export const userRepository = {
   /**
    * Đếm số lượng địa chỉ
    * @param userId ID người dùng
-   * @returns Promise<number>
+   * @returns Số lượng địa chỉ
    */
   countAddresses(userId: string) {
     return prisma.address.count({ where: { userId } });
@@ -184,7 +184,7 @@ export const userRepository = {
    * Tìm địa chỉ theo ID
    * @param id ID địa chỉ
    * @param userId ID người dùng
-   * @returns Promise<Address | null>
+   * @returns Địa chỉ theo ID
    */
   findAddressById(id: string, userId: string) {
     return prisma.address.findFirst({ where: { id, userId } });
@@ -193,7 +193,7 @@ export const userRepository = {
   /**
    * Tạo địa chỉ
    * @param data Data
-   * @returns Promise<Address>
+   * @returns Địa chỉ đã tạo
    */
   createAddress(data: Prisma.AddressUncheckedCreateInput) {
     return prisma.address.create({ data });
@@ -203,7 +203,7 @@ export const userRepository = {
    * Cập nhật địa chỉ
    * @param id ID địa chỉ
    * @param data Data
-   * @returns Promise<Address>
+   * @returns Địa chỉ đã cập nhật
    */
   updateAddress(id: string, data: Prisma.AddressUpdateInput) {
     return prisma.address.update({ where: { id }, data });
@@ -212,7 +212,7 @@ export const userRepository = {
   /**
    * Xóa địa chỉ
    * @param id ID địa chỉ
-   * @returns Promise<void>
+   * @returns Địa chỉ đã xóa
    */
   deleteAddress(id: string) {
     return prisma.address.delete({ where: { id } });
@@ -221,7 +221,7 @@ export const userRepository = {
   /**
    * Tìm địa chỉ mới nhất
    * @param userId ID người dùng
-   * @returns Promise<Address | null>
+   * @returns Địa chỉ mới nhất
    */
   findLatestAddress(userId: string) {
     return prisma.address.findFirst({
@@ -233,7 +233,7 @@ export const userRepository = {
   /**
    * Lấy danh sách yêu thích
    * @param userId ID người dùng
-   * @returns Promise<Wishlist[]>
+   * @returns Danh sách yêu thích
    */
   listWishlist(userId: string) {
     return prisma.wishlist.findMany({
@@ -246,7 +246,7 @@ export const userRepository = {
   /**
    * Tìm sản phẩm hoạt động
    * @param id ID sản phẩm
-   * @returns Promise<Product | null>
+   * @returns Sản phẩm hoạt động theo ID
    */
   findActiveProduct(id: string) {
     return prisma.product.findFirst({
@@ -258,7 +258,7 @@ export const userRepository = {
    * Tìm yêu thích theo người dùng và sản phẩm
    * @param userId ID người dùng
    * @param productId ID sản phẩm
-   * @returns Promise<Wishlist | null>
+   * @returns Yêu thích theo người dùng và sản phẩm
    */
   findWishlistByUserProduct(userId: string, productId: string) {
     return prisma.wishlist.findUnique({
@@ -269,7 +269,7 @@ export const userRepository = {
   /**
    * Tạo yêu thích
    * @param data Data
-   * @returns Promise<Wishlist>
+   * @returns Yêu thích đã tạo
    */
   createWishlistItem(data: Prisma.WishlistUncheckedCreateInput) {
     return prisma.wishlist.create({ data });
@@ -279,7 +279,7 @@ export const userRepository = {
    * Tìm yêu thích theo ID
    * @param id ID yêu thích
    * @param userId ID người dùng
-   * @returns Promise<Wishlist | null>
+   * @returns Yêu thích theo ID
    */
   findWishlistItem(id: string, userId: string) {
     return prisma.wishlist.findFirst({ where: { id, userId } });
@@ -288,7 +288,7 @@ export const userRepository = {
   /**
    * Xóa yêu thích
    * @param id ID yêu thích
-   * @returns Promise<void>
+   * @returns Yêu thích đã xóa
    */
   deleteWishlistItem(id: string) {
     return prisma.wishlist.delete({ where: { id } });
@@ -299,7 +299,7 @@ export const userRepository = {
    * @param where Where
    * @param skip Skip
    * @param limit Limit
-   * @returns Promise<{ data: Review[]; total: number }>
+   * @returns Danh sách đánh giá của tôi
    */
   listMyReviews(where: Prisma.ReviewWhereInput, skip: number, limit: number) {
     return Promise.all([
@@ -318,7 +318,7 @@ export const userRepository = {
    * Tìm đơn hàng hoàn thành
    * @param orderItemId ID đơn hàng
    * @param userId ID người dùng
-   * @returns Promise<OrderItem | null>
+   * @returns Đơn hàng hoàn thành theo ID đơn hàng và ID người dùng
    */
   findCompletedOrderItem(orderItemId: string, userId: string) {
     return prisma.orderItem.findFirst({
@@ -330,7 +330,7 @@ export const userRepository = {
   /**
    * Tìm đánh giá theo ID đơn hàng
    * @param orderItemId ID đơn hàng
-   * @returns Promise<Review | null>
+   * @returns Đánh giá theo ID đơn hàng
    */
   findReviewByOrderItemId(orderItemId: string) {
     return prisma.review.findUnique({ where: { orderItemId } });
@@ -340,7 +340,7 @@ export const userRepository = {
    * Tìm đánh giá theo ID và ID người dùng
    * @param id ID đánh giá
    * @param userId ID người dùng
-   * @returns Promise<Review | null>
+   * @returns Đánh giá theo ID và ID người dùng
    */
   findUserReview(id: string, userId: string) {
     return prisma.review.findFirst({
@@ -351,7 +351,7 @@ export const userRepository = {
   /**
    * Tìm đánh giá hoạt động
    * @param id ID đánh giá
-   * @returns Promise<Review | null>
+   * @returns Đánh giá hoạt động theo ID
    */
   findActiveReview(id: string) {
     return prisma.review.findFirst({
@@ -363,7 +363,7 @@ export const userRepository = {
    * Tìm đánh giá thích theo ID đánh giá và ID người dùng
    * @param reviewId ID đánh giá
    * @param userId ID người dùng
-   * @returns Promise<ReviewLike | null>
+   * @returns Đánh giá thích theo ID đánh giá và ID người dùng
    */
   findReviewLike(reviewId: string, userId: string) {
     return prisma.reviewLike.findUnique({
@@ -374,7 +374,7 @@ export const userRepository = {
   /**
    * Lấy danh sách đơn hàng có thể đánh giá
    * @param userId ID người dùng
-   * @returns Promise<OrderItem[]>
+   * @returns Danh sách đơn hàng có thể đánh giá
    */
   listReviewableOrderItems(userId: string) {
     return prisma.orderItem.findMany({
@@ -417,7 +417,7 @@ export const userRepository = {
   /**
    * Chạy transaction
    * @param fn Function
-   * @returns Promise<T>
+   * @returns Kết quả của transaction
    */
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
     return prisma.$transaction(fn);
@@ -428,7 +428,7 @@ export const userRepository = {
    * @param tx Transaction client
    * @param data Data
    * @param productId ID sản phẩm
-   * @returns Promise<Review>
+   * @returns Đánh giá đã tạo
    */
   createReviewWithProductStats(
     tx: Prisma.TransactionClient,
@@ -459,7 +459,7 @@ export const userRepository = {
    * @param data Data
    * @param productId ID sản phẩm
    * @param recalcRating Cập nhật thống kê sản phẩm
-   * @returns Promise<Review>
+   * @returns Đánh giá đã cập nhật
    */
   updateReviewWithProductStats(
     tx: Prisma.TransactionClient,
@@ -493,7 +493,7 @@ export const userRepository = {
    * @param id ID đánh giá
    * @param productId ID sản phẩm
    * @param deletedById ID người xóa
-   * @returns Promise<void>
+   * @returns Đánh giá đã xóa
    */
   softDeleteReviewWithProductStats(
     tx: Prisma.TransactionClient,
@@ -526,7 +526,7 @@ export const userRepository = {
    * Xóa đánh giá thích
    * @param reviewId ID đánh giá
    * @param userId ID người dùng
-   * @returns Promise<void>
+   * @returns Đánh giá thích đã xóa
    */
   removeReviewLike(reviewId: string, userId: string) {
     return prisma.$transaction([
@@ -544,7 +544,7 @@ export const userRepository = {
    * Thêm đánh giá thích
    * @param reviewId ID đánh giá
    * @param userId ID người dùng
-   * @returns Promise<void>
+   * @returns Đánh giá thích đã thêm
    */
   addReviewLike(reviewId: string, userId: string) {
     return prisma.$transaction([
@@ -558,7 +558,7 @@ export const userRepository = {
 
   /**
    * Lấy danh sách người dùng (admin)
-   * @returns Promise<User[]>
+   * @returns Danh sách người dùng (admin)
    */
   listAdminUsers() {
     return prisma.user.findMany({
@@ -570,7 +570,7 @@ export const userRepository = {
   /**
    * Tìm người dùng (admin)
    * @param id ID người dùng
-   * @returns Promise<User | null>
+   * @returns Người dùng (admin) theo ID
    */
   findAdminUser(id: string) {
     return prisma.user.findUnique({
@@ -582,7 +582,7 @@ export const userRepository = {
   /**
    * Tìm vai trò người dùng
    * @param id ID người dùng
-   * @returns Promise<User | null>
+   * @returns Vai trò người dùng theo ID
    */
   findUserRole(id: string) {
     return prisma.user.findUnique({
@@ -593,7 +593,7 @@ export const userRepository = {
 
   /**
    * Lấy danh sách phiên đăng nhập
-   * @returns Promise<Session[]>
+   * @returns Danh sách phiên đăng nhập
    */
   listActiveSessions() {
     return prisma.session.findMany({
@@ -614,7 +614,7 @@ export const userRepository = {
    * Khóa / mở khóa người dùng
    * @param userId ID người dùng
    * @param isBlock Khóa
-   * @returns Promise<void>
+   * @returns Người dùng đã khóa / mở khóa
    */
   blockUser(userId: string, isBlock: boolean) {
     return prisma.$transaction([
@@ -639,7 +639,7 @@ export const userRepository = {
   /**
    * Đăng xuất tất cả phiên của người dùng
    * @param userId ID người dùng
-   * @returns Promise<void>
+   * @returns Phiên đăng nhập đã đăng xuất
    */
   logoutUserSessions(userId: string) {
     return prisma.session.updateMany({

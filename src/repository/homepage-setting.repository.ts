@@ -5,7 +5,7 @@ const DEFAULT_ID = "default";
 export const homepageSettingRepository = {
   /**
    * Tìm cấu hình trang chủ singleton
-   * @returns Cấu hình trang chủ | null
+   * @returns Cấu hình trang chủ
    */
   findSingleton() {
     return prisma.homepageSetting.findUnique({ where: { id: DEFAULT_ID } });

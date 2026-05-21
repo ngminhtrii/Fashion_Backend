@@ -22,7 +22,7 @@ export const orderRepository = {
    * @param skip - Số lượng
    * @param limit - Số lượng
    * @param isAdmin - Có phải là admin không
-   * @returns Prisma.Order[]
+   * @returns Danh sách đơn hàng
    */
   findManyOrders(
     where: Prisma.OrderWhereInput,
@@ -57,7 +57,7 @@ export const orderRepository = {
    * Tìm địa chỉ của người dùng
    * @param addressId - ID địa chỉ
    * @param userId - ID người dùng
-   * @returns Prisma.Address | null
+   * @returns Địa chỉ của người dùng
    */
   findAddressForUser(addressId: string, userId: string) {
     return prisma.address.findFirst({ where: { id: addressId, userId } });
@@ -66,7 +66,7 @@ export const orderRepository = {
   /**
    * Tìm giỏ hàng của người dùng
    * @param userId - ID người dùng
-   * @returns Prisma.Cart | null
+   * @returns Giỏ hàng của người dùng
    */
   findCartWithSelectedItems(userId: string) {
     return prisma.cart.findUnique({
@@ -92,7 +92,7 @@ export const orderRepository = {
   /**
    * Tìm đơn hàng đầu tiên
    * @param where - Điều kiện
-   * @returns Prisma.Order | null
+   * @returns Đơn hàng đầu tiên
    */
   findOrderFirst(where: Prisma.OrderWhereInput) {
     return prisma.order.findFirst({ where });
@@ -102,7 +102,7 @@ export const orderRepository = {
    * Tìm đơn hàng theo ID
    * @param where - Điều kiện
    * @param isAdmin - Có phải là admin không
-   * @returns Prisma.Order | null
+   * @returns Đơn hàng đầy đủ
    */
   findOrderByIdForDetail(where: Prisma.OrderWhereInput, isAdmin: boolean) {
     return prisma.order.findFirst({
@@ -134,7 +134,7 @@ export const orderRepository = {
   /**
    * Tìm yêu cầu hủy đơn hàng
    * @param orderId - ID đơn hàng
-   * @returns Prisma.CancelRequest | null
+   * @returns Yêu cầu hủy đơn hàng
    */
   findCancelRequestByOrderId(orderId: string) {
     return prisma.cancelRequest.findUnique({ where: { orderId } });
@@ -143,7 +143,7 @@ export const orderRepository = {
   /**
    * Tìm yêu cầu hủy đơn hàng của người dùng
    * @param userId - ID người dùng
-   * @returns Prisma.CancelRequest[]
+   * @returns Danh sách yêu cầu hủy đơn hàng
    */
   findUserCancelRequests(userId: string) {
     return prisma.cancelRequest.findMany({
@@ -165,7 +165,7 @@ export const orderRepository = {
   /**
    * Tìm đơn hàng theo ID
    * @param id - ID đơn hàng
-   * @returns Prisma.Order | null
+   * @returns Đơn hàng theo ID
    */
   findOrderById(id: string) {
     return prisma.order.findUnique({ where: { id } });
@@ -176,7 +176,7 @@ export const orderRepository = {
    * @param where - Điều kiện
    * @param skip - Số lượng
    * @param limit - Số lượng
-   * @returns Prisma.CancelRequest[]
+   * @returns Danh sách yêu cầu hủy đơn hàng
    */
   findManyCancelRequests(
     where: Prisma.CancelRequestWhereInput,
@@ -226,7 +226,7 @@ export const orderRepository = {
   /**
    * Tìm yêu cầu hủy đơn hàng theo ID
    * @param id - ID yêu cầu hủy đơn hàng
-   * @returns Prisma.CancelRequest | null
+   * @returns Yêu cầu hủy đơn hàng theo ID
    */
   findCancelRequestById(id: string) {
     return prisma.cancelRequest.findUnique({ where: { id } });
@@ -236,7 +236,7 @@ export const orderRepository = {
    * Tìm đơn hàng có thể hoàn trả
    * @param id - ID đơn hàng
    * @param userId - ID người dùng
-   * @returns Prisma.Order | null
+   * @returns Đơn hàng có thể hoàn trả
    */
   findOrderEligibleForRepay(id: string, userId: string) {
     return prisma.order.findFirst({
@@ -257,7 +257,7 @@ export const orderRepository = {
    * @param tx - Transaction
    * @param variantId - ID biến thể
    * @param sizeId - ID kích thước
-   * @returns Prisma.VariantSize | null
+   * @returns Kích thước biến thể
    */
   findVariantSize(
     tx: Prisma.TransactionClient,
@@ -273,7 +273,7 @@ export const orderRepository = {
    * Tạo đơn hàng trong transaction
    * @param tx - Transaction
    * @param data - Dữ liệu đơn hàng
-   * @returns Prisma.Order
+   * @returns Đơn hàng đã tạo
    */
   createOrderInTransaction(
     tx: Prisma.TransactionClient,
@@ -291,7 +291,7 @@ export const orderRepository = {
    * @param variantId - ID biến thể
    * @param sizeId - ID kích thước
    * @param quantity - Số lượng
-   * @returns Prisma.VariantSize
+   * @returns Kích thước biến thể
    */
   decrementVariantSize(
     tx: Prisma.TransactionClient,
@@ -309,7 +309,7 @@ export const orderRepository = {
    * Tăng số lượng sử dụng coupon
    * @param tx - Transaction
    * @param couponId - ID coupon
-   * @returns Prisma.Coupon
+   * @returns Coupon đã tăng số lượng sử dụng
    */
   incrementCouponUses(tx: Prisma.TransactionClient, couponId: string) {
     return tx.coupon.update({
@@ -323,7 +323,7 @@ export const orderRepository = {
    * @param tx - Transaction
    * @param userId - ID người dùng
    * @param couponId - ID coupon
-   * @returns Prisma.UserCoupon
+   * @returns User coupon đã đánh dấu sử dụng
    */
   markUserCouponUsed(
     tx: Prisma.TransactionClient,
@@ -340,7 +340,7 @@ export const orderRepository = {
    * Xóa các sản phẩm đã chọn trong giỏ hàng
    * @param tx - Transaction
    * @param cartId - ID giỏ hàng
-   * @returns number
+   * @returns Số lượng sản phẩm đã xóa
    */
   deleteSelectedCartItems(tx: Prisma.TransactionClient, cartId: string) {
     return tx.cartItem.deleteMany({ where: { cartId, isSelected: true } });
@@ -350,7 +350,7 @@ export const orderRepository = {
    * Đánh dấu đã trừ tồn kho
    * @param tx - Transaction
    * @param orderId - ID đơn hàng
-   * @returns Prisma.Order
+   * @returns Đơn hàng đã đánh dấu đã trừ tồn kho
    */
   setOrderInventoryDeducted(tx: Prisma.TransactionClient, orderId: string) {
     return tx.order.update({
@@ -362,7 +362,7 @@ export const orderRepository = {
   /**
    * Tìm đơn hàng đầy đủ sau khi tạo
    * @param orderId - ID đơn hàng
-   * @returns Prisma.Order | null
+   * @returns Đơn hàng đầy đủ sau khi tạo
    */
   findOrderFullAfterCreate(orderId: string) {
     return prisma.order.findUnique({
@@ -389,7 +389,7 @@ export const orderRepository = {
    * Tìm các sản phẩm trong đơn hàng
    * @param tx - Transaction
    * @param orderId - ID đơn hàng
-   * @returns Prisma.OrderItem[]
+   * @returns Danh sách sản phẩm trong đơn hàng
    */
   findOrderItems(tx: Prisma.TransactionClient, orderId: string) {
     return tx.orderItem.findMany({ where: { orderId } });
@@ -401,7 +401,7 @@ export const orderRepository = {
    * @param variantId - ID biến thể
    * @param sizeId - ID kích thước
    * @param quantity - Số lượng
-   * @returns Prisma.VariantSize
+   * @returns Kích thước biến thể đã tăng số lượng
    */
   incrementVariantSize(
     tx: Prisma.TransactionClient,
@@ -419,7 +419,7 @@ export const orderRepository = {
    * Giảm số lượng sử dụng coupon
    * @param tx - Transaction
    * @param couponId - ID coupon
-   * @returns Prisma.Coupon
+   * @returns Coupon đã giảm số lượng sử dụng
    */
   decrementCouponUses(tx: Prisma.TransactionClient, couponId: string) {
     return tx.coupon.update({
@@ -433,7 +433,7 @@ export const orderRepository = {
    * @param tx - Transaction
    * @param userId - ID người dùng
    * @param couponId - ID coupon
-   * @returns number
+   * @returns Số lượng user coupon đã đặt lại
    */
   resetUserCouponsForOrder(
     tx: Prisma.TransactionClient,
@@ -451,7 +451,7 @@ export const orderRepository = {
    * @param tx - Transaction
    * @param id - ID đơn hàng
    * @param data - Dữ liệu đơn hàng
-   * @returns Prisma.Order
+   * @returns Đơn hàng đã cập nhật
    */
   updateOrder(
     tx: Prisma.TransactionClient,
@@ -466,7 +466,7 @@ export const orderRepository = {
    * @param orderId - ID đơn hàng
    * @param orderUpdate - Dữ liệu đơn hàng
    * @param history - Lịch sử trạng thái
-   * @returns Promise<[Prisma.Order, Prisma.OrderStatusHistory]>
+   * @returns Đơn hàng và lịch sử trạng thái đã cập nhật
    */
   updateOrderStatusWithHistory(
     orderId: string,
@@ -494,7 +494,7 @@ export const orderRepository = {
    * Tạo lịch sử trạng thái đơn hàng
    * @param tx - Transaction
    * @param data - Dữ liệu lịch sử trạng thái
-   * @returns Prisma.OrderStatusHistory
+   * @returns Lịch sử trạng thái đơn hàng đã tạo
    */
   createOrderStatusHistory(
     tx: Prisma.TransactionClient,
@@ -507,7 +507,7 @@ export const orderRepository = {
    * Tạo yêu cầu hủy đơn hàng
    * @param tx - Transaction
    * @param data - Dữ liệu yêu cầu hủy đơn hàng
-   * @returns Prisma.CancelRequest
+   * @returns Yêu cầu hủy đơn hàng đã tạo
    */
   createCancelRequest(
     tx: Prisma.TransactionClient,
@@ -521,7 +521,7 @@ export const orderRepository = {
    * @param tx - Transaction
    * @param id - ID yêu cầu hủy đơn hàng
    * @param data - Dữ liệu yêu cầu hủy đơn hàng
-   * @returns Prisma.CancelRequest
+   * @returns Yêu cầu hủy đơn hàng đã cập nhật
    */
   updateCancelRequest(
     tx: Prisma.TransactionClient,
@@ -536,7 +536,7 @@ export const orderRepository = {
    * @param orderId - ID đơn hàng
    * @param paymentUpdate - Dữ liệu thanh toán
    * @param historyData - Dữ liệu lưch sử thanh toán
-   * @returns Promise<[Prisma.Order, Prisma.OrderPaymentHistory]>
+   * @returns Đơn hàng và lưch sử thanh toán đã cập nhật
    */
   updateOrderPaymentAndHistory(
     orderId: string,
@@ -553,7 +553,7 @@ export const orderRepository = {
    * Tạo giao dịch thanh toán
    * @param tx - Transaction
    * @param data - Dữ liệu giao dịch thanh toán
-   * @returns Prisma.PaymentTransaction
+   * @returns Giao dịch thanh toán đã tạo
    */
   createPaymentTransaction(
     tx: Prisma.TransactionClient,
@@ -567,7 +567,7 @@ export const orderRepository = {
    * @param tx - Transaction
    * @param id - ID giao dịch thanh toán
    * @param data - Dữ liệu giao dịch thanh toán
-   * @returns Prisma.PaymentTransaction
+   * @returns Giao dịch thanh toán đã cập nhật
    */
   updatePaymentTransaction(
     tx: Prisma.TransactionClient,
@@ -580,7 +580,7 @@ export const orderRepository = {
   /**
    * Tìm giao dịch thanh toán VNPay gần nhất
    * @param orderId - ID đơn hàng
-   * @returns Prisma.PaymentTransaction | null
+   * @returns Giao dịch thanh toán VNPay gần nhất
    */
   findLatestPendingVnpayTransaction(orderId: string) {
     return prisma.paymentTransaction.findFirst({
@@ -592,7 +592,7 @@ export const orderRepository = {
   /**
    * Chạy transaction
    * @param fn Function
-   * @returns T
+   * @returns Kết quả của transaction
    */
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
     return prisma.$transaction(fn);

@@ -8,7 +8,7 @@ import {
 export const dashboardRepository = {
   /**
    * Đếm số lượng sản phẩm
-   * @returns Promise<number>
+   * @returns Số lượng sản phẩm
    */
   countProducts() {
     return prisma.product.count({ where: { deletedAt: null } });
@@ -16,7 +16,7 @@ export const dashboardRepository = {
 
   /**
    * Đếm số lượng người dùng
-   * @returns Promise<number>
+   * @returns Số lượng người dùng
    */
   countUsers() {
     return prisma.user.count({ where: DASHBOARD_USER_FILTER });
@@ -24,7 +24,7 @@ export const dashboardRepository = {
 
   /**
    * Đếm số lượng đơn hàng hoạt động
-   * @returns Promise<number>
+   * @returns Số lượng đơn hàng hoạt động
    */
   countActiveOrders() {
     return prisma.order.count({ where: DASHBOARD_ACTIVE_ORDER_FILTER });
@@ -32,7 +32,7 @@ export const dashboardRepository = {
 
   /**
    * Tính tổng doanh thu
-   * @returns Promise<{ total: bigint }>
+   * @returns Tổng doanh thu
    */
   aggregateRevenue() {
     return prisma.order.aggregate({
@@ -43,7 +43,7 @@ export const dashboardRepository = {
 
   /**
    * Tính tổng chi phí đơn hàng hoàn thành
-   * @returns Promise<{ total: bigint }>
+   * @returns Tổng chi phí đơn hàng hoàn thành
    */
   aggregateCompletedOrderCost() {
     return prisma.$queryRaw<{ total: bigint }[]>`
@@ -59,7 +59,7 @@ export const dashboardRepository = {
    * Lấy dữ liệu doanh thu hàng ngày
    * @param start Ngày bắt đầu
    * @param end Ngày kết thúc
-   * @returns Promise<{ report_date: Date; revenue: bigint; cost: bigint; order_count: bigint }[]>
+   * @returns Danh sách dữ liệu doanh thu hàng ngày
    */
   fetchDailyRevenueRows(start: Date, end: Date) {
     return prisma.$queryRaw<
@@ -105,7 +105,7 @@ export const dashboardRepository = {
   /**
    * Lấy dữ liệu doanh thu hàng tháng
    * @param year Năm
-   * @returns Promise<{ month: number; revenue: bigint; cost: bigint; order_count: bigint }[]>
+   * @returns Danh sách dữ liệu doanh thu hàng tháng
    */
   fetchMonthlyRevenueRows(year: number) {
     return prisma.$queryRaw<
@@ -146,7 +146,7 @@ export const dashboardRepository = {
    * @param start Ngày bắt đầu
    * @param end Ngày kết thúc
    * @param limit Số lượng lấy
-   * @returns Promise<{ productId: string; productName: string; totalQty: bigint; totalRevenue: bigint; totalCost: bigint; productImageUrl: string | null }[]>
+   * @returns Danh sách dữ liệu sản phẩm bán chạy nhất
    */
   fetchTopSellingProductRows(start: Date, end: Date, limit: number) {
     return prisma.$queryRaw<

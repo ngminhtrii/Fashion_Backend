@@ -3,7 +3,6 @@ import { ArticleStatus } from "../common/constants/blog.enums";
 import prisma from "../config/database";
 import type { BlogArticleListQuery } from "../types/blog.types";
 
-/** Shared include for article detail (admin + public slug). */
 const articleInclude = {
   category: true,
   seo: true,

@@ -7,7 +7,7 @@ export const sizeRepository = {
    * @param where Where
    * @param skip Skip
    * @param limit Limit
-   * @returns Promise<{ data: Size[]; total: number }>
+   * @returns Danh sách kích thước hoạt động
    */
   listActive(where: Prisma.SizeWhereInput, skip: number, limit: number) {
     return Promise.all([
@@ -25,7 +25,7 @@ export const sizeRepository = {
    * Lấy danh sách kích thước đã xóa
    * @param skip Skip
    * @param limit Limit
-   * @returns Promise<{ data: Size[]; total: number }>
+   * @returns Danh sách kích thước đã xóa
    */
   listDeleted(skip: number, limit: number) {
     const where: Prisma.SizeWhereInput = { deletedAt: { not: null } };
@@ -43,7 +43,7 @@ export const sizeRepository = {
   /**
    * Tìm kích thước theo loại
    * @param type Loại kích thước
-   * @returns Promise<Size[]>
+   * @returns Danh sách kích thước theo loại
    */
   findByType(type: string) {
     return prisma.size.findMany({
@@ -55,7 +55,7 @@ export const sizeRepository = {
   /**
    * Tìm kích thước theo ID
    * @param id ID kích thước
-   * @returns Promise<Size | null>
+   * @returns Kích thước theo ID
    */
   findActiveById(id: string) {
     return prisma.size.findFirst({
@@ -66,7 +66,7 @@ export const sizeRepository = {
   /**
    * Tìm kích thước đã xóa theo ID
    * @param id ID kích thước
-   * @returns Promise<Size | null>
+   * @returns Kích thước đã xóa theo ID
    */
   findTrashedById(id: string) {
     return prisma.size.findFirst({
@@ -77,7 +77,7 @@ export const sizeRepository = {
   /**
    * Tạo kích thước
    * @param data Data
-   * @returns Promise<Size>
+   * @returns Kích thước đã tạo
    */
   create(data: Prisma.SizeCreateInput) {
     return prisma.size.create({ data });
@@ -87,7 +87,7 @@ export const sizeRepository = {
    * Cập nhật kích thước
    * @param id ID kích thước
    * @param data Data
-   * @returns Promise<Size>
+   * @returns Kích thước đã cập nhật
    */
   update(id: string, data: Prisma.SizeUpdateInput) {
     return prisma.size.update({ where: { id }, data });
@@ -97,7 +97,7 @@ export const sizeRepository = {
    * Xóa kích thước
    * @param id ID kích thước
    * @param deletedById ID người xóa
-   * @returns Promise<Size>
+   * @returns Kích thước đã xóa
    */
   softDelete(id: string, deletedById: string) {
     return prisma.size.update({
@@ -109,7 +109,7 @@ export const sizeRepository = {
   /**
    * Khôi phục kích thước
    * @param id ID kích thước
-   * @returns Promise<Size>
+   * @returns Kích thước đã khôi phục
    */
   restore(id: string) {
     return prisma.size.update({

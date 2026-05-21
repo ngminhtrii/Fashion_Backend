@@ -4,7 +4,7 @@ import prisma from "../config/database";
 /**
  * Điều kiện coupon công khai và hoạt động
  * @param now - Thời gian hiện tại
- * @returns Prisma.CouponWhereInput
+ * @returns Điều kiện coupon công khai và hoạt động
  */
 export const activePublicCouponWhere = (
   now = new Date(),
@@ -21,7 +21,7 @@ export const couponRepository = {
    * @param where - Điều kiện
    * @param skip - Số lượng bỏ qua
    * @param limit - Số lượng lấy
-   * @returns Promise<[Prisma.Coupon[], number]>
+   * @returns Danh sách coupon
    */
   list(where: Prisma.CouponWhereInput, skip: number, limit: number) {
     return Promise.all([
@@ -38,7 +38,7 @@ export const couponRepository = {
   /**
    * Tìm coupon theo ID
    * @param id - ID coupon
-   * @returns Prisma.Coupon | null
+   * @returns Coupon theo ID
    */
   findById(id: string) {
     return prisma.coupon.findUnique({ where: { id } });
@@ -47,7 +47,7 @@ export const couponRepository = {
   /**
    * Tìm coupon theo mã
    * @param code - Mã coupon
-   * @returns Prisma.Coupon | null
+   * @returns Coupon theo mã
    */
   findByCode(code: string) {
     return prisma.coupon.findUnique({ where: { code } });
@@ -57,7 +57,7 @@ export const couponRepository = {
    * Tìm coupon có thể thu thập theo mã
    * @param code - Mã coupon
    * @param now - Thời gian hiện tại
-   * @returns Prisma.Coupon | null
+   * @returns Coupon có thể thu thập theo mã
    */
   findCollectibleByCode(code: string, now = new Date()) {
     return prisma.coupon.findFirst({
@@ -72,7 +72,7 @@ export const couponRepository = {
    * Tìm coupon hoạt động theo mã
    * @param code - Mã coupon
    * @param now - Thời gian hiện tại
-   * @returns Prisma.Coupon | null
+   * @returns Coupon hoạt động theo mã
    */
   findActiveByCode(code: string, now = new Date()) {
     return prisma.coupon.findFirst({
@@ -88,7 +88,7 @@ export const couponRepository = {
   /**
    * Tạo coupon
    * @param data - Dữ liệu coupon
-   * @returns Prisma.Coupon
+   * @returns Coupon đã tạo
    */
   create(data: Prisma.CouponCreateInput) {
     return prisma.coupon.create({ data });
@@ -98,7 +98,7 @@ export const couponRepository = {
    * Cập nhật coupon
    * @param id - ID coupon
    * @param data - Dữ liệu coupon
-   * @returns Prisma.Coupon
+   * @returns Coupon đã cập nhật
    */
   update(id: string, data: Prisma.CouponUpdateInput) {
     return prisma.coupon.update({ where: { id }, data });
@@ -108,7 +108,7 @@ export const couponRepository = {
    * Tìm coupon của người dùng
    * @param userId - ID người dùng
    * @param couponId - ID coupon
-   * @returns Prisma.UserCoupon | null
+   * @returns User coupon đã tìm thấy
    */
   findUserCoupon(userId: string, couponId: string) {
     return prisma.userCoupon.findUnique({
@@ -121,7 +121,7 @@ export const couponRepository = {
    * @param tx Transaction
    * @param userId - ID người dùng
    * @param couponId - ID coupon
-   * @returns Prisma.UserCoupon | null
+   * @returns User coupon đã tìm thấy trong transaction
    */
   findUserCouponTx(
     tx: Prisma.TransactionClient,
@@ -137,7 +137,7 @@ export const couponRepository = {
    * Tạo coupon của người dùng
    * @param userId - ID người dùng
    * @param couponId - ID coupon
-   * @returns Prisma.UserCoupon
+   * @returns User coupon đã tạo
    */
   createUserCoupon(userId: string, couponId: string) {
     return prisma.userCoupon.create({
@@ -151,7 +151,7 @@ export const couponRepository = {
    * @param userId - ID người dùng
    * @param skip - Số lượng bỏ qua
    * @param limit - Số lượng lấy
-   * @returns Promise<[Prisma.UserCoupon[], number]>
+   * @returns Danh sách user coupon
    */
   listUserCoupons(userId: string, skip: number, limit: number) {
     return Promise.all([

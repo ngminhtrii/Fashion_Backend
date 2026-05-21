@@ -4,7 +4,7 @@ export const imageRepository = {
   /**
    * Tìm thông tin ảnh đại diện của người dùng
    * @param userId ID người dùng
-   * @returns Promise<{ id: string; avatarUrl: string | null; avatarPublicId: string | null }>
+   * @returns Thông tin ảnh đại diện của người dùng
    */
   findUserAvatarFields(userId: string) {
     return prisma.user.findUnique({
@@ -18,7 +18,7 @@ export const imageRepository = {
    * @param userId ID người dùng
    * @param avatarUrl URL ảnh đại diện
    * @param avatarPublicId ID ảnh đại diện
-   * @returns Promise<{ id: string; avatarUrl: string | null; avatarPublicId: string | null }>
+   * @returns Thông tin ảnh đại diện của người dùng
    */
   updateAvatar(userId: string, avatarUrl: string, avatarPublicId: string) {
     return prisma.user.update({
@@ -30,7 +30,7 @@ export const imageRepository = {
   /**
    * Xóa ảnh đại diện của người dùng
    * @param userId ID người dùng
-   * @returns Promise<{ id: string; avatarUrl: string | null; avatarPublicId: string | null }>
+   * @returns Thông tin ảnh đại diện của người dùng
    */
   clearAvatar(userId: string) {
     return prisma.user.update({
