@@ -2,35 +2,12 @@ import type { CategoryType } from "@prisma/client";
 import { AppError } from "../exceptions/app-error";
 import { ErrorVi } from "../common/constants/error-messages.vi";
 import { SuccessVi } from "../common/constants/success-messages.vi";
-import {
-  SIZE_CATEGORY_TYPES,
-  type SizeCategoryType,
-} from "../common/constants/size.constants";
-import { resolveSizeCategoryType } from "../common/utils/category-type.util";
+import type { SizeCategoryType } from "../common/constants/size.constants";
 import type {
   SizeCreateInput,
   SizeUpdateInput,
 } from "../dto/size/size.schemas";
 import { sizeRepository } from "../repository/size.repository";
-
-/**
- * Giải mã và xử lý loại kích thước
- * @param typeRaw Loại kích thước
- * @returns Loại kích thước
- */
-const resolveRouteCategoryType = (typeRaw: string): CategoryType => {
-  const decoded = decodeURIComponent(typeRaw);
-  const resolved =
-    resolveSizeCategoryType(decoded) ??
-    (SIZE_CATEGORY_TYPES.includes(decoded as SizeCategoryType)
-      ? (decoded as CategoryType)
-      : null);
-
-  if (!resolved) {
-    throw new AppError(ErrorVi.INVALID_CATEGORY_TYPE, 400);
-  }
-  return resolved;
-};
 
 export const sizeService = {
   /**
@@ -88,9 +65,16 @@ export const sizeService = {
    * @returns Promise<{ data: Size[]; message: string }>
    */
   async getSizesByType(typeParam: string) {
-    const type = resolveRouteCategoryType(typeParam);
-    const sizes = await sizeRepository.findByType(type);
-    return { data: sizes, message: SuccessVi.SIZES_BY_TYPE_RETRIEVED };
+    const type = decodeURIComponent(typeParam).trim();
+    if (!type) {
+      throw new AppError(ErrorVi.INVALID_CATEGORY_TYPE, 400);
+    }
+    try {
+      const sizes = await sizeRepository.findByType(type);
+      return { data: sizes, message: SuccessVi.SIZES_BY_TYPE_RETRIEVED };
+    } catch {
+      return { data: [], message: SuccessVi.SIZES_BY_TYPE_RETRIEVED };
+    }
   },
 
   /**

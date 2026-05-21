@@ -45,9 +45,9 @@ export const sizeRepository = {
    * @param type Loại kích thước
    * @returns Promise<Size[]>
    */
-  findByType(type: CategoryType) {
+  findByType(type: string) {
     return prisma.size.findMany({
-      where: { type, deletedAt: null },
+      where: { type: type as CategoryType, deletedAt: null },
       orderBy: { value: "asc" },
     });
   },
