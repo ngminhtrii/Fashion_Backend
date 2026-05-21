@@ -1,13 +1,13 @@
 import type { Prisma } from "@prisma/client";
-import { cloudinary } from "../../config/cloudinary";
-import { AppError } from "../../exceptions/app-error";
-import { ErrorVi } from "../../common/constants/error-messages.vi";
-import { SuccessVi } from "../../common/constants/success-messages.vi";
+import { cloudinary } from "../config/cloudinary";
+import { AppError } from "../exceptions/app-error";
+import { ErrorVi } from "../common/constants/error-messages.vi";
+import { SuccessVi } from "../common/constants/success-messages.vi";
 import type {
   VariantCreateInput,
   VariantUpdateInput,
-} from "../../dto/variant/variant.schemas";
-import { variantRepository } from "../../repository/variant.repository";
+} from "../dto/variant/variant.schemas";
+import { variantRepository } from "../repository/variant.repository";
 
 type UploadFile = Express.Multer.File & { path: string; filename: string };
 

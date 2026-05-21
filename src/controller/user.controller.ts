@@ -9,7 +9,7 @@ import {
 import { getPaginationParams } from "../common/utils/pagination";
 import { readPathParam } from "../common/utils/request";
 import { AuthRequest } from "../middleware/auth.middleware";
-import { userService } from "../service/user/user.service";
+import { userService } from "../service/user.service";
 import {
   updateProfileSchema,
   addressSchema,

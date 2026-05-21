@@ -1,7 +1,7 @@
 import { Response } from "express";
 import { asyncHandler } from "../common/utils/async-handler";
 import { AuthRequest } from "../middleware/auth.middleware";
-import { orderService } from "../service/order/order.service";
+import { orderService } from "../service/order.service";
 import {
   createOrderSchema,
   cancelOrderBodySchema,

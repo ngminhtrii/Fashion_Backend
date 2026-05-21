@@ -1,17 +1,17 @@
 import type { Prisma } from "@prisma/client";
-import { AppError } from "../../exceptions/app-error";
-import { ErrorVi } from "../../common/constants/error-messages.vi";
-import { SuccessVi } from "../../common/constants/success-messages.vi";
+import { AppError } from "../exceptions/app-error";
+import { ErrorVi } from "../common/constants/error-messages.vi";
+import { SuccessVi } from "../common/constants/success-messages.vi";
 import {
   activePublicCouponWhere,
   couponRepository,
-} from "../../repository/coupon.repository";
+} from "../repository/coupon.repository";
 import type {
   CouponCreateInput,
   CouponUpdateInput,
-} from "../../dto/coupon/coupon.schemas";
-import { applyCouponDiscount } from "../order/order-coupon.util";
-import { orderRepository } from "../../repository/order.repository";
+} from "../dto/coupon/coupon.schemas";
+import { applyCouponDiscount } from "../common/utils/coupon-discount.util";
+import { orderRepository } from "../repository/order.repository";
 
 export type ResolvedCoupon = {
   coupon: NonNullable<

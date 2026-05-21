@@ -8,7 +8,7 @@ import {
 import { getPaginationParams } from "../common/utils/pagination";
 import { readPathParam } from "../common/utils/request";
 import { AuthRequest } from "../middleware/auth.middleware";
-import { variantService } from "../service/variant/variant.service";
+import { variantService } from "../service/variant.service";
 import {
   variantCreateSchema,
   variantUpdateSchema,

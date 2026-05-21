@@ -9,7 +9,7 @@ import { getPaginationParams } from "../common/utils/pagination";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { isAdminRole } from "../common/constants/auth.constants";
 import { readPathParam, firstQueryString } from "../common/utils/request";
-import { couponService } from "../service/coupon/coupon.service";
+import { couponService } from "../service/coupon.service";
 import {
   couponCreateSchema,
   couponUpdateSchema,

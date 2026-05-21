@@ -3,7 +3,7 @@ import { asyncHandler } from "../common/utils/async-handler";
 import { respondSuccess } from "../common/utils/response";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { readPathParam } from "../common/utils/request";
-import { cartService } from "../service/cart/cart.service";
+import { cartService } from "../service/cart.service";
 import {
   addCartItemSchema,
   previewOrderSchema,

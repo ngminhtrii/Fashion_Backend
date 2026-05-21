@@ -1,6 +1,6 @@
-import { STOCK_STATUS } from '../../common/constants/product.constants';
-import { ProductListItem } from '../../types/product.types';
-import { productStockService } from '../product/product-stock.service';
+import { STOCK_STATUS } from "../constants/product.constants";
+import { ProductListItem } from "../../types/product.types";
+import { productStockService } from "../../service/product/product-stock.service";
 
 export type CatalogItemForAi = {
   id: string;
@@ -13,7 +13,9 @@ export type CatalogItemForAi = {
   inStock: boolean;
 };
 
-export const toCatalogItems = (products: ProductListItem[]): CatalogItemForAi[] =>
+export const toCatalogItems = (
+  products: ProductListItem[],
+): CatalogItemForAi[] =>
   products.map((p) => {
     const summary = productStockService.computeVariantSummary(p.variants);
     const { min, max } = summary.variantSummary.priceRange;

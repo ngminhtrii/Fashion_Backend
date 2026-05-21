@@ -1,12 +1,9 @@
-import { AppError } from "../../exceptions/app-error";
-import { ErrorVi } from "../../common/constants/error-messages.vi";
-import { SuccessVi } from "../../common/constants/success-messages.vi";
-import { isAdminRole } from "../../common/constants/auth.constants";
-import {
-  toAdminSessionDto,
-  toAdminUserDto,
-} from "../../mapper/user-admin.mapper";
-import { userRepository } from "../../repository/user.repository";
+import { AppError } from "../exceptions/app-error";
+import { ErrorVi } from "../common/constants/error-messages.vi";
+import { SuccessVi } from "../common/constants/success-messages.vi";
+import { isAdminRole } from "../common/constants/auth.constants";
+import { toAdminSessionDto, toAdminUserDto } from "../mapper/user-admin.mapper";
+import { userRepository } from "../repository/user.repository";
 import type {
   AddressInput,
   AddressUpdateInput,
@@ -14,7 +11,7 @@ import type {
   UpdateProfileInput,
   UpdateReviewInput,
   WishlistInput,
-} from "../../dto/user/user.schemas";
+} from "../dto/user/user.schemas";
 
 export const userService = {
   /**

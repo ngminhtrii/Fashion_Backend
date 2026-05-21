@@ -7,7 +7,7 @@ import {
 import {
   fallbackIntentFromMessage,
   normalizeExtractedIntent,
-} from "./intent-normalizer";
+} from "../../common/utils/intent-normalizer.util";
 import { INTENT_EXTRACTION_SYSTEM_PROMPT } from "./prompt/intent-extraction.prompt";
 import { queryNormalizerService } from "./query-normalizer.service";
 

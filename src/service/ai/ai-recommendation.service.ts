@@ -13,7 +13,7 @@ import {
   toCatalogItems,
   sortProductsByIdOrder,
   CatalogItemForAi,
-} from "./ai-catalog.util";
+} from "../../common/utils/ai-catalog.util";
 import { ProductListItem } from "../../types/product.types";
 
 const DEFAULT_LIMIT = 8;

@@ -1,13 +1,13 @@
-import { AppError } from "../../exceptions/app-error";
-import { DEFAULT_SHIPPING_FEE } from "../../common/constants/order.constants";
-import { SuccessVi } from "../../common/constants/success-messages.vi";
+import { AppError } from "../exceptions/app-error";
+import { DEFAULT_SHIPPING_FEE } from "../common/constants/order.constants";
+import { SuccessVi } from "../common/constants/success-messages.vi";
 import type {
   AddCartItemInput,
   PreviewOrderInput,
   UpdateCartItemInput,
-} from "../../dto/cart/cart.schemas";
-import { cartRepository } from "../../repository/cart.repository";
-import { couponService } from "../coupon/coupon.service";
+} from "../dto/cart/cart.schemas";
+import { cartRepository } from "../repository/cart.repository";
+import { couponService } from "./coupon.service";
 
 /**
  * Lấy hoặc tạo giỏ hàng theo userId.
