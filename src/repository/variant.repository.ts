@@ -43,7 +43,7 @@ export const variantRepository = {
    * Lấy danh sách biến thể hoạt động
    * @param skip Skip
    * @param limit Limit
-   * @returns Promise<{ data: Variant[]; total: number }>
+   * @returns Danh sách biến thể hoạt động
    */
   listActive(skip: number, limit: number) {
     const where: Prisma.VariantWhereInput = { deletedAt: null };
@@ -63,7 +63,7 @@ export const variantRepository = {
    * Lấy danh sách biến thể đã xóa
    * @param skip Skip
    * @param limit Limit
-   * @returns Promise<{ data: Variant[]; total: number }>
+   * @returns Danh sách biến thể đã xóa
    */
   listDeleted(skip: number, limit: number) {
     const where: Prisma.VariantWhereInput = { deletedAt: { not: null } };
@@ -82,7 +82,7 @@ export const variantRepository = {
   /**
    * Tìm biến thể hoạt động theo ID
    * @param id ID biến thể
-   * @returns Promise<Variant | null>
+   * @returns Biến thể hoạt động theo ID
    */
   findActiveById(id: string) {
     return prisma.variant.findFirst({
@@ -94,7 +94,7 @@ export const variantRepository = {
   /**
    * Tìm biến thể hoạt động theo ID (không include)
    * @param id ID biến thể
-   * @returns Promise<Variant | null>
+   * @returns Biến thể hoạt động theo ID (không include)
    */
   findActiveByIdPlain(id: string) {
     return prisma.variant.findFirst({
@@ -105,7 +105,7 @@ export const variantRepository = {
   /**
    * Tìm biến thể đã xóa theo ID
    * @param id ID biến thể
-   * @returns Promise<Variant | null>
+   * @returns Biến thể đã xóa theo ID
    */
   findTrashedById(id: string) {
     return prisma.variant.findFirst({
@@ -116,7 +116,7 @@ export const variantRepository = {
   /**
    * Tìm biến thể theo ID sản phẩm
    * @param productId ID sản phẩm
-   * @returns Promise<Variant[]>
+   * @returns Biến thể theo ID sản phẩm
    */
   findByProductId(productId: string) {
     return prisma.variant.findMany({
@@ -128,7 +128,7 @@ export const variantRepository = {
   /**
    * Tìm sản phẩm hoạt động theo ID
    * @param id ID sản phẩm
-   * @returns Promise<Product | null>
+   * @returns Sản phẩm hoạt động theo ID
    */
   findActiveProduct(id: string) {
     return prisma.product.findFirst({
@@ -139,7 +139,7 @@ export const variantRepository = {
   /**
    * Tìm màu sắc hoạt động theo ID
    * @param id ID màu sắc
-   * @returns Promise<Color | null>
+   * @returns Màu sắc hoạt động theo ID
    */
   findActiveColor(id: string) {
     return prisma.color.findFirst({
@@ -150,7 +150,7 @@ export const variantRepository = {
   /**
    * Tạo biến thể
    * @param data Data
-   * @returns Promise<Variant>
+   * @returns Biến thể đã tạo
    */
   create(data: Prisma.VariantUncheckedCreateInput) {
     return prisma.variant.create({
@@ -162,7 +162,7 @@ export const variantRepository = {
   /**
    * Chạy transaction
    * @param fn Function
-   * @returns Promise<T>
+   * @returns Kết quả của transaction
    */
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
     return prisma.$transaction(fn);
@@ -174,7 +174,7 @@ export const variantRepository = {
    * @param id ID biến thể
    * @param variantData Data
    * @param sizes Sizes
-   * @returns Promise<Variant>
+   * @returns Biến thể đã cập nhật
    */
   updateInTransaction(
     tx: Prisma.TransactionClient,
@@ -219,7 +219,7 @@ export const variantRepository = {
    * Xóa biến thể
    * @param id ID biến thể
    * @param deletedById ID người xóa
-   * @returns Promise<Variant>
+   * @returns Biến thể đã xóa mềm
    */
   softDelete(id: string, deletedById: string) {
     return prisma.variant.update({
@@ -231,7 +231,7 @@ export const variantRepository = {
   /**
    * Khôi phục biến thể
    * @param id ID biến thể
-   * @returns Promise<Variant>
+   * @returns Biến thể đã khôi phục
    */
   restore(id: string) {
     return prisma.variant.update({
@@ -244,7 +244,7 @@ export const variantRepository = {
    * Cập nhật trạng thái biến thể
    * @param id ID biến thể
    * @param isActive Trạng thái
-   * @returns Promise<Variant>
+   * @returns Biến thể đã cập nhật trạng thái
    */
   updateStatus(id: string, isActive: boolean) {
     return prisma.variant.update({
@@ -256,7 +256,7 @@ export const variantRepository = {
   /**
    * Tìm max display order ảnh biến thể
    * @param variantId ID biến thể
-   * @returns Promise<VariantImage | null>
+   * @returns Ảnh biến thể đầu tiên
    */
   findMaxImageDisplayOrder(variantId: string) {
     return prisma.variantImage.findFirst({
@@ -268,7 +268,7 @@ export const variantRepository = {
   /**
    * Kiểm tra ảnh chính biến thể
    * @param variantId ID biến thể
-   * @returns Promise<VariantImage | null>
+   * @returns Ảnh chính biến thể
    */
   hasMainImage(variantId: string) {
     return prisma.variantImage.findFirst({
@@ -279,7 +279,7 @@ export const variantRepository = {
   /**
    * Tạo nhiều ảnh biến thể
    * @param data Data
-   * @returns Promise<VariantImage[]>
+   * @returns Ảnh biến thể đã tạo
    */
   createManyImages(data: Prisma.VariantImageCreateManyInput[]) {
     return prisma.variantImage.createMany({ data });
@@ -288,7 +288,7 @@ export const variantRepository = {
   /**
    * Lấy danh sách ảnh biến thể
    * @param variantId ID biến thể
-   * @returns Promise<VariantImage[]>
+   * @returns Danh sách ảnh biến thể
    */
   listImages(variantId: string) {
     return prisma.variantImage.findMany({
@@ -301,7 +301,7 @@ export const variantRepository = {
    * Tìm ảnh biến thể
    * @param variantId ID biến thể
    * @param imageId ID ảnh
-   * @returns Promise<VariantImage | null>
+   * @returns Ảnh biến thể theo ID
    */
   findImage(variantId: string, imageId: string) {
     return prisma.variantImage.findFirst({
@@ -312,7 +312,7 @@ export const variantRepository = {
   /**
    * Tìm ảnh biến thể đầu tiên
    * @param variantId ID biến thể
-   * @returns Promise<VariantImage | null>
+   * @returns Ảnh biến thể đầu tiên
    */
   findFirstImage(variantId: string) {
     return prisma.variantImage.findFirst({
@@ -324,7 +324,7 @@ export const variantRepository = {
   /**
    * Xóa ảnh biến thể
    * @param imageId ID ảnh
-   * @returns Promise<VariantImage>
+   * @returns Ảnh biến thể đã xóa
    */
   deleteImage(imageId: string) {
     return prisma.variantImage.delete({ where: { id: imageId } });
@@ -333,7 +333,7 @@ export const variantRepository = {
   /**
    * Đặt ảnh chính biến thể
    * @param imageId ID ảnh
-   * @returns Promise<VariantImage>
+   * @returns Ảnh biến thể đã đặt chính
    */
   setImageMain(imageId: string) {
     return prisma.variantImage.update({
@@ -345,7 +345,7 @@ export const variantRepository = {
   /**
    * Xóa tất cả ảnh chính biến thể
    * @param variantId ID biến thể
-   * @returns Promise<VariantImage[]>
+   * @returns Ảnh biến thể đã xóa tất cả chính
    */
   clearMainImages(variantId: string) {
     return prisma.variantImage.updateMany({
@@ -358,7 +358,7 @@ export const variantRepository = {
    * Sắp xếp lại ảnh biến thể
    * @param variantId ID biến thể
    * @param imageOrders Danh sách ảnh
-   * @returns Promise<VariantImage[]>
+   * @returns Ảnh biến thể đã sắp xếp lại
    */
   reorderImages(
     variantId: string,
