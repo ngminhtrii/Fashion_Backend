@@ -9,7 +9,6 @@ import { AuthRequest } from "../middleware/auth.middleware";
 import { asyncHandler } from "../common/utils/async-handler";
 import { brandService } from "../service/brand.service";
 import { firstQueryString, readPathParam } from "../common/utils/request";
-import { SuccessVi } from "../common/constants/success-messages.vi";
 
 /**
  * Lấy danh sách thương hiệu
@@ -28,7 +27,7 @@ export const getBrands = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
-      SuccessVi.LIST_RETRIEVED,
+      result.message,
     );
   },
 );
@@ -47,7 +46,7 @@ export const getDeletedBrands = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
-      SuccessVi.LIST_RETRIEVED,
+      result.message,
     );
   },
 );

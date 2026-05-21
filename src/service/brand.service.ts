@@ -9,6 +9,7 @@ import {
 import { toBrandDto } from "../mapper/brand.mapper";
 import { brandRepository } from "../repository/brand.repository";
 import { ErrorVi } from "../common/constants/error-messages.vi";
+import { SuccessVi } from "../common/constants/success-messages.vi";
 
 type UploadFile =
   | (Express.Multer.File & { path: string; filename: string })
@@ -30,7 +31,11 @@ export const brandService = {
       pagination.skip,
       pagination.limit,
     );
-    return { data: brands.map(toBrandDto), total };
+    return {
+      data: brands.map(toBrandDto),
+      total,
+      message: SuccessVi.LIST_RETRIEVED,
+    };
   },
 
   async getDeletedBrands(pagination: { skip: number; limit: number }) {
@@ -38,13 +43,17 @@ export const brandService = {
       pagination.skip,
       pagination.limit,
     );
-    return { data: brands.map(toBrandDto), total };
+    return {
+      data: brands.map(toBrandDto),
+      total,
+      message: SuccessVi.LIST_RETRIEVED,
+    };
   },
 
   async getBrandById(id: string) {
     const brand = await brandRepository.findActiveById(id);
     if (!brand) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
-    return { data: toBrandDto(brand), message: "Brand retrieved" };
+    return { data: toBrandDto(brand), message: SuccessVi.BRAND_RETRIEVED };
   },
 
   async createBrand(payload: CreateBrandDto, file: UploadFile) {
@@ -59,7 +68,7 @@ export const brandService = {
     });
     return {
       data: toBrandDto(brand),
-      message: "Brand created",
+      message: SuccessVi.BRAND_CREATED,
       statusCode: 201,
     };
   },
@@ -92,7 +101,7 @@ export const brandService = {
       logoUrl,
       logoPublicId,
     });
-    return { data: toBrandDto(brand), message: "Brand updated" };
+    return { data: toBrandDto(brand), message: SuccessVi.BRAND_UPDATED };
   },
 
   async removeBrandLogo(id: string) {
@@ -111,21 +120,21 @@ export const brandService = {
       logoUrl: null,
       logoPublicId: null,
     });
-    return { data: toBrandDto(brand), message: "Brand logo removed" };
+    return { data: toBrandDto(brand), message: SuccessVi.BRAND_LOGO_REMOVED };
   },
 
   async deleteBrand(id: string, deletedById: string) {
     const existing = await brandRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
     await brandRepository.softDelete(id, deletedById);
-    return { data: null, message: "Brand deleted" };
+    return { data: null, message: SuccessVi.BRAND_DELETED };
   },
 
   async restoreBrand(id: string) {
     const existing = await brandRepository.findTrashedById(id);
     if (!existing) throw new AppError(ErrorVi.BRAND_NOT_FOUND_TRASH, 404);
     const brand = await brandRepository.restore(id);
-    return { data: toBrandDto(brand), message: "Brand restored" };
+    return { data: toBrandDto(brand), message: SuccessVi.BRAND_RESTORED };
   },
 
   async toggleBrandStatus(id: string, payload: ToggleBrandStatusDto) {
@@ -135,7 +144,9 @@ export const brandService = {
     const brand = await brandRepository.update(id, { isActive });
     return {
       data: toBrandDto(brand),
-      message: `Brand ${isActive ? "activated" : "deactivated"}`,
+      message: isActive
+        ? SuccessVi.BRAND_ACTIVATED
+        : SuccessVi.BRAND_DEACTIVATED,
     };
   },
 };

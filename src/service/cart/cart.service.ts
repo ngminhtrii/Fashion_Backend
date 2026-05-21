@@ -1,5 +1,6 @@
 import { AppError } from "../../exceptions/app-error";
 import { DEFAULT_SHIPPING_FEE } from "../../common/constants/order.constants";
+import { SuccessVi } from "../../common/constants/success-messages.vi";
 import type {
   AddCartItemInput,
   PreviewOrderInput,
@@ -56,7 +57,8 @@ const assertStockAvailable = (available: number, requested: number) => {
 export const cartService = {
   async getCart(userId: string) {
     const cart = await getOrCreateCartRecord(userId);
-    return loadPopulatedCart(cart.id);
+    const data = await loadPopulatedCart(cart.id);
+    return { data, message: SuccessVi.CART_RETRIEVED };
   },
 
   async addItem(userId: string, input: AddCartItemInput) {
@@ -110,7 +112,12 @@ export const cartService = {
       return cartRecord;
     });
 
-    return loadPopulatedCart(cart.id);
+    const data = await loadPopulatedCart(cart.id);
+    return {
+      data,
+      message: SuccessVi.CART_ITEM_ADDED,
+      statusCode: 201,
+    };
   },
 
   async updateItem(userId: string, itemId: string, input: UpdateCartItemInput) {
@@ -135,7 +142,8 @@ export const cartService = {
       await tx.cartItem.update({ where: { id: itemId }, data: { quantity } });
     });
 
-    return loadPopulatedCart(cart.id);
+    const data = await loadPopulatedCart(cart.id);
+    return { data, message: SuccessVi.CART_UPDATED };
   },
 
   async removeItem(userId: string, itemId: string) {
@@ -146,12 +154,14 @@ export const cartService = {
     }
 
     await cartRepository.deleteCartItem(itemId);
-    return loadPopulatedCart(cart.id);
+    const data = await loadPopulatedCart(cart.id);
+    return { data, message: SuccessVi.CART_ITEM_REMOVED };
   },
 
   async clearCart(userId: string) {
     const cart = await requireCartForUser(userId);
     await cartRepository.deleteAllItems(cart.id);
+    return { data: null, message: SuccessVi.CART_CLEARED };
   },
 
   async toggleSelectItem(userId: string, itemId: string, isSelected: boolean) {
@@ -162,11 +172,18 @@ export const cartService = {
     }
 
     await cartRepository.updateCartItemSelection(itemId, isSelected);
+    return { data: null, message: SuccessVi.CART_ITEM_SELECTION_UPDATED };
   },
 
   async selectAllItems(userId: string, isSelected: boolean) {
     const cart = await requireCartForUser(userId);
     await cartRepository.updateAllItemsSelection(cart.id, isSelected);
+    return {
+      data: null,
+      message: isSelected
+        ? SuccessVi.CART_ALL_ITEMS_SELECTED
+        : SuccessVi.CART_ALL_ITEMS_DESELECTED,
+    };
   },
 
   async previewOrder(userId: string, input: PreviewOrderInput) {
@@ -212,12 +229,15 @@ export const cartService = {
     const total = subTotal + shippingFee - discount;
 
     return {
-      items: cart.items,
-      subTotal,
-      shippingFee,
-      discount,
-      total,
-      coupon: couponInfo,
+      data: {
+        items: cart.items,
+        subTotal,
+        shippingFee,
+        discount,
+        total,
+        coupon: couponInfo,
+      },
+      message: SuccessVi.CART_ORDER_PREVIEW,
     };
   },
 };
