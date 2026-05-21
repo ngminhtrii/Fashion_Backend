@@ -23,6 +23,12 @@ const setRefreshTokenCookie = (res: Response, token: string): void => {
   });
 };
 
+/**
+ * Đăng ký tài khoản
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const register = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const result = await authService.register(registerSchema.parse(req.body));
@@ -30,6 +36,12 @@ export const register = asyncHandler(
   },
 );
 
+/**
+ * Xác minh OTP
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const verifyOtp = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const result = await authService.verifyOtp(verifyOtpSchema.parse(req.body));
@@ -37,6 +49,12 @@ export const verifyOtp = asyncHandler(
   },
 );
 
+/**
+ * Đăng nhập
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const login = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const result = await authService.login(
@@ -57,6 +75,12 @@ export const login = asyncHandler(
   },
 );
 
+/**
+ * Lấy thông tin người dùng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getMe = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await authService.getMe(req.user!.id);
@@ -64,6 +88,12 @@ export const getMe = asyncHandler(
   },
 );
 
+/**
+ * Cập nhật thông tin người dùng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const updateMe = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await authService.updateMe(
@@ -74,6 +104,12 @@ export const updateMe = asyncHandler(
   },
 );
 
+/**
+ * Xóa tài khoản người dùng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const deleteMe = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await authService.deleteMe(req.user!.id);
@@ -82,6 +118,12 @@ export const deleteMe = asyncHandler(
   },
 );
 
+/**
+ * Đăng xuất
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const logout = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await authService.logout(req.cookies?.refreshToken);
@@ -90,6 +132,12 @@ export const logout = asyncHandler(
   },
 );
 
+/**
+ * Làm mới token
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const refreshToken = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const result = await authService.refreshToken(req.cookies?.refreshToken);
@@ -97,6 +145,12 @@ export const refreshToken = asyncHandler(
   },
 );
 
+/**
+ * Quên mật khẩu
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const forgotPassword = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const result = await authService.forgotPassword(
@@ -106,6 +160,12 @@ export const forgotPassword = asyncHandler(
   },
 );
 
+/**
+ * Đặt lại mật khẩu
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const resetPassword = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const result = await authService.resetPassword(
@@ -116,6 +176,12 @@ export const resetPassword = asyncHandler(
   },
 );
 
+/**
+ * Đổi mật khẩu
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const changePassword = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await authService.changePassword(
@@ -126,6 +192,12 @@ export const changePassword = asyncHandler(
   },
 );
 
+/**
+ * Lấy danh sách phiên đăng nhập
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getSessions = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await authService.getSessions(req.user!.id);
@@ -133,6 +205,12 @@ export const getSessions = asyncHandler(
   },
 );
 
+/**
+ * Hủy phiên đăng nhập
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const revokeSession = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const sessionId = readPathParam(req.params.id, "session id");

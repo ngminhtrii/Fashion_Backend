@@ -37,6 +37,12 @@ const resolveClientIp = (req: Request): string => {
   return rawIp;
 };
 
+/**
+ * Lấy danh sách đơn hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getOrders = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const { page, limit, skip } = getPaginationParams(req);
@@ -59,6 +65,12 @@ export const getOrders = asyncHandler(
   },
 );
 
+/**
+ * Tạo đơn hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const createOrder = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const body = createOrderSchema.parse(req.body);
@@ -71,6 +83,12 @@ export const createOrder = asyncHandler(
   },
 );
 
+/**
+ * Lấy đơn hàng theo ID
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getOrderById = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const orderId = readPathParam(req.params.id, "order id");
@@ -83,6 +101,12 @@ export const getOrderById = asyncHandler(
   },
 );
 
+/**
+ * Hủy đơn hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const cancelOrder = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "order id");
@@ -100,6 +124,12 @@ export const cancelOrder = asyncHandler(
   },
 );
 
+/**
+ * Lấy danh sách yêu cầu hủy đơn hàng của người dùng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getUserCancelRequests = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const requests = await orderService.listUserCancelRequests(req.user!.id);
@@ -107,6 +137,12 @@ export const getUserCancelRequests = asyncHandler(
   },
 );
 
+/**
+ * Cập nhật trạng thái đơn hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const updateOrderStatus = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "order id");
@@ -116,6 +152,12 @@ export const updateOrderStatus = asyncHandler(
   },
 );
 
+/**
+ * Xác nhận đơn hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const confirmOrder = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "order id");
@@ -125,6 +167,12 @@ export const confirmOrder = asyncHandler(
   },
 );
 
+/**
+ * Cập nhật trạng thái vận chuyển
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const patchShippingStatus = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "order id");
@@ -134,6 +182,12 @@ export const patchShippingStatus = asyncHandler(
   },
 );
 
+/**
+ * Đánh dấu đơn hàng đã giao
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const markDelivered = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "order id");
@@ -143,6 +197,12 @@ export const markDelivered = asyncHandler(
   },
 );
 
+/**
+ * Đánh dấu đơn hàng đã giao thất bại
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const markDeliveryFailed = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "order id");
@@ -152,6 +212,12 @@ export const markDeliveryFailed = asyncHandler(
   },
 );
 
+/**
+ * Hoàn trả đơn hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const refundOrder = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "order id");
@@ -161,6 +227,12 @@ export const refundOrder = asyncHandler(
   },
 );
 
+/**
+ * Lấy danh sách yêu cầu hủy đơn hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getCancelRequests = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const { page, limit, skip } = getPaginationParams(req);
@@ -179,6 +251,12 @@ export const getCancelRequests = asyncHandler(
   },
 );
 
+/**
+ * Xử lý yêu cầu hủy đơn hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const processCancelRequest = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const requestId = readPathParam(req.params.requestId, "request id");
@@ -192,6 +270,12 @@ export const processCancelRequest = asyncHandler(
   },
 );
 
+/**
+ * Hoàn trả đơn hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const repayOrder = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "order id");

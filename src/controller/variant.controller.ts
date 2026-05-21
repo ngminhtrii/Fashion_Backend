@@ -14,6 +14,13 @@ import { AuthRequest } from "../middleware/auth.middleware";
 import { ErrorVi } from "../common/constants/error-messages.vi";
 import { SuccessVi } from "../common/constants/success-messages.vi";
 
+/**
+ * Lấy danh sách sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const getVariants = async (
   req: Request,
   res: Response,
@@ -38,12 +45,24 @@ export const getVariants = async (
       prisma.variant.count({ where: { deletedAt: null } }),
     ]);
 
-    paginatedResponse(res, variants, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
+    paginatedResponse(
+      res,
+      variants,
+      buildPagination(page, limit, total),
+      SuccessVi.LIST_RETRIEVED,
+    );
   } catch (err) {
     next(err);
   }
 };
 
+/**
+ * Lấy danh sách sản phẩm đã xóa
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const getDeletedVariants = async (
   req: Request,
   res: Response,
@@ -63,12 +82,24 @@ export const getDeletedVariants = async (
       prisma.variant.count({ where: { deletedAt: { not: null } } }),
     ]);
 
-    paginatedResponse(res, variants, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
+    paginatedResponse(
+      res,
+      variants,
+      buildPagination(page, limit, total),
+      SuccessVi.LIST_RETRIEVED,
+    );
   } catch (err) {
     next(err);
   }
 };
 
+/**
+ * Lấy thông tin sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const getVariantById = async (
   req: Request,
   res: Response,
@@ -98,6 +129,13 @@ export const getVariantById = async (
   }
 };
 
+/**
+ * Lấy danh sách sản phẩm theo sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const getVariantsByProduct = async (
   req: Request,
   res: Response,
@@ -122,12 +160,20 @@ export const getVariantsByProduct = async (
   }
 };
 
+/**
+ * Schema kích thước sản phẩm
+ * @returns z.ZodObject
+ */
 const variantSizeSchema = z.object({
   sizeId: z.string().min(1),
   quantity: z.number().int().min(0),
   sku: z.string().optional(),
 });
 
+/**
+ * Schema sản phẩm
+ * @returns z.ZodObject
+ */
 const variantSchema = z.object({
   productId: z.string().min(1),
   colorId: z.string().min(1),
@@ -137,6 +183,13 @@ const variantSchema = z.object({
   sizes: z.array(variantSizeSchema).min(1),
 });
 
+/**
+ * Tạo sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const createVariant = async (
   req: AuthRequest,
   res: Response,
@@ -189,6 +242,10 @@ export const createVariant = async (
   }
 };
 
+/**
+ * Schema cập nhật sản phẩm
+ * @returns z.ZodObject
+ */
 const updateVariantSchema = z.object({
   colorId: z.string().min(1).optional(),
   price: z.number().positive().optional(),
@@ -207,6 +264,13 @@ const updateVariantSchema = z.object({
     .optional(),
 });
 
+/**
+ * Cập nhật sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const updateVariant = async (
   req: AuthRequest,
   res: Response,
@@ -260,6 +324,13 @@ export const updateVariant = async (
   }
 };
 
+/**
+ * Xóa sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const deleteVariant = async (
   req: AuthRequest,
   res: Response,
@@ -285,6 +356,13 @@ export const deleteVariant = async (
   }
 };
 
+/**
+ * Khôi phục sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const restoreVariant = async (
   req: AuthRequest,
   res: Response,
@@ -310,6 +388,13 @@ export const restoreVariant = async (
   }
 };
 
+/**
+ * Bật/tắt trạng thái sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const toggleVariantStatus = async (
   req: AuthRequest,
   res: Response,
@@ -341,6 +426,13 @@ export const toggleVariantStatus = async (
   }
 };
 
+/**
+ * Tải ảnh sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const uploadVariantImages = async (
   req: AuthRequest,
   res: Response,
@@ -396,6 +488,13 @@ export const uploadVariantImages = async (
   }
 };
 
+/**
+ * Xóa ảnh sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const deleteVariantImage = async (
   req: AuthRequest,
   res: Response,
@@ -434,6 +533,13 @@ export const deleteVariantImage = async (
   }
 };
 
+/**
+ * Cập nhật ảnh chính sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const setVariantMainImage = async (
   req: AuthRequest,
   res: Response,
@@ -481,6 +587,13 @@ export const setVariantMainImage = async (
   }
 };
 
+/**
+ * Sắp xếp lại ảnh sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
 export const reorderVariantImages = async (
   req: AuthRequest,
   res: Response,

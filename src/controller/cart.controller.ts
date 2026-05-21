@@ -13,7 +13,10 @@ import {
 } from "../dto/cart/cart.schemas";
 
 /**
- * Controller để lấy giỏ hàng
+ * Lấy giỏ hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
  */
 export const getCart = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
@@ -23,7 +26,10 @@ export const getCart = asyncHandler(
 );
 
 /**
- * Controller để thêm sản phẩm vào giỏ hàng
+ * Thêm sản phẩm vào giỏ hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
  */
 export const addItem = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
@@ -34,7 +40,10 @@ export const addItem = asyncHandler(
 );
 
 /**
- * Controller để cập nhật số lượng sản phẩm trong giỏ hàng
+ * Cập nhật số lượng sản phẩm trong giỏ hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
  */
 export const updateItem = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
@@ -46,7 +55,10 @@ export const updateItem = asyncHandler(
 );
 
 /**
- * Controller để xóa sản phẩm khỏi giỏ hàng
+ * Xóa sản phẩm khỏi giỏ hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
  */
 export const removeItem = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
@@ -57,7 +69,10 @@ export const removeItem = asyncHandler(
 );
 
 /**
- * Controller để xóa toàn bộ giỏ hàng
+ * Xóa toàn bộ giỏ hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
  */
 export const clearCart = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
@@ -67,7 +82,10 @@ export const clearCart = asyncHandler(
 );
 
 /**
- * Controller để chọn/bỏ chọn sản phẩm trong giỏ hàng
+ * Chọn/bỏ chọn sản phẩm trong giỏ hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
  */
 export const toggleSelectItem = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
@@ -79,7 +97,10 @@ export const toggleSelectItem = asyncHandler(
 );
 
 /**
- * Controller để chọn tất cả sản phẩm trong giỏ hàng
+ * Chọn tất cả sản phẩm trong giỏ hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
  */
 export const selectAllItems = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
@@ -93,6 +114,12 @@ export const selectAllItems = asyncHandler(
   },
 );
 
+/**
+ * Xem trước đơn hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const previewOrder = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const body = previewOrderSchema.parse(req.body);

@@ -50,7 +50,12 @@ export const getCoupons = async (
       prisma.coupon.count({ where }),
     ]);
 
-    paginatedResponse(res, coupons, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
+    paginatedResponse(
+      res,
+      coupons,
+      buildPagination(page, limit, total),
+      SuccessVi.LIST_RETRIEVED,
+    );
   } catch (err) {
     next(err);
   }
@@ -92,7 +97,12 @@ export const getPublicCoupons = async (
       prisma.coupon.count({ where }),
     ]);
 
-    paginatedResponse(res, coupons, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
+    paginatedResponse(
+      res,
+      coupons,
+      buildPagination(page, limit, total),
+      SuccessVi.LIST_RETRIEVED,
+    );
   } catch (err) {
     next(err);
   }
@@ -356,7 +366,12 @@ export const getMyCoupons = async (
       prisma.userCoupon.count({ where: { userId: req.user!.id } }),
     ]);
 
-    paginatedResponse(res, userCoupons, buildPagination(page, limit, total), SuccessVi.LIST_RETRIEVED);
+    paginatedResponse(
+      res,
+      userCoupons,
+      buildPagination(page, limit, total),
+      SuccessVi.LIST_RETRIEVED,
+    );
   } catch (err) {
     next(err);
   }

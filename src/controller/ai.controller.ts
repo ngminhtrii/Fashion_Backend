@@ -5,6 +5,12 @@ import { AuthRequest } from "../middleware/auth.middleware";
 import { aiRecommendationService } from "../service/ai/ai-recommendation.service";
 import { aiChatService } from "../service/ai/ai-chat.service";
 
+/**
+ * Tạo gợi ý sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const postRecommendations = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await aiRecommendationService.getRecommendationsFromBody(
@@ -15,6 +21,12 @@ export const postRecommendations = asyncHandler(
   },
 );
 
+/**
+ * Tạo phiên chat
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const postChatSession = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await aiChatService.createSessionFromBody(
@@ -25,6 +37,12 @@ export const postChatSession = asyncHandler(
   },
 );
 
+/**
+ * Gửi tin nhắn chat
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const postChatMessage = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await aiChatService.sendMessageFromBody(
@@ -35,6 +53,12 @@ export const postChatMessage = asyncHandler(
   },
 );
 
+/**
+ * Lấy lịch sử chat
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getChatMessages = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await aiChatService.getSessionMessagesFromRequest(

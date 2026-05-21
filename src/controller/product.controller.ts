@@ -11,6 +11,12 @@ import { asyncHandler } from "../common/utils/async-handler";
 import { productService } from "../service/product/product.service";
 import { SuccessVi } from "../common/constants/success-messages.vi";
 
+/**
+ * Lấy danh sách sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getProducts = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const { page, limit, skip } = getPaginationParams(req);
@@ -24,6 +30,12 @@ export const getProducts = asyncHandler(
   },
 );
 
+/**
+ * Lấy thống kê cửa hàng
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getStoreStats = asyncHandler(
   async (_req: Request, res: Response): Promise<void> => {
     const result = await productService.getStoreStats();
@@ -31,6 +43,12 @@ export const getStoreStats = asyncHandler(
   },
 );
 
+/**
+ * Lấy danh sách sản phẩm đã xóa
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getDeletedProducts = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const { page, limit, skip } = getPaginationParams(req);
@@ -44,6 +62,12 @@ export const getDeletedProducts = asyncHandler(
   },
 );
 
+/**
+ * Lấy sản phẩm theo ID
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getProductById = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
@@ -52,6 +76,12 @@ export const getProductById = asyncHandler(
   },
 );
 
+/**
+ * Lấy sản phẩm theo slug
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getProductBySlug = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const slug = readPathParam(req.params.slug, "slug");
@@ -60,6 +90,12 @@ export const getProductBySlug = asyncHandler(
   },
 );
 
+/**
+ * Tạo sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const createProduct = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const files = req.files as
@@ -70,6 +106,12 @@ export const createProduct = asyncHandler(
   },
 );
 
+/**
+ * Cập nhật sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const updateProduct = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
@@ -78,6 +120,12 @@ export const updateProduct = asyncHandler(
   },
 );
 
+/**
+ * Xóa sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const deleteProduct = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
@@ -86,6 +134,12 @@ export const deleteProduct = asyncHandler(
   },
 );
 
+/**
+ * Khôi phục sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const restoreProduct = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
@@ -94,6 +148,12 @@ export const restoreProduct = asyncHandler(
   },
 );
 
+/**
+ * Bật/tắt trạng thái sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const toggleProductStatus = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
@@ -105,6 +165,12 @@ export const toggleProductStatus = asyncHandler(
   },
 );
 
+/**
+ * Cập nhật trạng thái kho hàng sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const refreshProductStockStatus = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
@@ -113,6 +179,12 @@ export const refreshProductStockStatus = asyncHandler(
   },
 );
 
+/**
+ * Lấy đánh giá sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getProductReviews = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
@@ -131,6 +203,12 @@ export const getProductReviews = asyncHandler(
   },
 );
 
+/**
+ * Xóa ảnh sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const deleteProductImage = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
@@ -140,6 +218,12 @@ export const deleteProductImage = asyncHandler(
   },
 );
 
+/**
+ * Tải ảnh sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const uploadProductImages = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
@@ -151,6 +235,12 @@ export const uploadProductImages = asyncHandler(
   },
 );
 
+/**
+ * Cập nhật ảnh chính sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const setProductMainImage = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
@@ -160,6 +250,12 @@ export const setProductMainImage = asyncHandler(
   },
 );
 
+/**
+ * Sắp xếp lại ảnh sản phẩm
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const reorderProductImages = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");

@@ -1,6 +1,6 @@
-import { Request, Response, NextFunction } from 'express';
-import prisma from '../config/database';
-import { successResponse } from '../common/utils/response';
+import { Request, Response, NextFunction } from "express";
+import prisma from "../config/database";
+import { successResponse } from "../common/utils/response";
 import {
   DASHBOARD_ACTIVE_ORDER_FILTER,
   DASHBOARD_REVENUE_ORDER_FILTER,
@@ -8,8 +8,15 @@ import {
   parseDateRange,
   resolveTopProductsDateRange,
   roundMargin,
-} from '../service/dashboard.service';
+} from "../service/dashboard.service";
 
+/**
+ * Gửi dữ liệu dashboard
+ * @param res - Response
+ * @param payload - Dữ liệu dashboard
+ * @param message - Thông báo
+ * @returns void
+ */
 const sendDashboardPayload = (
   res: Response,
   payload: Record<string, unknown>,
@@ -21,48 +28,73 @@ const sendDashboardPayload = (
     ...payload,
   });
 
-export const getOverview = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+/**
+ * Lấy tổng quan dashboard
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
+export const getOverview = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
-    const [
-      totalProducts,
-      totalUsers,
-      totalOrders,
-      revenueData,
-      costData,
-    ] = await Promise.all([
-      prisma.product.count({ where: { deletedAt: null } }),
-      prisma.user.count({ where: DASHBOARD_USER_FILTER }),
-      prisma.order.count({ where: DASHBOARD_ACTIVE_ORDER_FILTER }),
-      prisma.order.aggregate({
-        where: DASHBOARD_REVENUE_ORDER_FILTER,
-        _sum: { totalAfterDiscountAndShipping: true },
-      }),
-      prisma.$queryRaw<{ total: bigint }[]>`
+    const [totalProducts, totalUsers, totalOrders, revenueData, costData] =
+      await Promise.all([
+        prisma.product.count({ where: { deletedAt: null } }),
+        prisma.user.count({ where: DASHBOARD_USER_FILTER }),
+        prisma.order.count({ where: DASHBOARD_ACTIVE_ORDER_FILTER }),
+        prisma.order.aggregate({
+          where: DASHBOARD_REVENUE_ORDER_FILTER,
+          _sum: { totalAfterDiscountAndShipping: true },
+        }),
+        prisma.$queryRaw<{ total: bigint }[]>`
         SELECT COALESCE(SUM(oi.quantity * v.cost_price), 0) AS total
         FROM "order_item" oi
         JOIN "variant" v ON oi.variant_id = v.variant_id
         JOIN "order" o ON oi.order_id = o.order_id
         WHERE o.status = 'completed'
       `,
-    ]);
+      ]);
 
-    const totalRevenue = Number(revenueData._sum.totalAfterDiscountAndShipping || 0);
+    const totalRevenue = Number(
+      revenueData._sum.totalAfterDiscountAndShipping || 0,
+    );
     const totalCost = Number(costData[0]?.total || 0);
     const totalProfit = totalRevenue - totalCost;
 
-    successResponse(res, {
-      totalProducts,
-      totalUsers,
-      totalOrders,
-      totalRevenue,
-      totalCost,
-      totalProfit,
-      profitMargin: roundMargin(totalRevenue, totalProfit),
-    }, 'Overview retrieved');
-  } catch (err) { next(err); }
+    successResponse(
+      res,
+      {
+        totalProducts,
+        totalUsers,
+        totalOrders,
+        totalRevenue,
+        totalCost,
+        totalProfit,
+        profitMargin: roundMargin(totalRevenue, totalProfit),
+      },
+      "Overview retrieved",
+    );
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const getDailyRevenue = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+/**
+ * Lấy doanh thu hàng ngày
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
+export const getDailyRevenue = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
     const { start, end, startDate, endDate } = parseDateRange(
       req.query.startDate as string | undefined,
@@ -70,7 +102,12 @@ export const getDailyRevenue = async (req: Request, res: Response, next: NextFun
     );
 
     const rows = await prisma.$queryRaw<
-      { report_date: Date; revenue: bigint; cost: bigint; order_count: bigint }[]
+      {
+        report_date: Date;
+        revenue: bigint;
+        cost: bigint;
+        order_count: bigint;
+      }[]
     >`
       SELECT
         d.report_date,
@@ -130,23 +167,41 @@ export const getDailyRevenue = async (req: Request, res: Response, next: NextFun
     const totalProfit = totalRevenue - totalCost;
     const totalOrders = data.reduce((sum, item) => sum + item.orderCount, 0);
 
-    sendDashboardPayload(res, {
-      data,
-      summary: {
-        totalRevenue,
-        totalCost,
-        totalProfit,
-        totalOrders,
-        profitMargin: roundMargin(totalRevenue, totalProfit),
-        reportingDateRange: { startDate, endDate },
+    sendDashboardPayload(
+      res,
+      {
+        data,
+        summary: {
+          totalRevenue,
+          totalCost,
+          totalProfit,
+          totalOrders,
+          profitMargin: roundMargin(totalRevenue, totalProfit),
+          reportingDateRange: { startDate, endDate },
+        },
       },
-    }, 'Daily revenue retrieved');
-  } catch (err) { next(err); }
+      "Daily revenue retrieved",
+    );
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const getMonthlyRevenue = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+/**
+ * Lấy doanh thu hàng tháng
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
+export const getMonthlyRevenue = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
-    const year = parseInt(req.query.year as string, 10) || new Date().getFullYear();
+    const year =
+      parseInt(req.query.year as string, 10) || new Date().getFullYear();
 
     const rows = await prisma.$queryRaw<
       { month: number; revenue: bigint; cost: bigint; order_count: bigint }[]
@@ -197,33 +252,60 @@ export const getMonthlyRevenue = async (req: Request, res: Response, next: NextF
       };
     });
 
-    const totalYearlyRevenue = data.reduce((sum, item) => sum + item.revenue, 0);
+    const totalYearlyRevenue = data.reduce(
+      (sum, item) => sum + item.revenue,
+      0,
+    );
     const totalYearlyCost = data.reduce((sum, item) => sum + item.cost, 0);
     const totalYearlyProfit = totalYearlyRevenue - totalYearlyCost;
-    const totalYearlyOrders = data.reduce((sum, item) => sum + item.orderCount, 0);
+    const totalYearlyOrders = data.reduce(
+      (sum, item) => sum + item.orderCount,
+      0,
+    );
 
-    sendDashboardPayload(res, {
-      data,
-      year,
-      summary: {
-        totalYearlyRevenue,
-        totalYearlyCost,
-        totalYearlyProfit,
-        totalYearlyOrders,
-        yearlyProfitMargin: roundMargin(totalYearlyRevenue, totalYearlyProfit),
+    sendDashboardPayload(
+      res,
+      {
+        data,
+        year,
+        summary: {
+          totalYearlyRevenue,
+          totalYearlyCost,
+          totalYearlyProfit,
+          totalYearlyOrders,
+          yearlyProfitMargin: roundMargin(
+            totalYearlyRevenue,
+            totalYearlyProfit,
+          ),
+        },
       },
-    }, 'Monthly revenue retrieved');
-  } catch (err) { next(err); }
+      "Monthly revenue retrieved",
+    );
+  } catch (err) {
+    next(err);
+  }
 };
 
-export const getTopSellingProducts = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+/**
+ * Lấy sản phẩm bán chạy nhất
+ * @param req - Request
+ * @param res - Response
+ * @param next - Next function
+ * @returns void
+ */
+export const getTopSellingProducts = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
   try {
     const limit = parseInt(req.query.limit as string, 10) || 10;
-    const { start, end, startDate, endDate, reportPeriodType } = resolveTopProductsDateRange(
-      req.query.reportPeriodType as string | undefined,
-      req.query.startDate as string | undefined,
-      req.query.endDate as string | undefined,
-    );
+    const { start, end, startDate, endDate, reportPeriodType } =
+      resolveTopProductsDateRange(
+        req.query.reportPeriodType as string | undefined,
+        req.query.startDate as string | undefined,
+        req.query.endDate as string | undefined,
+      );
 
     const rows = await prisma.$queryRaw<
       {
@@ -260,7 +342,10 @@ export const getTopSellingProducts = async (req: Request, res: Response, next: N
       LIMIT ${limit}
     `;
 
-    const totalQuantity = rows.reduce((sum, row) => sum + Number(row.totalQty), 0);
+    const totalQuantity = rows.reduce(
+      (sum, row) => sum + Number(row.totalQty),
+      0,
+    );
 
     const data = rows.map((row) => {
       const totalRevenue = Number(row.totalRevenue);
@@ -275,7 +360,7 @@ export const getTopSellingProducts = async (req: Request, res: Response, next: N
         totalRevenue,
         totalCost,
         totalProfit,
-        productImageUrl: row.productImageUrl || '',
+        productImageUrl: row.productImageUrl || "",
         quantitySharePercent:
           totalQuantity > 0
             ? Math.round((totalQty / totalQuantity) * 10000) / 100
@@ -284,21 +369,30 @@ export const getTopSellingProducts = async (req: Request, res: Response, next: N
       };
     });
 
-    const aggregateRevenue = data.reduce((sum, item) => sum + item.totalRevenue, 0);
+    const aggregateRevenue = data.reduce(
+      (sum, item) => sum + item.totalRevenue,
+      0,
+    );
     const aggregateCost = data.reduce((sum, item) => sum + item.totalCost, 0);
     const aggregateProfit = aggregateRevenue - aggregateCost;
 
-    sendDashboardPayload(res, {
-      data,
-      reportPeriodType,
-      summary: {
-        totalQuantity,
-        totalRevenue: aggregateRevenue,
-        totalCost: aggregateCost,
-        totalProfit: aggregateProfit,
-        profitMargin: roundMargin(aggregateRevenue, aggregateProfit),
-        reportingDateRange: { startDate, endDate },
+    sendDashboardPayload(
+      res,
+      {
+        data,
+        reportPeriodType,
+        summary: {
+          totalQuantity,
+          totalRevenue: aggregateRevenue,
+          totalCost: aggregateCost,
+          totalProfit: aggregateProfit,
+          profitMargin: roundMargin(aggregateRevenue, aggregateProfit),
+          reportingDateRange: { startDate, endDate },
+        },
       },
-    }, 'Top selling products retrieved');
-  } catch (err) { next(err); }
+      "Top selling products retrieved",
+    );
+  } catch (err) {
+    next(err);
+  }
 };

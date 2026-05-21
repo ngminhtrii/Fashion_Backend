@@ -12,23 +12,47 @@ import {
   type ArticleStatus,
 } from "../common/constants/blog.enums";
 
+/**
+ * Lấy tin tức thời trang
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getFashionNews = asyncHandler(async (req, res: Response) => {
   const limit = Math.min(Number(req.query.limit) || 3, 12);
   const result = await blogArticleService.getHomeNews(limit);
   respondSuccess(res, result);
 });
 
+/**
+ * Lấy tin tức công khai
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getPublicArticle = asyncHandler(async (req, res: Response) => {
   const slug = String(req.params.slug);
   const result = await blogArticleService.getPublicBySlug(slug);
   respondSuccess(res, result);
 });
 
+/**
+ * Lấy từ khóa trending
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getTrendingKeywords = asyncHandler(async (_req, res: Response) => {
   const result = await blogArticleService.listTrendingKeywords();
   respondSuccess(res, result);
 });
 
+/**
+ * Lấy danh sách bài viết admin
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const listAdminArticles = asyncHandler(async (req, res: Response) => {
   const result = await blogArticleService.listAdmin({
     page: Number(req.query.page) || 1,
@@ -40,11 +64,23 @@ export const listAdminArticles = asyncHandler(async (req, res: Response) => {
   paginatedResponse(res, result.data, result.pagination!, result.message);
 });
 
+/**
+ * Lấy bài viết admin
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getAdminArticle = asyncHandler(async (req, res: Response) => {
   const result = await blogArticleService.getAdminById(String(req.params.id));
   respondSuccess(res, result);
 });
 
+/**
+ * Tạo bài viết từ AI
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const postGenerateArticle = asyncHandler(
   async (req: AuthRequest, res: Response) => {
     const result = await blogArticleService.generateWithAi(
@@ -55,6 +91,12 @@ export const postGenerateArticle = asyncHandler(
   },
 );
 
+/**
+ * Tạo bản nháp từ AI
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const postCreateDraftFromAi = asyncHandler(
   async (req: AuthRequest, res: Response) => {
     const generated = await blogArticleService.generateWithAi(
@@ -70,6 +112,12 @@ export const postCreateDraftFromAi = asyncHandler(
   },
 );
 
+/**
+ * Tạo bài viết
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const postCreateArticle = asyncHandler(
   async (req: AuthRequest, res: Response) => {
     const result = await blogArticleService.createFromInput(
@@ -80,6 +128,12 @@ export const postCreateArticle = asyncHandler(
   },
 );
 
+/**
+ * Cập nhật bài viết
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const putUpdateArticle = asyncHandler(
   async (req: AuthRequest, res: Response) => {
     const result = await blogArticleService.update(
@@ -90,6 +144,12 @@ export const putUpdateArticle = asyncHandler(
   },
 );
 
+/**
+ * Tạo lại bài viết
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const postRegenerateArticle = asyncHandler(
   async (req: AuthRequest, res: Response) => {
     const result = await blogArticleService.regenerate(
@@ -101,6 +161,12 @@ export const postRegenerateArticle = asyncHandler(
   },
 );
 
+/**
+ * Xóa bài viết
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const deleteArticle = asyncHandler(
   async (req: AuthRequest, res: Response) => {
     const result = await blogArticleService.remove(String(req.params.id));
@@ -108,11 +174,23 @@ export const deleteArticle = asyncHandler(
   },
 );
 
+/**
+ * Lấy danh sách danh mục bài viết
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getBlogCategories = asyncHandler(async (_req, res: Response) => {
   const result = await blogArticleService.listCategories();
   respondSuccess(res, result);
 });
 
+/**
+ * Lấy danh sách loại nội dung
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
 export const getContentTypes = asyncHandler(async (_req, res: Response) => {
   const types = Object.values(BlogContentType);
   successResponse(res, types, "Content types");
