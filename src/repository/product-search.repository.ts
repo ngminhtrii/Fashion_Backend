@@ -1,24 +1,31 @@
-import { Prisma } from '@prisma/client';
-import prisma from '../config/database';
+import { Prisma } from "@prisma/client";
+import prisma from "../config/database";
 import {
   CHAT_PRODUCT_SELECT,
   ChatProductRow,
   ProductSearchFilters,
   ProductSearchHit,
-} from '../types/ai/product-search.types';
+} from "../types/ai/product-search.types";
 import {
   computeMetadataOverlapScore,
   isFullTextQueryValid,
   mergeSearchScores,
   sanitizeFullTextQuery,
-} from '../common/utils/product-fulltext.util';
+} from "../common/utils/product-fulltext.util";
 
 const BASE_WHERE: Prisma.ProductWhereInput = {
   deletedAt: null,
   isActive: true,
 };
 
-const buildMetadataWhere = (filters: ProductSearchFilters): Prisma.ProductWhereInput => {
+/**
+ * Xây dựng điều kiện tìm kiếm theo metadata
+ * @param filters Thông tin tìm kiếm
+ * @returns Điều kiện tìm kiếm
+ */
+const buildMetadataWhere = (
+  filters: ProductSearchFilters,
+): Prisma.ProductWhereInput => {
   const and: Prisma.ProductWhereInput[] = [];
 
   if (filters.categoryId) {
@@ -27,7 +34,7 @@ const buildMetadataWhere = (filters: ProductSearchFilters): Prisma.ProductWhereI
 
   if (filters.gender) {
     and.push({
-      OR: [{ gender: filters.gender }, { gender: 'unisex' }, { gender: null }],
+      OR: [{ gender: filters.gender }, { gender: "unisex" }, { gender: null }],
     });
   }
 
@@ -50,6 +57,12 @@ const buildMetadataWhere = (filters: ProductSearchFilters): Prisma.ProductWhereI
   return and.length ? { AND: and } : {};
 };
 
+/**
+ * Tính điểm số cho metadata
+ * @param row Dữ liệu sản phẩm
+ * @param filters Thông tin tìm kiếm
+ * @returns Điểm số
+ */
 const scoreMetadata = (
   row: ChatProductRow & {
     gender: string | null;
@@ -63,7 +76,10 @@ const scoreMetadata = (
 ): number => {
   let score = 0;
   if (filters.categoryId) score += 1;
-  if (filters.gender && (row.gender === filters.gender || row.gender === 'unisex')) {
+  if (
+    filters.gender &&
+    (row.gender === filters.gender || row.gender === "unisex")
+  ) {
     score += 0.5;
   }
   score += computeMetadataOverlapScore(row.styles, filters.styles);
@@ -74,24 +90,38 @@ const scoreMetadata = (
   return score;
 };
 
+/**
+ * Dữ liệu FTS
+ */
 type FtsRow = {
   product_id: string;
   rank: number;
 };
 
 export const productSearchRepository = {
+  /**
+   * Giải quyết ID danh mục theo slug
+   * @param slug Slug danh mục
+   * @returns ID danh mục
+   */
   async resolveCategoryIdBySlug(slug: string): Promise<string | undefined> {
     const category = await prisma.category.findFirst({
       where: {
         deletedAt: null,
         isActive: true,
-        OR: [{ slug }, { slug: { contains: slug, mode: 'insensitive' } }],
+        OR: [{ slug }, { slug: { contains: slug, mode: "insensitive" } }],
       },
       select: { id: true },
     });
     return category?.id;
   },
 
+  /**
+   * Tìm kiếm sản phẩm theo metadata
+   * @param filters Thông tin tìm kiếm
+   * @param limit Số lượng sản phẩm
+   * @returns Danh sách sản phẩm
+   */
   async searchByMetadata(
     filters: ProductSearchFilters,
     limit: number,
@@ -110,7 +140,7 @@ export const productSearchRepository = {
     const rows = await prisma.product.findMany({
       where: { ...BASE_WHERE, ...buildMetadataWhere(filters) },
       take: Math.min(limit * 3, 60),
-      orderBy: [{ rating: 'desc' }, { numReviews: 'desc' }],
+      orderBy: [{ rating: "desc" }, { numReviews: "desc" }],
       select: {
         ...CHAT_PRODUCT_SELECT,
         gender: true,
@@ -126,7 +156,11 @@ export const productSearchRepository = {
       .map((row) => {
         const metadataScore = scoreMetadata(row, filters);
         const textScore = 0;
-        const totalScore = mergeSearchScores(metadataScore, textScore, row.rating);
+        const totalScore = mergeSearchScores(
+          metadataScore,
+          textScore,
+          row.rating,
+        );
         return {
           ...row,
           metadataScore,
@@ -139,6 +173,13 @@ export const productSearchRepository = {
       .slice(0, limit);
   },
 
+  /**
+   * Tìm kiếm sản phẩm theo full text
+   * @param keywords Từ khóa tìm kiếm
+   * @param limit Số lượng sản phẩm
+   * @param excludeIds ID sản phẩm loại trừ
+   * @returns Danh sách sản phẩm
+   */
   async searchByFullText(
     keywords: string,
     limit: number,
@@ -209,7 +250,16 @@ export const productSearchRepository = {
       .filter((p): p is ProductSearchHit => p !== null);
   },
 
-  async searchByTermMatch(keywords: string, limit: number): Promise<ProductSearchHit[]> {
+  /**
+   * Tìm kiếm sản phẩm theo term match
+   * @param keywords Từ khóa tìm kiếm
+   * @param limit Số lượng sản phẩm
+   * @returns Danh sách sản phẩm
+   */
+  async searchByTermMatch(
+    keywords: string,
+    limit: number,
+  ): Promise<ProductSearchHit[]> {
     const terms = sanitizeFullTextQuery(keywords)
       .split(/\s+/)
       .filter((t) => t.length >= 2);
@@ -220,13 +270,13 @@ export const productSearchRepository = {
         ...BASE_WHERE,
         AND: terms.map((term) => ({
           OR: [
-            { name: { contains: term, mode: 'insensitive' as const } },
-            { description: { contains: term, mode: 'insensitive' as const } },
+            { name: { contains: term, mode: "insensitive" as const } },
+            { description: { contains: term, mode: "insensitive" as const } },
           ],
         })),
       },
       take: limit,
-      orderBy: [{ rating: 'desc' }, { numReviews: 'desc' }],
+      orderBy: [{ rating: "desc" }, { numReviews: "desc" }],
       select: CHAT_PRODUCT_SELECT,
     });
 
@@ -238,6 +288,13 @@ export const productSearchRepository = {
     }));
   },
 
+  /**
+   * Gộp kết quả tìm kiếm
+   * @param metadataHits Danh sách sản phẩm theo metadata
+   * @param textHits Danh sách sản phẩm theo full text
+   * @param limit Số lượng sản phẩm
+   * @returns Danh sách sản phẩm
+   */
   mergeRankedResults(
     metadataHits: ProductSearchHit[],
     textHits: ProductSearchHit[],
@@ -257,7 +314,11 @@ export const productSearchRepository = {
         merged.set(hit.id, {
           ...existing,
           textScore,
-          totalScore: mergeSearchScores(metadataScore, textScore, existing.rating),
+          totalScore: mergeSearchScores(
+            metadataScore,
+            textScore,
+            existing.rating,
+          ),
         });
       } else {
         merged.set(hit.id, { ...hit });

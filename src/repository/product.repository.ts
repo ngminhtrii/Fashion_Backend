@@ -41,9 +41,9 @@ type ProductImageCreateData = {
 
 export const productRepository = {
   /**
-   * Find a product by its ID
-   * @param id - The ID of the product to find
-   * @returns The product detail
+   * Tìm sản phẩm theo ID
+   * @param id ID sản phẩm
+   * @returns Chi tiết sản phẩm
    */
   findById(id: string): Promise<ProductDetail | null> {
     return prisma.product.findFirst({
@@ -53,9 +53,9 @@ export const productRepository = {
   },
 
   /**
-   * Find a product by its slug
-   * @param slug - The slug of the product to find
-   * @returns The product detail
+   * Tìm sản phẩm theo slug
+   * @param slug Slug sản phẩm
+   * @returns Chi tiết sản phẩm
    */
   findBySlug(slug: string): Promise<ProductDetail | null> {
     return prisma.product.findFirst({
@@ -65,9 +65,9 @@ export const productRepository = {
   },
 
   /**
-   * Find a product by its ID for stock summary
-   * @param id - The ID of the product to find
-   * @returns The product stock detail
+   * Tìm sản phẩm theo ID để tổng hợp tồn kho
+   * @param id ID sản phẩm
+   * @returns Chi tiết tồn kho sản phẩm
    */
   findByIdForStockSummary(id: string): Promise<ProductStockDetail | null> {
     return prisma.product.findFirst({
@@ -77,11 +77,11 @@ export const productRepository = {
   },
 
   /**
-   * Find many products
-   * @param where - The where clause
-   * @param pagination - The pagination
-   * @param orderBy - The order by clause
-   * @returns The products
+   * Tìm nhiều sản phẩm
+   * @param where Điều kiện tìm kiếm
+   * @param pagination Thông tin phân trang
+   * @param orderBy Thứ tự sắp xếp
+   * @returns Danh sách sản phẩm
    */
   findMany(
     where: Prisma.ProductWhereInput,
@@ -101,9 +101,9 @@ export const productRepository = {
   },
 
   /**
-   * Find deleted products
-   * @param pagination - The pagination
-   * @returns The deleted products
+   * Tìm sản phẩm đã xóa
+   * @param pagination Thông tin phân trang
+   * @returns Danh sách sản phẩm đã xóa
    */
   findDeleted(pagination: ProductPagination) {
     return Promise.all([
@@ -119,27 +119,27 @@ export const productRepository = {
   },
 
   /**
-   * Find a category by its ID
-   * @param id - The ID of the category to find
-   * @returns The category
+   * Tìm danh mục theo ID
+   * @param id ID danh mục
+   * @returns Danh mục
    */
   findCategoryById(id: string) {
     return prisma.category.findFirst({ where: { id, deletedAt: null } });
   },
 
   /**
-   * Find a brand by its ID
-   * @param id - The ID of the brand to find
-   * @returns The brand
+   * Tìm thương hiệu theo ID
+   * @param id ID thương hiệu
+   * @returns Thương hiệu
    */
   findBrandById(id: string) {
     return prisma.brand.findFirst({ where: { id, deletedAt: null } });
   },
 
   /**
-   * Create a product
-   * @param data - The data to create the product
-   * @returns The created product
+   * Tạo sản phẩm
+   * @param data Thông tin sản phẩm
+   * @returns Sản phẩm
    */
   create(data: ProductCreateData) {
     return prisma.product.create({
@@ -149,10 +149,10 @@ export const productRepository = {
   },
 
   /**
-   * Update a product by its ID
-   * @param id - The ID of the product to update
-   * @param data - The data to update the product
-   * @returns The updated product
+   * Cập nhật sản phẩm theo ID
+   * @param id ID sản phẩm
+   * @param data Thông tin sản phẩm
+   * @returns Sản phẩm
    */
   updateById(id: string, data: Prisma.ProductUncheckedUpdateInput) {
     return prisma.product.update({
@@ -163,18 +163,18 @@ export const productRepository = {
   },
 
   /**
-   * Find an active product by its ID
-   * @param id - The ID of the product to find
-   * @returns The active product
+   * Tìm sản phẩm hoạt động theo ID
+   * @param id ID sản phẩm
+   * @returns Sản phẩm hoạt động
    */
   findActiveById(id: string) {
     return prisma.product.findFirst({ where: { id, deletedAt: null } });
   },
 
   /**
-   * Find a deleted product by its ID
-   * @param id - The ID of the product to find
-   * @returns The deleted product
+   * Tìm sản phẩm đã xóa theo ID
+   * @param id ID sản phẩm
+   * @returns Sản phẩm đã xóa
    */
   findDeletedById(id: string) {
     return prisma.product.findFirst({
@@ -183,10 +183,10 @@ export const productRepository = {
   },
 
   /**
-   * Soft delete a product
-   * @param id - The ID of the product to soft delete
-   * @param deletedById - The ID of the user who deleted the product
-   * @returns The soft deleted product
+   * Xóa mềm sản phẩm
+   * @param id ID sản phẩm
+   * @param deletedById ID người xóa
+   * @returns Sản phẩm đã xóa mềm
    */
   softDelete(id: string, deletedById: string) {
     return prisma.product.update({
@@ -196,9 +196,9 @@ export const productRepository = {
   },
 
   /**
-   * Restore a product
-   * @param id - The ID of the product to restore
-   * @returns The restored product
+   * Khôi phục sản phẩm
+   * @param id ID sản phẩm
+   * @returns Sản phẩm đã khôi phục
    */
   restore(id: string) {
     return prisma.product.update({
@@ -208,10 +208,10 @@ export const productRepository = {
   },
 
   /**
-   * Update the status of a product
-   * @param id - The ID of the product to update
-   * @param isActive - The new status of the product
-   * @returns The updated product
+   * Cập nhật trạng thái sản phẩm
+   * @param id ID sản phẩm
+   * @param isActive Trạng thái sản phẩm
+   * @returns Sản phẩm đã cập nhật
    */
   updateStatus(id: string, isActive: boolean) {
     return prisma.product.update({
@@ -221,10 +221,10 @@ export const productRepository = {
   },
 
   /**
-   * Find reviews for a product
-   * @param where - The where clause
-   * @param pagination - The pagination
-   * @returns The reviews
+   * Tìm đánh giá sản phẩm
+   * @param where Điều kiện tìm kiếm
+   * @param pagination Thông tin phân trang
+   * @returns Danh sách đánh giá
    */
   findReviews(where: Prisma.ReviewWhereInput, pagination: ProductPagination) {
     return Promise.all([
@@ -240,10 +240,10 @@ export const productRepository = {
   },
 
   /**
-   * Find an image by its ID
-   * @param productId - The ID of the product
-   * @param imageId - The ID of the image to find
-   * @returns The image
+   * Tìm ảnh sản phẩm theo ID
+   * @param productId ID sản phẩm
+   * @param imageId ID ảnh sản phẩm
+   * @returns Ảnh sản phẩm
    */
   findImageById(productId: string, imageId: string) {
     return prisma.productImage.findFirst({
@@ -252,18 +252,18 @@ export const productRepository = {
   },
 
   /**
-   * Delete an image
-   * @param imageId - The ID of the image to delete
-   * @returns The deleted image
+   * Xóa ảnh sản phẩm
+   * @param imageId ID ảnh sản phẩm
+   * @returns Ảnh sản phẩm đã xóa
    */
   deleteImage(imageId: string) {
     return prisma.productImage.delete({ where: { id: imageId } });
   },
 
   /**
-   * Find the next image for a product
-   * @param productId - The ID of the product
-   * @returns The next image
+   * Tìm ảnh sản phẩm tiếp theo
+   * @param productId ID sản phẩm
+   * @returns Ảnh sản phẩm tiếp theo
    */
   findNextProductImage(productId: string) {
     return prisma.productImage.findFirst({
@@ -273,9 +273,9 @@ export const productRepository = {
   },
 
   /**
-   * Set the main image for a product
-   * @param imageId - The ID of the image to set as main
-   * @returns The updated image
+   * Đặt ảnh chính sản phẩm
+   * @param imageId ID ảnh sản phẩm
+   * @returns Ảnh sản phẩm đã cập nhật
    */
   setMainImage(imageId: string) {
     return prisma.productImage.update({
@@ -284,12 +284,22 @@ export const productRepository = {
     });
   },
 
+  /**
+   * Tìm ảnh chính sản phẩm
+   * @param productId ID sản phẩm
+   * @returns Ảnh chính sản phẩm
+   */
   findMainImage(productId: string) {
     return prisma.productImage.findFirst({
       where: { productId, isMain: true },
     });
   },
 
+  /**
+   * Tìm ảnh cuối cùng theo thứ tự
+   * @param productId ID sản phẩm
+   * @returns Ảnh cuối cùng theo thứ tự
+   */
   findLastImageByOrder(productId: string) {
     return prisma.productImage.findFirst({
       where: { productId },
@@ -297,10 +307,20 @@ export const productRepository = {
     });
   },
 
+  /**
+   * Tạo nhiều ảnh sản phẩm
+   * @param data Thông tin ảnh sản phẩm
+   * @returns Danh sách ảnh sản phẩm
+   */
   createManyImages(data: ProductImageCreateData[]) {
     return prisma.productImage.createMany({ data });
   },
 
+  /**
+   * Tìm ảnh sản phẩm theo ID sản phẩm
+   * @param productId ID sản phẩm
+   * @returns Danh sách ảnh sản phẩm
+   */
   findImagesByProductId(productId: string) {
     return prisma.productImage.findMany({
       where: { productId },
@@ -308,6 +328,11 @@ export const productRepository = {
     });
   },
 
+  /**
+   * Bỏ đặt ảnh chính sản phẩm
+   * @param productId ID sản phẩm
+   * @returns Danh sách ảnh sản phẩm đã bỏ đặt chính
+   */
   unsetMainImages(productId: string) {
     return prisma.productImage.updateMany({
       where: { productId, isMain: true },
@@ -315,6 +340,12 @@ export const productRepository = {
     });
   },
 
+  /**
+   * Sắp xếp lại ảnh sản phẩm
+   * @param productId ID sản phẩm
+   * @param imageOrders Danh sách thứ tự ảnh
+   * @returns Danh sách ảnh sản phẩm đã sắp xếp
+   */
   reorderImages(
     productId: string,
     imageOrders: Array<{ id: string; displayOrder: number }>,
@@ -329,12 +360,20 @@ export const productRepository = {
     );
   },
 
+  /**
+   * Đếm số lượng sản phẩm hoạt động
+   * @returns Số lượng sản phẩm hoạt động
+   */
   countActive() {
     return prisma.product.count({
       where: { isActive: true, deletedAt: null },
     });
   },
 
+  /**
+   * Tính toán thống kê đánh giá sản phẩm
+   * @returns Thống kê đánh giá sản phẩm
+   */
   async aggregateReviewStats() {
     const agg = await prisma.review.aggregate({
       where: { isActive: true, deletedAt: null },

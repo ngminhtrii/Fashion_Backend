@@ -2,6 +2,13 @@ import type { Prisma } from "@prisma/client";
 import prisma from "../config/database";
 
 export const brandRepository = {
+  /**
+   * Lấy danh sách thương hiệu hoạt động
+   * @param where Điều kiện
+   * @param skip Skip
+   * @param limit Limit
+   * @returns Danh sách thương hiệu hoạt động
+   */
   listActive(where: Prisma.BrandWhereInput, skip: number, limit: number) {
     return Promise.all([
       prisma.brand.findMany({
@@ -14,6 +21,12 @@ export const brandRepository = {
     ]);
   },
 
+  /**
+   * Lấy danh sách thương hiệu đã xóa
+   * @param skip Skip
+   * @param limit Limit
+   * @returns Danh sách thương hiệu đã xóa
+   */
   listDeleted(skip: number, limit: number) {
     const where: Prisma.BrandWhereInput = { deletedAt: { not: null } };
     return Promise.all([
@@ -27,18 +40,40 @@ export const brandRepository = {
     ]);
   },
 
+  /**
+   * Tìm thương hiệu hoạt động theo ID
+   * @param id ID thương hiệu
+   * @returns Thương hiệu hoạt động
+   */
   findActiveById(id: string) {
     return prisma.brand.findFirst({ where: { id, deletedAt: null } });
   },
 
+  /**
+   * Tạo thương hiệu
+   * @param data Thông tin thương hiệu
+   * @returns Thương hiệu đã tạo
+   */
   create(data: Prisma.BrandCreateInput) {
     return prisma.brand.create({ data });
   },
 
+  /**
+   * Cập nhật thương hiệu
+   * @param id ID thương hiệu
+   * @param data Thông tin thương hiệu
+   * @returns Thương hiệu đã cập nhật
+   */
   update(id: string, data: Prisma.BrandUpdateInput) {
     return prisma.brand.update({ where: { id }, data });
   },
 
+  /**
+   * Xóa mềm thương hiệu
+   * @param id ID thương hiệu
+   * @param deletedById ID người xóa
+   * @returns Thương hiệu đã xóa mềm
+   */
   softDelete(id: string, deletedById: string) {
     return prisma.brand.update({
       where: { id },
@@ -46,10 +81,20 @@ export const brandRepository = {
     });
   },
 
+  /**
+   * Tìm thương hiệu đã xóa theo ID
+   * @param id ID thương hiệu
+   * @returns Thương hiệu đã xóa
+   */
   findTrashedById(id: string) {
     return prisma.brand.findFirst({ where: { id, deletedAt: { not: null } } });
   },
 
+  /**
+   * Khôi phục thương hiệu
+   * @param id ID thương hiệu
+   * @returns Thương hiệu đã khôi phục
+   */
   restore(id: string) {
     return prisma.brand.update({
       where: { id },
