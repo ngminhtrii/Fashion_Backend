@@ -5,210 +5,38 @@ import {
   CreateProductDto,
   UpdateProductDto,
 } from "../../dto/product/product.dto";
-import { firstQueryString } from "../../common/utils/request";
+import {
+  productImageMapper,
+  UploadedProductFile,
+} from "../../mapper/product-image.mapper";
 import { productImageService } from "./product-image.service";
+import { productListService } from "./product-list.service";
 import { productMapper } from "../../mapper/product.mapper";
 import { productRepository } from "../../repository/product.repository";
 import { productStockService } from "./product-stock.service";
-import { GetProductsQuery, ProductPagination } from "../../types/product.types";
-import { PRODUCT_SORT } from "../../common/constants/product.constants";
+import { ProductPagination } from "../../types/product.types";
 import { ErrorVi } from "../../common/constants/error-messages.vi";
 import { SuccessVi } from "../../common/constants/success-messages.vi";
-
-type NormalizedProductQuery = {
-  categoryId?: string;
-  categorySlug?: string;
-  brandId?: string;
-  searchTerm?: string;
-  minPriceVal?: string;
-  maxPriceVal?: string;
-  stockStatusVal?: string;
-  includeInactiveFlag: boolean;
-  sortVal?: string;
-};
-
-const normalizeProductQuery = (
-  query: GetProductsQuery,
-): NormalizedProductQuery => ({
-  categoryId: firstQueryString(query.category),
-  categorySlug: firstQueryString(query.categorySlug),
-  brandId: firstQueryString(query.brand),
-  searchTerm: firstQueryString(query.search),
-  minPriceVal: firstQueryString(query.minPrice),
-  maxPriceVal: firstQueryString(query.maxPrice),
-  stockStatusVal: firstQueryString(query.stockStatus),
-  includeInactiveFlag: firstQueryString(query.includeInactive) === "true",
-  sortVal: firstQueryString(query.sort),
-});
-
-const buildProductWhere = (
-  query: NormalizedProductQuery,
-): Prisma.ProductWhereInput => {
-  const where: Prisma.ProductWhereInput = { deletedAt: null };
-
-  if (!query.includeInactiveFlag) where.isActive = true;
-  if (query.categorySlug) {
-    where.category = {
-      slug: query.categorySlug,
-      deletedAt: null,
-      ...(!query.includeInactiveFlag ? { isActive: true } : {}),
-    };
-  } else if (query.categoryId) {
-    where.categoryId = query.categoryId;
-  }
-  if (query.brandId) where.brandId = query.brandId;
-  if (query.searchTerm) {
-    where.OR = [
-      { name: { contains: query.searchTerm, mode: "insensitive" } },
-      { description: { contains: query.searchTerm, mode: "insensitive" } },
-    ];
-  }
-
-  return where;
-};
-
-const buildProductOrderBy = (
-  sortVal?: string,
-): Prisma.ProductOrderByWithRelationInput => {
-  if (
-    sortVal === PRODUCT_SORT.PRICE_ASC ||
-    sortVal === PRODUCT_SORT.PRICE_DESC
-  ) {
-    return { createdAt: "desc" };
-  }
-  if (sortVal === PRODUCT_SORT.NEWEST) return { createdAt: "desc" };
-  if (sortVal === PRODUCT_SORT.RATING) return { rating: "desc" };
-  return { createdAt: "desc" };
-};
-
-const PRICE_SORT_FETCH_CAP = 2000;
-
-type UploadedProductFile = Express.Multer.File & {
-  path: string;
-  filename: string;
-};
-
-const mapCreateImages = (files?: UploadedProductFile[]) =>
-  files?.length
-    ? {
-        create: files.map((file, index) => ({
-          url: file.path,
-          publicId: file.filename,
-          isMain: index === 0,
-          displayOrder: index,
-        })),
-      }
-    : undefined;
-
-const parseImageOrdersFromBody = (
-  body: unknown,
-): Array<{ id: string; displayOrder: number }> => {
-  const rawOrders = Array.isArray(body)
-    ? body
-    : Array.isArray((body as { imageOrders?: unknown })?.imageOrders)
-      ? (body as { imageOrders: unknown[] }).imageOrders
-      : [];
-
-  return rawOrders
-    .map((item: { _id?: string; id?: string; displayOrder?: number }) => ({
-      id: item._id || item.id || "",
-      displayOrder: Number(item.displayOrder),
-    }))
-    .filter((item) => item.id && Number.isFinite(item.displayOrder));
-};
 
 export const productService = {
   /**
    * Lấy danh sách sản phẩm
-   * @param query Query
-   * @param pagination Pagination
-   * @returns Promise<{ data: Product[]; total: number; message: string }>
+   * @param query Thông tin query
+   * @param pagination Thông tin pagination
+   * @returns Danh sách sản phẩm
    */
-  async getProducts(query: GetProductsQuery, pagination: ProductPagination) {
-    const normalizedQuery = normalizeProductQuery(query);
-    const where = buildProductWhere(normalizedQuery);
-    const orderBy = buildProductOrderBy(normalizedQuery.sortVal);
-
-    const isPriceSort =
-      normalizedQuery.sortVal === PRODUCT_SORT.PRICE_ASC ||
-      normalizedQuery.sortVal === PRODUCT_SORT.PRICE_DESC;
-
-    const listPagination = isPriceSort
-      ? { skip: 0, limit: PRICE_SORT_FETCH_CAP }
-      : pagination;
-
-    const [products, total] = await productRepository.findMany(
-      where,
-      listPagination,
-      orderBy,
-    );
-
-    let result = products.map((product) =>
-      productMapper.withSummary(
-        product,
-        productStockService.computeVariantSummary(product.variants),
-      ),
-    );
-
-    if (normalizedQuery.minPriceVal || normalizedQuery.maxPriceVal) {
-      result = result.filter((product) => {
-        const { min, max } = product.variantSummary.priceRange;
-        if (
-          normalizedQuery.minPriceVal &&
-          max < Number(normalizedQuery.minPriceVal)
-        )
-          return false;
-        if (
-          normalizedQuery.maxPriceVal &&
-          min > Number(normalizedQuery.maxPriceVal)
-        )
-          return false;
-        return true;
-      });
-    }
-
-    if (normalizedQuery.stockStatusVal) {
-      result = result.filter(
-        (product) => product.stockStatus === normalizedQuery.stockStatusVal,
-      );
-    }
-
-    if (isPriceSort) {
-      const dir = normalizedQuery.sortVal === PRODUCT_SORT.PRICE_ASC ? 1 : -1;
-      result.sort((a, b) => {
-        const minA = a.variantSummary?.priceRange?.min ?? 0;
-        const minB = b.variantSummary?.priceRange?.min ?? 0;
-        return (minA - minB) * dir;
-      });
-      const filteredTotal = result.length;
-      result = result.slice(
-        pagination.skip,
-        pagination.skip + pagination.limit,
-      );
-      return {
-        data: result,
-        total: filteredTotal,
-        message: SuccessVi.LIST_RETRIEVED,
-      };
-    }
-
-    return { data: result, total, message: SuccessVi.LIST_RETRIEVED };
-  },
-
+  getProducts: productListService.getProducts,
   /**
    * Lấy danh sách sản phẩm đã xóa
-   * @param pagination Pagination
-   * @returns Promise<{ data: Product[]; total: number; message: string }>
+   * @param pagination Thông tin pagination
+   * @returns Danh sách sản phẩm đã xóa
    */
-  async getDeletedProducts(pagination: ProductPagination) {
-    const [products, total] = await productRepository.findDeleted(pagination);
-    return { data: products, total, message: SuccessVi.LIST_RETRIEVED };
-  },
+  getDeletedProducts: productListService.getDeletedProducts,
 
   /**
    * Lấy sản phẩm theo ID
    * @param id ID sản phẩm
-   * @returns Promise<{ data: Product; message: string }>
+   * @returns Sản phẩm
    */
   async getProductById(id: string) {
     const product = await productRepository.findById(id);
@@ -226,7 +54,7 @@ export const productService = {
   /**
    * Lấy sản phẩm theo slug
    * @param slug Slug sản phẩm
-   * @returns Promise<{ data: Product; message: string }>
+   * @returns Sản phẩm
    */
   async getProductBySlug(slug: string) {
     const product = await productRepository.findBySlug(slug);
@@ -243,9 +71,9 @@ export const productService = {
 
   /**
    * Tạo sản phẩm
-   * @param data Data
-   * @param files Files
-   * @returns Promise<{ data: Product; message: string; statusCode: number }>
+   * @param data Thông tin sản phẩm
+   * @param files Các file được tải lên
+   * @returns Sản phẩm
    */
   async createProduct(data: CreateProductDto, files?: UploadedProductFile[]) {
     const categoryId = String(data.categoryId);
@@ -265,7 +93,7 @@ export const productService = {
       categoryId,
       brandId,
       slug,
-      images: mapCreateImages(files),
+      images: productImageMapper.mapCreateImages(files),
     });
 
     return {
@@ -278,8 +106,8 @@ export const productService = {
   /**
    * Cập nhật sản phẩm
    * @param id ID sản phẩm
-   * @param payload Payload
-   * @returns Promise<{ data: Product; message: string }>
+   * @param payload Thông tin cập nhật
+   * @returns Sản phẩm
    */
   async updateProduct(id: string, payload: UpdateProductDto) {
     const existing = await productRepository.findActiveById(id);
@@ -316,7 +144,7 @@ export const productService = {
    * Xóa sản phẩm
    * @param id ID sản phẩm
    * @param deletedById ID người xóa
-   * @returns Promise<{ data: null; message: string }>
+   * @returns Sản phẩm
    */
   async deleteProduct(id: string, deletedById: string) {
     const existing = await productRepository.findActiveById(id);
@@ -329,7 +157,7 @@ export const productService = {
   /**
    * Khôi phục sản phẩm
    * @param id ID sản phẩm
-   * @returns Promise<{ data: Product; message: string }>
+   * @returns Sản phẩm
    */
   async restoreProduct(id: string) {
     const existing = await productRepository.findDeletedById(id);
@@ -340,10 +168,10 @@ export const productService = {
   },
 
   /**
-   * Bật/tắt trạng thái sản phẩm
+   * Chuyển đổi trạng thái sản phẩm
    * @param id ID sản phẩm
-   * @param isActive Trạng thái
-   * @returns Promise<{ data: Product; message: string }>
+   * @param isActive Trạng thái sản phẩm
+   * @returns Sản phẩm
    */
   async toggleProductStatus(id: string, isActive: boolean) {
     const existing = await productRepository.findActiveById(id);
@@ -359,9 +187,9 @@ export const productService = {
   },
 
   /**
-   * Lấy tổng quan kho hàng sản phẩm
+   * Lấy tổng số lượng sản phẩm
    * @param id ID sản phẩm
-   * @returns Promise<{ data: Product; message: string }>
+   * @returns Tổng số lượng sản phẩm
    */
   async getProductStockSummary(id: string) {
     const product = await productRepository.findByIdForStockSummary(id);
@@ -377,20 +205,20 @@ export const productService = {
   },
 
   /**
-   * Cập nhật trạng thái kho hàng sản phẩm
+   * Làm mới trạng thái tồn kho sản phẩm
    * @param id ID sản phẩm
-   * @returns Promise<{ data: Product; message: string }>
+   * @returns Tổng số lượng sản phẩm
    */
   async refreshProductStockStatus(id: string) {
     return this.getProductStockSummary(id);
   },
 
   /**
-   * Lấy danh sách đánh giá sản phẩm
+   * Lấy đánh giá sản phẩm
    * @param id ID sản phẩm
-   * @param query Query
-   * @param pagination Pagination
-   * @returns Promise<{ data: Review[]; total: number; message: string }>
+   * @param query Thông tin query
+   * @param pagination Thông tin pagination
+   * @returns Danh sách đánh giá
    */
   async getProductReviews(
     id: string,
@@ -416,7 +244,7 @@ export const productService = {
    * Xóa ảnh sản phẩm
    * @param id ID sản phẩm
    * @param imageId ID ảnh sản phẩm
-   * @returns Promise<{ data: null; message: string }>
+   * @returns Sản phẩm
    */
   async deleteProductImage(id: string, imageId: string) {
     const image = await productRepository.findImageById(id, imageId);
@@ -427,10 +255,10 @@ export const productService = {
   },
 
   /**
-   * Tải ảnh sản phẩm
+   * Tải lên ảnh sản phẩm
    * @param id ID sản phẩm
-   * @param files Files
-   * @returns Promise<{ data: ProductImage[]; message: string; statusCode: number }>
+   * @param files Các file được tải lên
+   * @returns Sản phẩm
    */
   async uploadProductImages(id: string, files?: UploadedProductFile[]) {
     await productImageService.uploadProductImages(id, files);
@@ -443,10 +271,10 @@ export const productService = {
   },
 
   /**
-   * Cập nhật ảnh chính sản phẩm
+   * Thiết lập ảnh chính sản phẩm
    * @param id ID sản phẩm
    * @param imageId ID ảnh sản phẩm
-   * @returns Promise<{ data: ProductImage[]; message: string }>
+   * @returns Sản phẩm
    */
   async setProductMainImage(id: string, imageId: string) {
     await productImageService.setProductMainImage(id, imageId);
@@ -457,11 +285,11 @@ export const productService = {
   /**
    * Sắp xếp lại ảnh sản phẩm
    * @param id ID sản phẩm
-   * @param body Body
-   * @returns Promise<{ data: ProductImage[]; message: string }>
+   * @param body Thông tin body
+   * @returns Sản phẩm
    */
   async reorderProductImages(id: string, body: unknown) {
-    const imageOrders = parseImageOrdersFromBody(body);
+    const imageOrders = productImageMapper.parseImageOrdersFromBody(body);
     await productImageService.reorderProductImages(id, imageOrders);
     const images = await productRepository.findImagesByProductId(id);
     return { data: images, message: SuccessVi.PRODUCT_IMAGE_ORDER_UPDATED };
@@ -469,7 +297,7 @@ export const productService = {
 
   /**
    * Lấy thống kê cửa hàng
-   * @returns Promise<{ data: { productCount: number; averageRating: number; reviewCount: number }; message: string }>
+   * @returns Thống kê cửa hàng
    */
   async getStoreStats() {
     const [productCount, reviewStats] = await Promise.all([

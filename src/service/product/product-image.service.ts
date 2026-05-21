@@ -2,18 +2,14 @@ import { cloudinary } from "../../config/cloudinary";
 import { productRepository } from "../../repository/product.repository";
 import { AppError } from "../../exceptions/app-error";
 import { ErrorVi } from "../../common/constants/error-messages.vi";
-
-type UploadedProductFile = Express.Multer.File & {
-  path: string;
-  filename: string;
-};
+import { UploadedProductFile } from "../../mapper/product-image.mapper";
 
 export const productImageService = {
   /**
    * Tải ảnh sản phẩm
    * @param productId ID sản phẩm
-   * @param files Files
-   * @returns Promise<void>
+   * @param files Các file được tải lên
+   * @returns void
    */
   async uploadProductImages(
     productId: string,
@@ -45,7 +41,7 @@ export const productImageService = {
    * Đặt ảnh chính sản phẩm
    * @param productId ID sản phẩm
    * @param imageId ID ảnh
-   * @returns Promise<void>
+   * @returns void
    */
   async setProductMainImage(productId: string, imageId: string): Promise<void> {
     const product = await productRepository.findActiveById(productId);
@@ -62,7 +58,7 @@ export const productImageService = {
    * Sắp xếp lại ảnh sản phẩm
    * @param productId ID sản phẩm
    * @param imageOrders Danh sách thứ tự ảnh
-   * @returns Promise<void>
+   * @returns void
    */
   async reorderProductImages(
     productId: string,
@@ -81,7 +77,7 @@ export const productImageService = {
    * Xóa ảnh sản phẩm
    * @param productId ID sản phẩm
    * @param imageId ID ảnh
-   * @returns Promise<void>
+   * @returns void
    */
   async deleteProductImage(productId: string, imageId: string): Promise<void> {
     const image = await productRepository.findImageById(productId, imageId);
