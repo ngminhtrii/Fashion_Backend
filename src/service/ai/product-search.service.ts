@@ -1,18 +1,23 @@
-import { ExtractedIntent } from '../../types/ai/intent.types';
+import { ExtractedIntent } from "../../types/ai/intent.types";
 import {
   ProductSearchFilters,
   SearchRankingResult,
-} from '../../types/ai/product-search.types';
-import { productSearchRepository } from '../../repository/product-search.repository';
-import { queryNormalizerService } from './query-normalizer.service';
-import { isFullTextQueryValid } from '../../common/utils/product-fulltext.util';
+} from "../../types/ai/product-search.types";
+import { productSearchRepository } from "../../repository/product-search.repository";
+import { queryNormalizerService } from "./query-normalizer.service";
+import { isFullTextQueryValid } from "../../common/utils/product-fulltext.util";
 
 const DEFAULT_LIMIT = 8;
 
-const isRetrievalIntent = (intent: ExtractedIntent['intent']): boolean =>
-  intent === 'product_search' || intent === 'outfit_recommendation';
+const isRetrievalIntent = (intent: ExtractedIntent["intent"]): boolean =>
+  intent === "product_search" || intent === "outfit_recommendation";
 
 export const productSearchService = {
+  /**
+   * Xây dựng các bộ lọc cho tìm kiếm sản phẩm
+   * @param intent Intent
+   * @returns Các bộ lọc
+   */
   async buildFilters(intent: ExtractedIntent): Promise<ProductSearchFilters> {
     let categoryId: string | undefined;
     if (intent.categorySlug) {
@@ -33,7 +38,16 @@ export const productSearchService = {
     };
   },
 
-  async search(intent: ExtractedIntent, limit = DEFAULT_LIMIT): Promise<SearchRankingResult> {
+  /**
+   * Tìm kiếm sản phẩm
+   * @param intent Intent
+   * @param limit Số lượng sản phẩm
+   * @returns Kết quả tìm kiếm
+   */
+  async search(
+    intent: ExtractedIntent,
+    limit = DEFAULT_LIMIT,
+  ): Promise<SearchRankingResult> {
     if (!isRetrievalIntent(intent.intent)) {
       return {
         products: [],
@@ -48,7 +62,7 @@ export const productSearchService = {
       .buildSearchVariants(filters.keywords)
       .filter(isFullTextQueryValid);
 
-    console.info('[ProductSearch] Filters', {
+    console.info("[ProductSearch] Filters", {
       categoryId: filters.categoryId,
       gender: filters.gender,
       styles: filters.styles,
@@ -56,10 +70,15 @@ export const productSearchService = {
       keywordVariants: keywordVariants.slice(0, 4),
     });
 
-    const metadataHits = await productSearchRepository.searchByMetadata(filters, limit);
+    const metadataHits = await productSearchRepository.searchByMetadata(
+      filters,
+      limit,
+    );
     const metadataIds = metadataHits.map((p) => p.id);
 
-    let textHits: Awaited<ReturnType<typeof productSearchRepository.searchByFullText>> = [];
+    let textHits: Awaited<
+      ReturnType<typeof productSearchRepository.searchByFullText>
+    > = [];
     for (const variant of keywordVariants) {
       textHits = await productSearchRepository.searchByFullText(
         variant,
@@ -79,10 +98,15 @@ export const productSearchService = {
 
     if (!products.length && keywordVariants.length) {
       usedFallback = true;
-      console.warn('[ProductSearch] No metadata+FTS hits — term/category fallback');
+      console.warn(
+        "[ProductSearch] No metadata+FTS hits — term/category fallback",
+      );
 
       for (const variant of keywordVariants) {
-        const termHits = await productSearchRepository.searchByTermMatch(variant, limit);
+        const termHits = await productSearchRepository.searchByTermMatch(
+          variant,
+          limit,
+        );
         if (termHits.length) {
           products = termHits;
           break;
@@ -90,7 +114,7 @@ export const productSearchService = {
       }
     }
 
-    console.info('[ProductSearch] Results', {
+    console.info("[ProductSearch] Results", {
       total: products.length,
       metadataMatchCount: metadataHits.length,
       fullTextMatchCount: textHits.length,

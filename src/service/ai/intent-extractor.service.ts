@@ -1,23 +1,23 @@
-import { geminiService } from './gemini.service';
+import { geminiService } from "./gemini.service";
 import {
   CASUAL_CHAT_INTENT,
   ExtractedIntent,
   RawExtractedIntent,
-} from '../../types/ai/intent.types';
+} from "../../types/ai/intent.types";
 import {
   fallbackIntentFromMessage,
   normalizeExtractedIntent,
-} from './intent-normalizer';
-import { INTENT_EXTRACTION_SYSTEM_PROMPT } from './prompt/intent-extraction.prompt';
-import { queryNormalizerService } from './query-normalizer.service';
+} from "./intent-normalizer";
+import { INTENT_EXTRACTION_SYSTEM_PROMPT } from "./prompt/intent-extraction.prompt";
+import { queryNormalizerService } from "./query-normalizer.service";
 
 const applyFallbackKeywordNormalization = (
   intent: ExtractedIntent,
   rawMessage: string,
 ): ExtractedIntent => {
   if (
-    intent.intent !== 'product_search' &&
-    intent.intent !== 'outfit_recommendation'
+    intent.intent !== "product_search" &&
+    intent.intent !== "outfit_recommendation"
   ) {
     return intent;
   }
@@ -30,13 +30,18 @@ const applyFallbackKeywordNormalization = (
 };
 
 export const intentExtractorService = {
+  /**
+   * Trích xuất intent từ tin nhắn
+   * @param message Tin nhắn
+   * @returns Intent
+   */
   async extract(message: string): Promise<{
     intent: ExtractedIntent;
-    source: 'gemini' | 'fallback';
+    source: "gemini" | "fallback";
   }> {
     const trimmed = message.trim();
     if (!trimmed) {
-      return { intent: CASUAL_CHAT_INTENT, source: 'fallback' };
+      return { intent: CASUAL_CHAT_INTENT, source: "fallback" };
     }
 
     if (!geminiService.isAvailable()) {
@@ -44,8 +49,10 @@ export const intentExtractorService = {
         fallbackIntentFromMessage(trimmed),
         trimmed,
       );
-      console.info('[Intent] Gemini unavailable — rule fallback', { intent: intent.intent });
-      return { intent, source: 'fallback' };
+      console.info("[Intent] Gemini unavailable — rule fallback", {
+        intent: intent.intent,
+      });
+      return { intent, source: "fallback" };
     }
 
     try {
@@ -54,24 +61,27 @@ export const intentExtractorService = {
         trimmed,
       );
       const intent = normalizeExtractedIntent(raw, trimmed);
-      console.info('[Intent] Extracted', {
+      console.info("[Intent] Extracted", {
         intent: intent.intent,
         categorySlug: intent.categorySlug,
         keywords: intent.keywords.slice(0, 80),
-        source: 'gemini',
+        source: "gemini",
       });
-      return { intent, source: 'gemini' };
+      return { intent, source: "gemini" };
     } catch (err) {
       if (geminiService.isQuotaError(err)) {
-        console.warn('[Intent] Gemini quota — fallback intent');
+        console.warn("[Intent] Gemini quota — fallback intent");
         const intent = applyFallbackKeywordNormalization(
           fallbackIntentFromMessage(trimmed),
           trimmed,
         );
-        return { intent, source: 'fallback' };
+        return { intent, source: "fallback" };
       }
-      console.warn('[Intent] Gemini invalid/failed — casual_chat fallback', err);
-      return { intent: CASUAL_CHAT_INTENT, source: 'fallback' };
+      console.warn(
+        "[Intent] Gemini invalid/failed — casual_chat fallback",
+        err,
+      );
+      return { intent: CASUAL_CHAT_INTENT, source: "fallback" };
     }
   },
 };

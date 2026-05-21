@@ -52,6 +52,12 @@ const resolveProductNames = async (productIds: string[]): Promise<string> => {
 };
 
 export const aiRecommendationService = {
+  /**
+   * Lấy gợi ý từ body
+   * @param body Body
+   * @param userId User ID
+   * @returns Promise<{ data: RecommendationResult; message: string }>
+   */
   async getRecommendationsFromBody(body: unknown, userId?: string) {
     const parsed = recommendationBodySchema.parse(body ?? {});
     const data = await this.getRecommendations({
@@ -62,6 +68,11 @@ export const aiRecommendationService = {
     return { data, message: SuccessVi.AI_RECOMMENDATIONS_GENERATED };
   },
 
+  /**
+   * Lấy gợi ý
+   * @param options Options
+   * @returns Promise<RecommendationResult>
+   */
   async getRecommendations(options: {
     userId?: string;
     productId?: string;
@@ -169,6 +180,13 @@ export const aiRecommendationService = {
     };
   },
 
+  /**
+   * Chọn sản phẩm với Gemini
+   * @param catalog Catalog
+   * @param limit Limit
+   * @param contextNote Context note
+   * @returns Promise<{ productIds: string[]; reason?: string }>
+   */
   async pickWithGemini(
     catalog: CatalogItemForAi[],
     limit: number,
