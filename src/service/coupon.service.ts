@@ -11,11 +11,10 @@ import type {
   CouponUpdateInput,
 } from "../dto/coupon/coupon.schemas";
 import { applyCouponDiscount } from "../common/utils/coupon-discount.util";
-import { orderRepository } from "../repository/order.repository";
 
 export type ResolvedCoupon = {
   coupon: NonNullable<
-    Awaited<ReturnType<typeof orderRepository.findActiveCouponByCode>>
+    Awaited<ReturnType<typeof couponRepository.findActiveByCode>>
   >;
   discount: number;
 };
@@ -247,7 +246,7 @@ export const couponService = {
     couponCode: string,
     subTotal: number,
   ): Promise<ResolvedCoupon> {
-    const coupon = await orderRepository.findActiveCouponByCode(
+    const coupon = await couponRepository.findActiveByCode(
       couponCode,
       new Date(),
     );
@@ -266,7 +265,7 @@ export const couponService = {
       throw new AppError(ErrorVi.COUPON_USAGE_LIMIT, 400);
     }
 
-    const userCoupon = await orderRepository.findUserCoupon(userId, coupon.id);
+    const userCoupon = await couponRepository.findUserCoupon(userId, coupon.id);
     if (userCoupon?.isUsed) {
       throw new AppError(ErrorVi.COUPON_ALREADY_USED, 400);
     }

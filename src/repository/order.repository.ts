@@ -16,6 +16,14 @@ export const orderListItemsInclude = {
 };
 
 export const orderRepository = {
+  /**
+   * Tìm kiếm các đơn hàng
+   * @param where - Điều kiện
+   * @param skip - Số lượng
+   * @param limit - Số lượng
+   * @param isAdmin - Có phải là admin không
+   * @returns Prisma.Order[]
+   */
   findManyOrders(
     where: Prisma.OrderWhereInput,
     skip: number,
@@ -36,14 +44,30 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Đếm số lượng đơn hàng
+   * @param where - Điều kiện
+   * @returns number
+   */
   countOrders(where: Prisma.OrderWhereInput) {
     return prisma.order.count({ where });
   },
 
+  /**
+   * Tìm địa chỉ của người dùng
+   * @param addressId - ID địa chỉ
+   * @param userId - ID người dùng
+   * @returns Prisma.Address | null
+   */
   findAddressForUser(addressId: string, userId: string) {
     return prisma.address.findFirst({ where: { id: addressId, userId } });
   },
 
+  /**
+   * Tìm giỏ hàng của người dùng
+   * @param userId - ID người dùng
+   * @returns Prisma.Cart | null
+   */
   findCartWithSelectedItems(userId: string) {
     return prisma.cart.findUnique({
       where: { userId },
@@ -65,37 +89,21 @@ export const orderRepository = {
     });
   },
 
-  findActiveCouponByCode(code: string, now: Date) {
-    return prisma.coupon.findFirst({
-      where: {
-        code,
-        status: "active",
-        startDate: { lte: now },
-        endDate: { gte: now },
-      },
-    });
-  },
-
-  findUserCoupon(userId: string, couponId: string) {
-    return prisma.userCoupon.findUnique({
-      where: { userId_couponId: { userId, couponId } },
-    });
-  },
-
-  findUserCouponTx(
-    tx: Prisma.TransactionClient,
-    userId: string,
-    couponId: string,
-  ) {
-    return tx.userCoupon.findUnique({
-      where: { userId_couponId: { userId, couponId } },
-    });
-  },
-
+  /**
+   * Tìm đơn hàng đầu tiên
+   * @param where - Điều kiện
+   * @returns Prisma.Order | null
+   */
   findOrderFirst(where: Prisma.OrderWhereInput) {
     return prisma.order.findFirst({ where });
   },
 
+  /**
+   * Tìm đơn hàng theo ID
+   * @param where - Điều kiện
+   * @param isAdmin - Có phải là admin không
+   * @returns Prisma.Order | null
+   */
   findOrderByIdForDetail(where: Prisma.OrderWhereInput, isAdmin: boolean) {
     return prisma.order.findFirst({
       where,
@@ -123,10 +131,20 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Tìm yêu cầu hủy đơn hàng
+   * @param orderId - ID đơn hàng
+   * @returns Prisma.CancelRequest | null
+   */
   findCancelRequestByOrderId(orderId: string) {
     return prisma.cancelRequest.findUnique({ where: { orderId } });
   },
 
+  /**
+   * Tìm yêu cầu hủy đơn hàng của người dùng
+   * @param userId - ID người dùng
+   * @returns Prisma.CancelRequest[]
+   */
   findUserCancelRequests(userId: string) {
     return prisma.cancelRequest.findMany({
       where: { userId },
@@ -144,10 +162,22 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Tìm đơn hàng theo ID
+   * @param id - ID đơn hàng
+   * @returns Prisma.Order | null
+   */
   findOrderById(id: string) {
     return prisma.order.findUnique({ where: { id } });
   },
 
+  /**
+   * Tìm nhiều yêu cầu hủy đơn hàng
+   * @param where - Điều kiện
+   * @param skip - Số lượng
+   * @param limit - Số lượng
+   * @returns Prisma.CancelRequest[]
+   */
   findManyCancelRequests(
     where: Prisma.CancelRequestWhereInput,
     skip: number,
@@ -184,14 +214,30 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Đếm số lượng yêu cầu hủy đơn hàng
+   * @param where - Điều kiện
+   * @returns number
+   */
   countCancelRequests(where: Prisma.CancelRequestWhereInput) {
     return prisma.cancelRequest.count({ where });
   },
 
+  /**
+   * Tìm yêu cầu hủy đơn hàng theo ID
+   * @param id - ID yêu cầu hủy đơn hàng
+   * @returns Prisma.CancelRequest | null
+   */
   findCancelRequestById(id: string) {
     return prisma.cancelRequest.findUnique({ where: { id } });
   },
 
+  /**
+   * Tìm đơn hàng có thể hoàn trả
+   * @param id - ID đơn hàng
+   * @param userId - ID người dùng
+   * @returns Prisma.Order | null
+   */
   findOrderEligibleForRepay(id: string, userId: string) {
     return prisma.order.findFirst({
       where: {
@@ -206,6 +252,13 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Tìm kích thước biến thể
+   * @param tx - Transaction
+   * @param variantId - ID biến thể
+   * @param sizeId - ID kích thước
+   * @returns Prisma.VariantSize | null
+   */
   findVariantSize(
     tx: Prisma.TransactionClient,
     variantId: string,
@@ -216,6 +269,12 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Tạo đơn hàng trong transaction
+   * @param tx - Transaction
+   * @param data - Dữ liệu đơn hàng
+   * @returns Prisma.Order
+   */
   createOrderInTransaction(
     tx: Prisma.TransactionClient,
     data: Prisma.OrderUncheckedCreateInput,
@@ -226,6 +285,14 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Giảm số lượng kích thước biến thể
+   * @param tx - Transaction
+   * @param variantId - ID biến thể
+   * @param sizeId - ID kích thước
+   * @param quantity - Số lượng
+   * @returns Prisma.VariantSize
+   */
   decrementVariantSize(
     tx: Prisma.TransactionClient,
     variantId: string,
@@ -238,6 +305,12 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Tăng số lượng sử dụng coupon
+   * @param tx - Transaction
+   * @param couponId - ID coupon
+   * @returns Prisma.Coupon
+   */
   incrementCouponUses(tx: Prisma.TransactionClient, couponId: string) {
     return tx.coupon.update({
       where: { id: couponId },
@@ -245,6 +318,13 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Đánh dấu coupon đã sử dụng
+   * @param tx - Transaction
+   * @param userId - ID người dùng
+   * @param couponId - ID coupon
+   * @returns Prisma.UserCoupon
+   */
   markUserCouponUsed(
     tx: Prisma.TransactionClient,
     userId: string,
@@ -256,10 +336,22 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Xóa các sản phẩm đã chọn trong giỏ hàng
+   * @param tx - Transaction
+   * @param cartId - ID giỏ hàng
+   * @returns number
+   */
   deleteSelectedCartItems(tx: Prisma.TransactionClient, cartId: string) {
     return tx.cartItem.deleteMany({ where: { cartId, isSelected: true } });
   },
 
+  /**
+   * Đánh dấu đã trừ tồn kho
+   * @param tx - Transaction
+   * @param orderId - ID đơn hàng
+   * @returns Prisma.Order
+   */
   setOrderInventoryDeducted(tx: Prisma.TransactionClient, orderId: string) {
     return tx.order.update({
       where: { id: orderId },
@@ -267,6 +359,11 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Tìm đơn hàng đầy đủ sau khi tạo
+   * @param orderId - ID đơn hàng
+   * @returns Prisma.Order | null
+   */
   findOrderFullAfterCreate(orderId: string) {
     return prisma.order.findUnique({
       where: { id: orderId },
@@ -288,10 +385,24 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Tìm các sản phẩm trong đơn hàng
+   * @param tx - Transaction
+   * @param orderId - ID đơn hàng
+   * @returns Prisma.OrderItem[]
+   */
   findOrderItems(tx: Prisma.TransactionClient, orderId: string) {
     return tx.orderItem.findMany({ where: { orderId } });
   },
 
+  /**
+   * Tăng số lượng kích thước biến thể
+   * @param tx - Transaction
+   * @param variantId - ID biến thể
+   * @param sizeId - ID kích thước
+   * @param quantity - Số lượng
+   * @returns Prisma.VariantSize
+   */
   incrementVariantSize(
     tx: Prisma.TransactionClient,
     variantId: string,
@@ -304,6 +415,12 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Giảm số lượng sử dụng coupon
+   * @param tx - Transaction
+   * @param couponId - ID coupon
+   * @returns Prisma.Coupon
+   */
   decrementCouponUses(tx: Prisma.TransactionClient, couponId: string) {
     return tx.coupon.update({
       where: { id: couponId },
@@ -311,6 +428,13 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Reset coupon cho đơn hàng
+   * @param tx - Transaction
+   * @param userId - ID người dùng
+   * @param couponId - ID coupon
+   * @returns number
+   */
   resetUserCouponsForOrder(
     tx: Prisma.TransactionClient,
     userId: string,
@@ -322,6 +446,13 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Cập nhật đơn hàng
+   * @param tx - Transaction
+   * @param id - ID đơn hàng
+   * @param data - Dữ liệu đơn hàng
+   * @returns Prisma.Order
+   */
   updateOrder(
     tx: Prisma.TransactionClient,
     id: string,
@@ -330,6 +461,13 @@ export const orderRepository = {
     return tx.order.update({ where: { id }, data });
   },
 
+  /**
+   * Cập nhật trạng thái đơn hàng và lưu lịch sử
+   * @param orderId - ID đơn hàng
+   * @param orderUpdate - Dữ liệu đơn hàng
+   * @param history - Lịch sử trạng thái
+   * @returns Promise<[Prisma.Order, Prisma.OrderStatusHistory]>
+   */
   updateOrderStatusWithHistory(
     orderId: string,
     orderUpdate: Prisma.OrderUpdateInput,
@@ -352,6 +490,12 @@ export const orderRepository = {
     ]);
   },
 
+  /**
+   * Tạo lịch sử trạng thái đơn hàng
+   * @param tx - Transaction
+   * @param data - Dữ liệu lịch sử trạng thái
+   * @returns Prisma.OrderStatusHistory
+   */
   createOrderStatusHistory(
     tx: Prisma.TransactionClient,
     data: Prisma.OrderStatusHistoryUncheckedCreateInput,
@@ -359,6 +503,12 @@ export const orderRepository = {
     return tx.orderStatusHistory.create({ data });
   },
 
+  /**
+   * Tạo yêu cầu hủy đơn hàng
+   * @param tx - Transaction
+   * @param data - Dữ liệu yêu cầu hủy đơn hàng
+   * @returns Prisma.CancelRequest
+   */
   createCancelRequest(
     tx: Prisma.TransactionClient,
     data: Prisma.CancelRequestUncheckedCreateInput,
@@ -366,6 +516,13 @@ export const orderRepository = {
     return tx.cancelRequest.create({ data });
   },
 
+  /**
+   * Cập nhật yêu cầu hủy đơn hàng
+   * @param tx - Transaction
+   * @param id - ID yêu cầu hủy đơn hàng
+   * @param data - Dữ liệu yêu cầu hủy đơn hàng
+   * @returns Prisma.CancelRequest
+   */
   updateCancelRequest(
     tx: Prisma.TransactionClient,
     id: string,
@@ -374,6 +531,13 @@ export const orderRepository = {
     return tx.cancelRequest.update({ where: { id }, data });
   },
 
+  /**
+   * Cập nhật thanh toán và lưch sử thanh toán
+   * @param orderId - ID đơn hàng
+   * @param paymentUpdate - Dữ liệu thanh toán
+   * @param historyData - Dữ liệu lưch sử thanh toán
+   * @returns Promise<[Prisma.Order, Prisma.OrderPaymentHistory]>
+   */
   updateOrderPaymentAndHistory(
     orderId: string,
     paymentUpdate: Prisma.OrderUpdateInput,
@@ -385,6 +549,12 @@ export const orderRepository = {
     ]);
   },
 
+  /**
+   * Tạo giao dịch thanh toán
+   * @param tx - Transaction
+   * @param data - Dữ liệu giao dịch thanh toán
+   * @returns Prisma.PaymentTransaction
+   */
   createPaymentTransaction(
     tx: Prisma.TransactionClient,
     data: Prisma.PaymentTransactionUncheckedCreateInput,
@@ -392,6 +562,13 @@ export const orderRepository = {
     return tx.paymentTransaction.create({ data });
   },
 
+  /**
+   * Cập nhật giao dịch thanh toán
+   * @param tx - Transaction
+   * @param id - ID giao dịch thanh toán
+   * @param data - Dữ liệu giao dịch thanh toán
+   * @returns Prisma.PaymentTransaction
+   */
   updatePaymentTransaction(
     tx: Prisma.TransactionClient,
     id: string,
@@ -400,6 +577,11 @@ export const orderRepository = {
     return tx.paymentTransaction.update({ where: { id }, data });
   },
 
+  /**
+   * Tìm giao dịch thanh toán VNPay gần nhất
+   * @param orderId - ID đơn hàng
+   * @returns Prisma.PaymentTransaction | null
+   */
   findLatestPendingVnpayTransaction(orderId: string) {
     return prisma.paymentTransaction.findFirst({
       where: { orderId, gateway: "vnpay", status: "pending" },
@@ -407,6 +589,11 @@ export const orderRepository = {
     });
   },
 
+  /**
+   * Chạy transaction
+   * @param fn Function
+   * @returns T
+   */
   runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
     return prisma.$transaction(fn);
   },

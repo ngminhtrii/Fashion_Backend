@@ -9,6 +9,11 @@ type OrderLike = {
   paidAt?: Date | null;
 };
 
+/**
+ * Tổng hợp thanh toán từ đơn hàng
+ * @param row - Đơn hàng
+ * @returns Tổng hợp thanh toán
+ */
 export function paymentSummaryFromOrder(row: OrderLike) {
   const method = row.paymentMethod === "vnpay" ? "VNPAY" : "COD";
   return {

@@ -117,6 +117,23 @@ export const couponRepository = {
   },
 
   /**
+   * Tìm coupon của người dùng trong transaction
+   * @param tx Transaction
+   * @param userId - ID người dùng
+   * @param couponId - ID coupon
+   * @returns Prisma.UserCoupon | null
+   */
+  findUserCouponTx(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    couponId: string,
+  ) {
+    return tx.userCoupon.findUnique({
+      where: { userId_couponId: { userId, couponId } },
+    });
+  },
+
+  /**
    * Tạo coupon của người dùng
    * @param userId - ID người dùng
    * @param couponId - ID coupon

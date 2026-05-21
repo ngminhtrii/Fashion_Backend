@@ -18,7 +18,8 @@ import {
   assertShippingStatusTransition,
   paymentStatusForDelivered,
 } from "../domain/order/order-status-transitions";
-import { paymentSummaryFromOrder } from "../dto/order/order.mapper";
+import { paymentSummaryFromOrder } from "../mapper/order.mapper";
+import { couponRepository } from "../repository/coupon.repository";
 import { isAdminRole, type UserRole } from "../common/constants/auth.constants";
 import { ErrorVi } from "../common/constants/error-messages.vi";
 import { SuccessVi } from "../common/constants/success-messages.vi";
@@ -27,15 +28,15 @@ type CartWithSelected = NonNullable<
   Awaited<ReturnType<typeof orderRepository.findCartWithSelectedItems>>
 >;
 type CartItem = CartWithSelected["items"][number];
-type CouponData = Awaited<
-  ReturnType<typeof orderRepository.findActiveCouponByCode>
->;
+type CouponData = Awaited<ReturnType<typeof couponRepository.findActiveByCode>>;
 type OrderRow = NonNullable<
   Awaited<ReturnType<typeof orderRepository.findOrderById>>
 >;
 
 /**
  * Chuẩn hóa đơn hàng trả về API
+ * @param row - Đơn hàng
+ * @returns Đơn hàng
  */
 function mapPublicOrder<T extends { status: string; shippingStatus?: string }>(
   row: T,
@@ -309,7 +310,7 @@ async function commitCheckout(
 
   if (couponData) {
     await orderRepository.incrementCouponUses(tx, couponData.id);
-    const userCoupon = await orderRepository.findUserCouponTx(
+    const userCoupon = await couponRepository.findUserCouponTx(
       tx,
       userId,
       couponData.id,
