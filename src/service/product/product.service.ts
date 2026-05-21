@@ -5,19 +5,81 @@ import {
   CreateProductDto,
   UpdateProductDto,
 } from "../../dto/product/product.dto";
+import { firstQueryString } from "../../common/utils/request";
 import { productImageService } from "./product-image.service";
 import { productMapper } from "../../mapper/product.mapper";
-import {
-  buildProductOrderBy,
-  buildProductWhere,
-  normalizeProductQuery,
-} from "../../query/product.query";
 import { productRepository } from "../../repository/product.repository";
 import { productStockService } from "./product-stock.service";
 import { GetProductsQuery, ProductPagination } from "../../types/product.types";
 import { PRODUCT_SORT } from "../../common/constants/product.constants";
 import { ErrorVi } from "../../common/constants/error-messages.vi";
 import { SuccessVi } from "../../common/constants/success-messages.vi";
+
+type NormalizedProductQuery = {
+  categoryId?: string;
+  categorySlug?: string;
+  brandId?: string;
+  searchTerm?: string;
+  minPriceVal?: string;
+  maxPriceVal?: string;
+  stockStatusVal?: string;
+  includeInactiveFlag: boolean;
+  sortVal?: string;
+};
+
+const normalizeProductQuery = (
+  query: GetProductsQuery,
+): NormalizedProductQuery => ({
+  categoryId: firstQueryString(query.category),
+  categorySlug: firstQueryString(query.categorySlug),
+  brandId: firstQueryString(query.brand),
+  searchTerm: firstQueryString(query.search),
+  minPriceVal: firstQueryString(query.minPrice),
+  maxPriceVal: firstQueryString(query.maxPrice),
+  stockStatusVal: firstQueryString(query.stockStatus),
+  includeInactiveFlag: firstQueryString(query.includeInactive) === "true",
+  sortVal: firstQueryString(query.sort),
+});
+
+const buildProductWhere = (
+  query: NormalizedProductQuery,
+): Prisma.ProductWhereInput => {
+  const where: Prisma.ProductWhereInput = { deletedAt: null };
+
+  if (!query.includeInactiveFlag) where.isActive = true;
+  if (query.categorySlug) {
+    where.category = {
+      slug: query.categorySlug,
+      deletedAt: null,
+      ...(!query.includeInactiveFlag ? { isActive: true } : {}),
+    };
+  } else if (query.categoryId) {
+    where.categoryId = query.categoryId;
+  }
+  if (query.brandId) where.brandId = query.brandId;
+  if (query.searchTerm) {
+    where.OR = [
+      { name: { contains: query.searchTerm, mode: "insensitive" } },
+      { description: { contains: query.searchTerm, mode: "insensitive" } },
+    ];
+  }
+
+  return where;
+};
+
+const buildProductOrderBy = (
+  sortVal?: string,
+): Prisma.ProductOrderByWithRelationInput => {
+  if (
+    sortVal === PRODUCT_SORT.PRICE_ASC ||
+    sortVal === PRODUCT_SORT.PRICE_DESC
+  ) {
+    return { createdAt: "desc" };
+  }
+  if (sortVal === PRODUCT_SORT.NEWEST) return { createdAt: "desc" };
+  if (sortVal === PRODUCT_SORT.RATING) return { rating: "desc" };
+  return { createdAt: "desc" };
+};
 
 const PRICE_SORT_FETCH_CAP = 2000;
 
