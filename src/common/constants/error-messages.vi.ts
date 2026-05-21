@@ -4,6 +4,7 @@ export const ErrorVi = {
   TOKEN_INVALID: "Token không hợp lệ hoặc đã hết hạn",
   USER_NOT_FOUND: "Không tìm thấy người dùng",
   USER_BLOCKED: "Tài khoản của bạn đã bị khóa",
+  USER_CANNOT_BLOCK_ADMIN: "Không thể khóa tài khoản quản trị viên",
   ADMIN_ONLY: "Chỉ quản trị viên mới được truy cập",
 
   PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm",

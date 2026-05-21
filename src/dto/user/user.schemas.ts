@@ -1,0 +1,46 @@
+import { z } from "zod";
+
+export const updateProfileSchema = z.object({
+  name: z.string().min(2).max(100).optional(),
+  phone: z.string().max(20).optional(),
+});
+
+export const addressSchema = z.object({
+  name: z.string().min(2).max(100),
+  phone: z.string().min(9).max(20),
+  province: z.string().min(1),
+  district: z.string().min(1),
+  ward: z.string().min(1),
+  detail: z.string().min(1),
+  isDefault: z.boolean().optional().default(false),
+});
+
+export const addressUpdateSchema = addressSchema.partial();
+
+export const wishlistSchema = z.object({
+  productId: z.string().min(1),
+  variantId: z.string().min(1).optional(),
+});
+
+export const createReviewSchema = z.object({
+  orderItemId: z.string().min(1),
+  orderId: z.string().min(1).optional(),
+  rating: z.coerce.number().int().min(1).max(5),
+  content: z.string().min(10).max(2000),
+});
+
+export const updateReviewSchema = z.object({
+  rating: z.coerce.number().int().min(1).max(5).optional(),
+  content: z.string().min(10).max(2000).optional(),
+});
+
+export const blockUserSchema = z.object({
+  is_block: z.boolean(),
+});
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type AddressInput = z.infer<typeof addressSchema>;
+export type AddressUpdateInput = z.infer<typeof addressUpdateSchema>;
+export type WishlistInput = z.infer<typeof wishlistSchema>;
+export type CreateReviewInput = z.infer<typeof createReviewSchema>;
+export type UpdateReviewInput = z.infer<typeof updateReviewSchema>;

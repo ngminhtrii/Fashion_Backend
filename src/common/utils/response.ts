@@ -54,6 +54,19 @@ export const respondDashboard = (
   return res.status(statusCode).json({ success: true, message, ...rest });
 };
 
+export type AdminPayload = {
+  message: string;
+  statusCode?: number;
+} & Record<string, unknown>;
+
+export const respondAdmin = (
+  res: Response,
+  payload: AdminPayload,
+): Response => {
+  const { message, statusCode = 200, ...rest } = payload;
+  return res.status(statusCode).json({ success: true, message, ...rest });
+};
+
 export const paginatedResponse = (
   res: Response,
   data: unknown[],

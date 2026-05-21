@@ -9,7 +9,11 @@ import { readPathParam, firstQueryString } from "../common/utils/request";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { asyncHandler } from "../common/utils/async-handler";
 import { productService } from "../service/product/product.service";
-import { SuccessVi } from "../common/constants/success-messages.vi";
+
+type ProductUploadFile = Express.Multer.File & {
+  path: string;
+  filename: string;
+};
 
 /**
  * Lấy danh sách sản phẩm
@@ -25,7 +29,7 @@ export const getProducts = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
-      SuccessVi.LIST_RETRIEVED,
+      result.message,
     );
   },
 );
@@ -57,7 +61,7 @@ export const getDeletedProducts = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
-      SuccessVi.LIST_RETRIEVED,
+      result.message,
     );
   },
 );
@@ -98,9 +102,7 @@ export const getProductBySlug = asyncHandler(
  */
 export const createProduct = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
-    const files = req.files as
-      | (Express.Multer.File & { path: string; filename: string })[]
-      | undefined;
+    const files = req.files as ProductUploadFile[] | undefined;
     const result = await productService.createProduct(req.body, files);
     respondSuccess(res, result);
   },
@@ -198,7 +200,7 @@ export const getProductReviews = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
-      SuccessVi.LIST_RETRIEVED,
+      result.message,
     );
   },
 );
@@ -227,9 +229,7 @@ export const deleteProductImage = asyncHandler(
 export const uploadProductImages = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
-    const files = req.files as
-      | (Express.Multer.File & { path: string; filename: string })[]
-      | undefined;
+    const files = req.files as ProductUploadFile[] | undefined;
     const result = await productService.uploadProductImages(productId, files);
     respondSuccess(res, result);
   },
@@ -259,25 +259,9 @@ export const setProductMainImage = asyncHandler(
 export const reorderProductImages = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const productId = readPathParam(req.params.id, "product id");
-    const rawOrders = Array.isArray(req.body)
-      ? req.body
-      : Array.isArray(req.body?.imageOrders)
-        ? req.body.imageOrders
-        : [];
-
-    const imageOrders = rawOrders
-      .map((item: { _id?: string; id?: string; displayOrder?: number }) => ({
-        id: item._id || item.id || "",
-        displayOrder: Number(item.displayOrder),
-      }))
-      .filter(
-        (item: { id: string; displayOrder: number }) =>
-          item.id && Number.isFinite(item.displayOrder),
-      );
-
     const result = await productService.reorderProductImages(
       productId,
-      imageOrders,
+      req.body,
     );
     respondSuccess(res, result);
   },

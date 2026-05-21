@@ -17,6 +17,7 @@ import { productStockService } from "./product-stock.service";
 import { GetProductsQuery, ProductPagination } from "../../types/product.types";
 import { PRODUCT_SORT } from "../../common/constants/product.constants";
 import { ErrorVi } from "../../common/constants/error-messages.vi";
+import { SuccessVi } from "../../common/constants/success-messages.vi";
 
 const PRICE_SORT_FETCH_CAP = 2000;
 
@@ -37,7 +38,30 @@ const mapCreateImages = (files?: UploadedProductFile[]) =>
       }
     : undefined;
 
+const parseImageOrdersFromBody = (
+  body: unknown,
+): Array<{ id: string; displayOrder: number }> => {
+  const rawOrders = Array.isArray(body)
+    ? body
+    : Array.isArray((body as { imageOrders?: unknown })?.imageOrders)
+      ? (body as { imageOrders: unknown[] }).imageOrders
+      : [];
+
+  return rawOrders
+    .map((item: { _id?: string; id?: string; displayOrder?: number }) => ({
+      id: item._id || item.id || "",
+      displayOrder: Number(item.displayOrder),
+    }))
+    .filter((item) => item.id && Number.isFinite(item.displayOrder));
+};
+
 export const productService = {
+  /**
+   * Lấy danh sách sản phẩm
+   * @param query Query
+   * @param pagination Pagination
+   * @returns Promise<{ data: Product[]; total: number; message: string }>
+   */
   async getProducts(query: GetProductsQuery, pagination: ProductPagination) {
     const normalizedQuery = normalizeProductQuery(query);
     const where = buildProductWhere(normalizedQuery);
@@ -99,17 +123,31 @@ export const productService = {
         pagination.skip,
         pagination.skip + pagination.limit,
       );
-      return { data: result, total: filteredTotal };
+      return {
+        data: result,
+        total: filteredTotal,
+        message: SuccessVi.LIST_RETRIEVED,
+      };
     }
 
-    return { data: result, total };
+    return { data: result, total, message: SuccessVi.LIST_RETRIEVED };
   },
 
+  /**
+   * Lấy danh sách sản phẩm đã xóa
+   * @param pagination Pagination
+   * @returns Promise<{ data: Product[]; total: number; message: string }>
+   */
   async getDeletedProducts(pagination: ProductPagination) {
     const [products, total] = await productRepository.findDeleted(pagination);
-    return { data: products, total };
+    return { data: products, total, message: SuccessVi.LIST_RETRIEVED };
   },
 
+  /**
+   * Lấy sản phẩm theo ID
+   * @param id ID sản phẩm
+   * @returns Promise<{ data: Product; message: string }>
+   */
   async getProductById(id: string) {
     const product = await productRepository.findById(id);
     if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
@@ -119,10 +157,15 @@ export const productService = {
         product,
         productStockService.computeVariantSummary(product.variants),
       ),
-      message: "Product retrieved",
+      message: SuccessVi.PRODUCT_RETRIEVED,
     };
   },
 
+  /**
+   * Lấy sản phẩm theo slug
+   * @param slug Slug sản phẩm
+   * @returns Promise<{ data: Product; message: string }>
+   */
   async getProductBySlug(slug: string) {
     const product = await productRepository.findBySlug(slug);
     if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
@@ -132,10 +175,16 @@ export const productService = {
         product,
         productStockService.computeVariantSummary(product.variants),
       ),
-      message: "Product retrieved",
+      message: SuccessVi.PRODUCT_RETRIEVED,
     };
   },
 
+  /**
+   * Tạo sản phẩm
+   * @param data Data
+   * @param files Files
+   * @returns Promise<{ data: Product; message: string; statusCode: number }>
+   */
   async createProduct(data: CreateProductDto, files?: UploadedProductFile[]) {
     const categoryId = String(data.categoryId);
     const brandId = String(data.brandId);
@@ -159,11 +208,17 @@ export const productService = {
 
     return {
       data: product,
-      message: "Product created",
+      message: SuccessVi.PRODUCT_CREATED,
       statusCode: 201,
     };
   },
 
+  /**
+   * Cập nhật sản phẩm
+   * @param id ID sản phẩm
+   * @param payload Payload
+   * @returns Promise<{ data: Product; message: string }>
+   */
   async updateProduct(id: string, payload: UpdateProductDto) {
     const existing = await productRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
@@ -191,26 +246,43 @@ export const productService = {
 
     return {
       data: product,
-      message: "Product updated",
+      message: SuccessVi.PRODUCT_UPDATED,
     };
   },
 
+  /**
+   * Xóa sản phẩm
+   * @param id ID sản phẩm
+   * @param deletedById ID người xóa
+   * @returns Promise<{ data: null; message: string }>
+   */
   async deleteProduct(id: string, deletedById: string) {
     const existing = await productRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
 
     await productRepository.softDelete(id, deletedById);
-    return { data: null, message: "Product deleted" };
+    return { data: null, message: SuccessVi.PRODUCT_DELETED };
   },
 
+  /**
+   * Khôi phục sản phẩm
+   * @param id ID sản phẩm
+   * @returns Promise<{ data: Product; message: string }>
+   */
   async restoreProduct(id: string) {
     const existing = await productRepository.findDeletedById(id);
     if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND_TRASH, 404);
 
     const product = await productRepository.restore(id);
-    return { data: product, message: "Product restored" };
+    return { data: product, message: SuccessVi.PRODUCT_RESTORED };
   },
 
+  /**
+   * Bật/tắt trạng thái sản phẩm
+   * @param id ID sản phẩm
+   * @param isActive Trạng thái
+   * @returns Promise<{ data: Product; message: string }>
+   */
   async toggleProductStatus(id: string, isActive: boolean) {
     const existing = await productRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
@@ -218,10 +290,17 @@ export const productService = {
     const product = await productRepository.updateStatus(id, isActive);
     return {
       data: product,
-      message: `Product ${isActive ? "activated" : "deactivated"}`,
+      message: isActive
+        ? SuccessVi.PRODUCT_ACTIVATED
+        : SuccessVi.PRODUCT_DEACTIVATED,
     };
   },
 
+  /**
+   * Lấy tổng quan kho hàng sản phẩm
+   * @param id ID sản phẩm
+   * @returns Promise<{ data: Product; message: string }>
+   */
   async getProductStockSummary(id: string) {
     const product = await productRepository.findByIdForStockSummary(id);
     if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
@@ -231,14 +310,26 @@ export const productService = {
         product,
         productStockService.computeVariantSummary(product.variants),
       ),
-      message: "Stock status refreshed",
+      message: SuccessVi.PRODUCT_STOCK_REFRESHED,
     };
   },
 
+  /**
+   * Cập nhật trạng thái kho hàng sản phẩm
+   * @param id ID sản phẩm
+   * @returns Promise<{ data: Product; message: string }>
+   */
   async refreshProductStockStatus(id: string) {
     return this.getProductStockSummary(id);
   },
 
+  /**
+   * Lấy danh sách đánh giá sản phẩm
+   * @param id ID sản phẩm
+   * @param query Query
+   * @param pagination Pagination
+   * @returns Promise<{ data: Review[]; total: number; message: string }>
+   */
   async getProductReviews(
     id: string,
     query: { rating?: string },
@@ -256,38 +347,68 @@ export const productService = {
       where,
       pagination,
     );
-    return { data: reviews, total };
+    return { data: reviews, total, message: SuccessVi.LIST_RETRIEVED };
   },
 
+  /**
+   * Xóa ảnh sản phẩm
+   * @param id ID sản phẩm
+   * @param imageId ID ảnh sản phẩm
+   * @returns Promise<{ data: null; message: string }>
+   */
   async deleteProductImage(id: string, imageId: string) {
     const image = await productRepository.findImageById(id, imageId);
     if (!image) throw new AppError(ErrorVi.IMAGE_NOT_FOUND, 404);
 
     await productImageService.deleteProductImage(id, imageId);
-    return { data: null, message: "Image deleted" };
+    return { data: null, message: SuccessVi.PRODUCT_IMAGE_DELETED };
   },
 
+  /**
+   * Tải ảnh sản phẩm
+   * @param id ID sản phẩm
+   * @param files Files
+   * @returns Promise<{ data: ProductImage[]; message: string; statusCode: number }>
+   */
   async uploadProductImages(id: string, files?: UploadedProductFile[]) {
     await productImageService.uploadProductImages(id, files);
     const images = await productRepository.findImagesByProductId(id);
-    return { data: images, message: "Images uploaded", statusCode: 201 };
+    return {
+      data: images,
+      message: SuccessVi.PRODUCT_IMAGES_UPLOADED,
+      statusCode: 201,
+    };
   },
 
+  /**
+   * Cập nhật ảnh chính sản phẩm
+   * @param id ID sản phẩm
+   * @param imageId ID ảnh sản phẩm
+   * @returns Promise<{ data: ProductImage[]; message: string }>
+   */
   async setProductMainImage(id: string, imageId: string) {
     await productImageService.setProductMainImage(id, imageId);
     const images = await productRepository.findImagesByProductId(id);
-    return { data: images, message: "Main image updated" };
+    return { data: images, message: SuccessVi.PRODUCT_MAIN_IMAGE_UPDATED };
   },
 
-  async reorderProductImages(
-    id: string,
-    imageOrders: Array<{ id: string; displayOrder: number }>,
-  ) {
+  /**
+   * Sắp xếp lại ảnh sản phẩm
+   * @param id ID sản phẩm
+   * @param body Body
+   * @returns Promise<{ data: ProductImage[]; message: string }>
+   */
+  async reorderProductImages(id: string, body: unknown) {
+    const imageOrders = parseImageOrdersFromBody(body);
     await productImageService.reorderProductImages(id, imageOrders);
     const images = await productRepository.findImagesByProductId(id);
-    return { data: images, message: "Image order updated" };
+    return { data: images, message: SuccessVi.PRODUCT_IMAGE_ORDER_UPDATED };
   },
 
+  /**
+   * Lấy thống kê cửa hàng
+   * @returns Promise<{ data: { productCount: number; averageRating: number; reviewCount: number }; message: string }>
+   */
   async getStoreStats() {
     const [productCount, reviewStats] = await Promise.all([
       productRepository.countActive(),
@@ -299,7 +420,7 @@ export const productService = {
         averageRating: Number(reviewStats.averageRating.toFixed(1)),
         reviewCount: reviewStats.reviewCount,
       },
-      message: "Store stats retrieved",
+      message: SuccessVi.STORE_STATS_RETRIEVED,
     };
   },
 };
