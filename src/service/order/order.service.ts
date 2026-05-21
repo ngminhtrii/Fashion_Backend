@@ -24,6 +24,7 @@ import {
   type UserRole,
 } from "../../common/constants/auth.constants";
 import { ErrorVi } from "../../common/constants/error-messages.vi";
+import { SuccessVi } from "../../common/constants/success-messages.vi";
 
 type CartWithSelected = NonNullable<
   Awaited<ReturnType<typeof orderRepository.findCartWithSelectedItems>>
@@ -37,7 +38,7 @@ type OrderRow = NonNullable<
 >;
 
 /**
- * Chuẩn hóa đơn hàng trả về API: gom payment, ẩn field nội bộ.
+ * Chuẩn hóa đơn hàng trả về API
  */
 function mapPublicOrder<T extends { status: string; shippingStatus?: string }>(
   row: T,
@@ -54,7 +55,11 @@ function mapPublicOrder<T extends { status: string; shippingStatus?: string }>(
 }
 
 /**
- * Hoàn tồn kho biến thể khi đơn đã trừ kho (inventoryDeducted).
+ * Hoàn tồn kho biến thể khi đơn đã trừ kho
+ * @param tx Transaction
+ * @param orderId ID đơn hàng
+ * @param inventoryDeducted Đã trừ kho
+ * @returns Promise<void>
  */
 async function restoreInventoryIfDeducted(
   tx: Prisma.TransactionClient,
@@ -74,7 +79,11 @@ async function restoreInventoryIfDeducted(
 }
 
 /**
- * Giảm lượt dùng coupon khi hủy đơn; tùy chọn reset user coupon (self-cancel pending).
+ * Giảm lượt dùng coupon khi hủy đơn
+ * @param tx Transaction
+ * @param couponId ID coupon
+ * @param options Options
+ * @returns Promise<void>
  */
 async function releaseCouponOnCancel(
   tx: Prisma.TransactionClient,
@@ -93,7 +102,9 @@ async function releaseCouponOnCancel(
 }
 
 /**
- * Dựng điều kiện lọc danh sách đơn (user / admin).
+ * Dựng điều kiện lọc danh sách đơn
+ * @param params Parameters
+ * @returns Prisma.OrderWhereInput
  */
 function buildOrderListWhere(params: {
   userId: string;
@@ -146,7 +157,10 @@ interface CheckoutContext {
 }
 
 /**
- * Đọc và validate dữ liệu checkout (địa chỉ, giỏ, coupon, tổng tiền).
+ * Đọc và validate dữ liệu checkout
+ * @param userId ID người dùng
+ * @param body Body
+ * @returns Promise<CheckoutContext>
  */
 async function loadCheckoutContext(
   userId: string,
@@ -206,6 +220,9 @@ async function loadCheckoutContext(
 
 /**
  * Ghi đơn trong transaction: kiểm tra kho, tạo order, trừ kho, coupon, xóa giỏ.
+ * @param tx Transaction
+ * @param ctx Context
+ * @returns Promise<{ order: { id: string }; vnpayTxnRef?: string }>
  */
 async function commitCheckout(
   tx: Prisma.TransactionClient,
@@ -321,7 +338,12 @@ async function commitCheckout(
 }
 
 /**
- * Sau khi commit: load đơn đầy đủ và tạo URL VNPay nếu cần.
+ * Sau khi commit: load đơn đầy đủ và tạo URL VNPay nếu cần
+ * @param createdOrderId ID đơn hàng
+ * @param paymentMethod Phương thức thanh toán
+ * @param vnpayTxnRef ID transaction VNPay
+ * @param clientIp IP client
+ * @returns Promise<{ order: { id: string }; paymentUrl?: string }>
  */
 async function finalizeCreatedOrder(
   createdOrderId: string,
@@ -350,7 +372,12 @@ async function finalizeCreatedOrder(
 }
 
 /**
- * Hủy ngay đơn pending: cập nhật trạng thái, hoàn kho và coupon.
+ * Hủy ngay đơn pending: cập nhật trạng thái, hoàn kho và coupon
+ * @param orderId ID đơn hàng
+ * @param userId ID người dùng
+ * @param reason Lý do hủy
+ * @param order Order
+ * @returns Promise<{ data: null; message: string }>
  */
 async function cancelPendingOrder(
   orderId: string,
@@ -381,11 +408,18 @@ async function cancelPendingOrder(
     });
   });
 
-  return { type: "cancelled" as const, data: null };
+  return {
+    data: null,
+    message: SuccessVi.ORDER_CANCELLED,
+  };
 }
 
 /**
  * Gửi yêu cầu hủy khi đơn đã confirmed (chờ admin duyệt).
+ * @param orderId ID đơn hàng
+ * @param userId ID người dùng
+ * @param reason Lý do hủy
+ * @returns Promise<{ data: { id: string }; message: string; statusCode: number }>
  */
 async function submitCancelRequest(
   orderId: string,
@@ -410,11 +444,19 @@ async function submitCancelRequest(
     return req;
   });
 
-  return { type: "request_submitted" as const, data: request };
+  return {
+    data: request,
+    message: SuccessVi.ORDER_CANCEL_REQUEST_SUBMITTED,
+    statusCode: 201,
+  };
 }
 
 /**
- * Admin: chuyển đơn sang trạng thái đang giao (shipping).
+ * Admin: chuyển đơn sang trạng thái đang giao (shipping)
+ * @param orderId ID đơn hàng
+ * @param adminUserId ID người dùng
+ * @param note Ghi chú
+ * @returns Promise<void>
  */
 async function markShipping(
   orderId: string,
@@ -455,8 +497,12 @@ async function markShipping(
 
 /**
  * Admin: xác nhận đơn pending → confirmed.
+ * @param orderId ID đơn hàng
+ * @param adminUserId ID người dùng
+ * @param note Ghi chú
+ * @returns Promise<void>
  */
-async function confirmOrder(
+async function executeConfirmOrder(
   orderId: string,
   adminUserId: string,
   note?: string,
@@ -478,8 +524,12 @@ async function confirmOrder(
 
 /**
  * Admin: giao hàng thành công → completed + cập nhật payment nếu cần.
+ * @param orderId ID đơn hàng
+ * @param adminUserId ID người dùng
+ * @param note Ghi chú
+ * @returns Promise<void>
  */
-async function markDelivered(
+async function executeMarkDelivered(
   orderId: string,
   adminUserId: string,
   note?: string,
@@ -541,6 +591,11 @@ async function markDelivered(
 }
 
 export const orderService = {
+  /**
+   * Lấy danh sách đơn hàng
+   * @param params Parameters
+   * @returns Promise<{ data: { id: string }; message: string; statusCode: number }>
+   */
   async listOrders(params: {
     userId: string;
     role: UserRole;
@@ -566,11 +621,19 @@ export const orderService = {
       orderRepository.countOrders(where),
     ]);
     return {
-      orders: orders.map((o) => mapPublicOrder(o)),
+      data: orders.map((o) => mapPublicOrder(o)),
       total,
+      message: SuccessVi.LIST_RETRIEVED,
     };
   },
 
+  /**
+   * Tạo đơn hàng
+   * @param userId ID người dùng
+   * @param body Body
+   * @param clientIp IP client
+   * @returns Promise<{ data: { id: string }; message: string; statusCode: number }>
+   */
   async createOrder(
     userId: string,
     body: {
@@ -585,14 +648,26 @@ export const orderService = {
     const { order, vnpayTxnRef } = await orderRepository.runTransaction((tx) =>
       commitCheckout(tx, ctx),
     );
-    return finalizeCreatedOrder(
+    const payload = await finalizeCreatedOrder(
       order.id,
       ctx.paymentMethod,
       vnpayTxnRef,
       clientIp,
     );
+    return {
+      data: payload,
+      message: SuccessVi.ORDER_CREATED,
+      statusCode: 201,
+    };
   },
 
+  /**
+   * Lấy đơn hàng theo ID
+   * @param orderId ID đơn hàng
+   * @param userId ID người dùng
+   * @param role Vai trò
+   * @returns Promise<{ data: { id: string }; message: string; statusCode: number }>
+   */
   async getOrderById(orderId: string, userId: string, role: UserRole) {
     const isAdmin = isAdminRole(role);
     const where: Prisma.OrderWhereInput = {
@@ -601,7 +676,10 @@ export const orderService = {
     };
     const order = await orderRepository.findOrderByIdForDetail(where, isAdmin);
     if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
-    return mapPublicOrder(order);
+    return {
+      data: mapPublicOrder(order),
+      message: SuccessVi.ORDER_RETRIEVED,
+    };
   },
 
   async cancelOrder(orderId: string, userId: string, reason: string) {
@@ -629,10 +707,27 @@ export const orderService = {
     throw new AppError(ErrorVi.ORDER_CANNOT_CANCEL, 400);
   },
 
+  /**
+   * Lấy danh sách yêu cầu hủy đơn hàng của người dùng
+   * @param userId ID người dùng
+   * @returns Promise<{ data: { id: string }; message: string; statusCode: number }>
+   */
   async listUserCancelRequests(userId: string) {
-    return orderRepository.findUserCancelRequests(userId);
+    const data = await orderRepository.findUserCancelRequests(userId);
+    return {
+      data,
+      message: SuccessVi.ORDER_CANCEL_REQUESTS_RETRIEVED,
+    };
   },
 
+  /**
+   * Cập nhật trạng thái đơn hàng
+   * @param orderId ID đơn hàng
+   * @param adminUserId ID người dùng
+   * @param status Trạng thái
+   * @param note Ghi chú
+   * @returns Promise<{ data: null; message: string; statusCode: number }>
+   */
   async updateOrderStatus(
     orderId: string,
     adminUserId: string,
@@ -640,19 +735,47 @@ export const orderService = {
     note?: string,
   ) {
     if (status === "confirmed") {
-      await confirmOrder(orderId, adminUserId, note);
-      return;
-    }
-    if (status === "shipping") {
+      await executeConfirmOrder(orderId, adminUserId, note);
+    } else if (status === "shipping") {
       await markShipping(orderId, adminUserId, note);
-      return;
+    } else {
+      await executeMarkDelivered(orderId, adminUserId, note);
     }
-    await markDelivered(orderId, adminUserId, note);
+    return { data: null, message: SuccessVi.ORDER_STATUS_UPDATED };
   },
 
-  confirmOrder,
-  markDelivered,
+  /**
+   * Xác nhận đơn hàng
+   * @param orderId ID đơn hàng
+   * @param adminUserId ID người dùng
+   * @param note Ghi chú
+   * @returns Promise<{ data: null; message: string; statusCode: number }>
+   */
+  async confirmOrder(orderId: string, adminUserId: string, note?: string) {
+    await executeConfirmOrder(orderId, adminUserId, note);
+    return { data: null, message: SuccessVi.ORDER_CONFIRMED };
+  },
 
+  /**
+   * Đánh dấu đơn hàng đã giao
+   * @param orderId ID đơn hàng
+   * @param adminUserId ID người dùng
+   * @param note Ghi chú
+   * @returns Promise<{ data: null; message: string; statusCode: number }>
+   */
+  async markDelivered(orderId: string, adminUserId: string, note?: string) {
+    await executeMarkDelivered(orderId, adminUserId, note);
+    return { data: null, message: SuccessVi.ORDER_DELIVERED };
+  },
+
+  /**
+   * Cập nhật trạng thái vận chuyển
+   * @param orderId ID đơn hàng
+   * @param adminUserId ID người dùng
+   * @param next Trạng thái
+   * @param note Ghi chú
+   * @returns Promise<{ data: null; message: string; statusCode: number }>
+   */
   async updateShippingStatus(
     orderId: string,
     adminUserId: string,
@@ -685,8 +808,16 @@ export const orderService = {
         },
       });
     });
+    return { data: null, message: SuccessVi.ORDER_SHIPPING_UPDATED };
   },
 
+  /**
+   * Đánh dấu đơn hàng giao thất bại
+   * @param orderId ID đơn hàng
+   * @param adminUserId ID người dùng
+   * @param note Ghi chú
+   * @returns Promise<{ data: null; message: string; statusCode: number }>
+   */
   async markDeliveryFailed(
     orderId: string,
     adminUserId: string,
@@ -722,8 +853,17 @@ export const orderService = {
       await restoreInventoryIfDeducted(tx, orderId, order.inventoryDeducted);
       await releaseCouponOnCancel(tx, order.couponId);
     });
+    return { data: null, message: SuccessVi.ORDER_DELIVERY_FAILED };
   },
 
+  /**
+   * Hoàn trả đơn hàng
+   * @param orderId ID đơn hàng
+   * @param adminUserId ID người dùng
+   * @param partial Phần trăm hoàn trả
+   * @param note Ghi chú
+   * @returns Promise<{ data: null; message: string; statusCode: number }>
+   */
   async refundOrder(
     orderId: string,
     adminUserId: string,
@@ -762,8 +902,14 @@ export const orderService = {
         },
       });
     });
+    return { data: null, message: SuccessVi.ORDER_REFUND_RECORDED };
   },
 
+  /**
+   * Lấy danh sách yêu cầu hủy đơn hàng (admin)
+   * @param params Parameters
+   * @returns Promise<{ data: { id: string }; message: string; statusCode: number }>
+   */
   async listAdminCancelRequests(params: {
     skip: number;
     limit: number;
@@ -777,9 +923,20 @@ export const orderService = {
       orderRepository.findManyCancelRequests(where, params.skip, params.limit),
       orderRepository.countCancelRequests(where),
     ]);
-    return { requests, total };
+    return {
+      data: requests,
+      total,
+      message: SuccessVi.LIST_RETRIEVED,
+    };
   },
 
+  /**
+   * Xử lý yêu cầu hủy đơn hàng
+   * @param requestId ID yêu cầu hủy đơn hàng
+   * @param adminUserId ID người dùng
+   * @param body Body
+   * @returns Promise<{ data: null; message: string; statusCode: number }>
+   */
   async processCancelRequest(
     requestId: string,
     adminUserId: string,
@@ -845,9 +1002,22 @@ export const orderService = {
       }
     });
 
-    return status;
+    return {
+      data: null,
+      message:
+        status === "approved"
+          ? SuccessVi.ORDER_CANCEL_REQUEST_APPROVED
+          : SuccessVi.ORDER_CANCEL_REQUEST_REJECTED,
+    };
   },
 
+  /**
+   * Tạo lại link thanh toán VNPay
+   * @param orderId ID đơn hàng
+   * @param userId ID người dùng
+   * @param clientIp IP client
+   * @returns Promise<{ data: { paymentUrl: string }; message: string; statusCode: number }>
+   */
   async buildRepayPaymentUrl(
     orderId: string,
     userId: string,
@@ -887,12 +1057,16 @@ export const orderService = {
 
     const refreshed = await orderRepository.findOrderById(orderId);
     if (!refreshed) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
-    return paymentService.createVnpayPaymentUrlForOrder(
+    const paymentUrl = await paymentService.createVnpayPaymentUrlForOrder(
       refreshed.id,
       Number(refreshed.totalAfterDiscountAndShipping),
       refreshed.code,
       clientIp,
       txnRef,
     );
+    return {
+      data: { paymentUrl },
+      message: SuccessVi.ORDER_PAYMENT_URL_GENERATED,
+    };
   },
 };

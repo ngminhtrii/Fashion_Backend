@@ -1,91 +1,39 @@
-import { Response, NextFunction } from "express";
-import { cloudinary } from "../config/cloudinary";
-import prisma from "../config/database";
-import { successResponse, errorResponse } from "../common/utils/response";
+import { Response } from "express";
+import { asyncHandler } from "../common/utils/async-handler";
+import { respondSuccess } from "../common/utils/response";
 import { AuthRequest } from "../middleware/auth.middleware";
-import { ErrorVi } from "../common/constants/error-messages.vi";
+import { imageService } from "../service/image.service";
+
+type AvatarUploadFile = Express.Multer.File & {
+  path: string;
+  filename: string;
+};
 
 /**
- * Tải ảnh lên
+ * Tải ảnh đại diện
  * @param req - Request
  * @param res - Response
- * @param next - Next function
  * @returns void
  */
-export const uploadAvatar = async (
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction,
-): Promise<void> => {
-  try {
-    if (!req.file) {
-      errorResponse(res, ErrorVi.NO_FILE_UPLOADED, 400);
-      return;
-    }
-
-    const file = req.file as Express.Multer.File & {
-      path: string;
-      filename: string;
-    };
-
-    const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
-    if (!user) {
-      errorResponse(res, ErrorVi.USER_NOT_FOUND, 404);
-      return;
-    }
-
-    if (user.avatarPublicId) {
-      await cloudinary.uploader.destroy(user.avatarPublicId).catch(() => {});
-    }
-
-    await prisma.user.update({
-      where: { id: req.user!.id },
-      data: { avatarUrl: file.path, avatarPublicId: file.filename },
-    });
-
-    successResponse(
-      res,
-      { avatarUrl: file.path },
-      "Avatar uploaded successfully",
+export const uploadAvatar = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const result = await imageService.uploadAvatar(
+      req.user!.id,
+      req.file as AvatarUploadFile | undefined,
     );
-  } catch (err) {
-    next(err);
-  }
-};
+    respondSuccess(res, result);
+  },
+);
 
 /**
- * Xóa ảnh
+ * Xóa ảnh đại diện
  * @param req - Request
  * @param res - Response
- * @param next - Next function
  * @returns void
  */
-export const deleteAvatar = async (
-  req: AuthRequest,
-  res: Response,
-  next: NextFunction,
-): Promise<void> => {
-  try {
-    const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
-    if (!user) {
-      errorResponse(res, ErrorVi.USER_NOT_FOUND, 404);
-      return;
-    }
-
-    if (!user.avatarPublicId) {
-      errorResponse(res, ErrorVi.NO_AVATAR, 400);
-      return;
-    }
-
-    await cloudinary.uploader.destroy(user.avatarPublicId).catch(() => {});
-
-    await prisma.user.update({
-      where: { id: req.user!.id },
-      data: { avatarUrl: null, avatarPublicId: null },
-    });
-
-    successResponse(res, null, "Avatar deleted");
-  } catch (err) {
-    next(err);
-  }
-};
+export const deleteAvatar = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const result = await imageService.deleteAvatar(req.user!.id);
+    respondSuccess(res, result);
+  },
+);

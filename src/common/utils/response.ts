@@ -41,6 +41,19 @@ export const respondSuccess = <T>(
   );
 };
 
+export type DashboardPayload = {
+  message: string;
+  statusCode?: number;
+} & Record<string, unknown>;
+
+export const respondDashboard = (
+  res: Response,
+  payload: DashboardPayload,
+): Response => {
+  const { message, statusCode = 200, ...rest } = payload;
+  return res.status(statusCode).json({ success: true, message, ...rest });
+};
+
 export const paginatedResponse = (
   res: Response,
   data: unknown[],

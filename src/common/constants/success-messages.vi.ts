@@ -28,6 +28,8 @@ export const SuccessVi = {
   SESSION_REVOKED: "Đã hủy phiên đăng nhập thành công",
 
   BANNER_IMAGE_UPLOADED: "Tải ảnh banner thành công",
+  AVATAR_UPLOADED: "Tải ảnh đại diện thành công",
+  AVATAR_DELETED: "Xóa ảnh đại diện thành công",
 
   CART_RETRIEVED: "Lấy giỏ hàng thành công",
   CART_ITEM_ADDED: "Thêm vào giỏ hàng thành công",
@@ -45,6 +47,26 @@ export const SuccessVi = {
   COUPON_ARCHIVED: "Đã lưu trữ mã giảm giá",
   COUPON_COLLECTED: "Lưu mã giảm giá thành công",
   COUPON_VALID: "Mã giảm giá hợp lệ",
+
+  DASHBOARD_OVERVIEW_RETRIEVED: "Lấy tổng quan dashboard thành công",
+  DASHBOARD_DAILY_REVENUE_RETRIEVED: "Lấy doanh thu theo ngày thành công",
+  DASHBOARD_MONTHLY_REVENUE_RETRIEVED: "Lấy doanh thu theo tháng thành công",
+  DASHBOARD_TOP_PRODUCTS_RETRIEVED: "Lấy sản phẩm bán chạy thành công",
+
+  ORDER_CREATED: "Tạo đơn hàng thành công",
+  ORDER_RETRIEVED: "Lấy thông tin đơn hàng thành công",
+  ORDER_CANCELLED: "Hủy đơn hàng thành công",
+  ORDER_CANCEL_REQUEST_SUBMITTED: "Đã gửi yêu cầu hủy đơn",
+  ORDER_CANCEL_REQUESTS_RETRIEVED: "Lấy danh sách yêu cầu hủy thành công",
+  ORDER_STATUS_UPDATED: "Cập nhật trạng thái đơn hàng thành công",
+  ORDER_CONFIRMED: "Xác nhận đơn hàng thành công",
+  ORDER_SHIPPING_UPDATED: "Cập nhật trạng thái vận chuyển thành công",
+  ORDER_DELIVERED: "Đánh dấu giao hàng thành công",
+  ORDER_DELIVERY_FAILED: "Đánh dấu giao hàng thất bại thành công",
+  ORDER_REFUND_RECORDED: "Ghi nhận hoàn tiền thành công",
+  ORDER_CANCEL_REQUEST_APPROVED: "Đã duyệt yêu cầu hủy đơn",
+  ORDER_CANCEL_REQUEST_REJECTED: "Đã từ chối yêu cầu hủy đơn",
+  ORDER_PAYMENT_URL_GENERATED: "Tạo link thanh toán thành công",
 
   AI_RECOMMENDATIONS_GENERATED: "Tạo gợi ý sản phẩm thành công",
   AI_CHAT_SESSION_CREATED: "Tạo phiên chat thành công",
