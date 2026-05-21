@@ -62,14 +62,6 @@ export const productSearchService = {
       .buildSearchVariants(filters.keywords)
       .filter(isFullTextQueryValid);
 
-    console.info("[ProductSearch] Filters", {
-      categoryId: filters.categoryId,
-      gender: filters.gender,
-      styles: filters.styles,
-      keywords: filters.keywords.slice(0, 80),
-      keywordVariants: keywordVariants.slice(0, 4),
-    });
-
     const metadataHits = await productSearchRepository.searchByMetadata(
       filters,
       limit,
@@ -98,9 +90,6 @@ export const productSearchService = {
 
     if (!products.length && keywordVariants.length) {
       usedFallback = true;
-      console.warn(
-        "[ProductSearch] No metadata+FTS hits — term/category fallback",
-      );
 
       for (const variant of keywordVariants) {
         const termHits = await productSearchRepository.searchByTermMatch(
@@ -113,17 +102,6 @@ export const productSearchService = {
         }
       }
     }
-
-    console.info("[ProductSearch] Results", {
-      total: products.length,
-      metadataMatchCount: metadataHits.length,
-      fullTextMatchCount: textHits.length,
-      topScores: products.slice(0, 3).map((p) => ({
-        id: p.id,
-        totalScore: p.totalScore,
-      })),
-      usedFallback,
-    });
 
     return {
       products,

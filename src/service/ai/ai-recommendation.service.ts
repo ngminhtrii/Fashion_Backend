@@ -150,7 +150,6 @@ export const aiRecommendationService = {
           };
         }
       } catch (err) {
-        console.warn("[AI Recommendation] Gemini failed, using fallback:", err);
         const fallbackIds = candidates.slice(0, limit).map((c) => c.id);
         const ordered = await aiRepository.findProductsByIds(fallbackIds);
         return {

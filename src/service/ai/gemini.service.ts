@@ -72,7 +72,6 @@ export const geminiService = {
   ): Promise<string> {
     this.assertAvailable();
     const models = getGeminiModelCandidates();
-    let lastError: unknown;
 
     for (const modelName of models) {
       try {
@@ -84,22 +83,16 @@ export const geminiService = {
         }
         return text.trim();
       } catch (err) {
-        lastError = err;
         if (isGeminiQuotaOrRateLimitError(err)) {
-          console.warn(`[Gemini] Quota/rate limit on model "${modelName}"`);
           continue;
         }
         if (isGeminiModelNotFoundError(err)) {
-          console.warn(
-            `[Gemini] Model not found or unsupported: "${modelName}"`,
-          );
           continue;
         }
         throw err;
       }
     }
 
-    console.warn("[Gemini] All model candidates failed:", lastError);
     throw new GeminiUnavailableError();
   },
 

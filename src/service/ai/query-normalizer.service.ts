@@ -195,11 +195,6 @@ export const queryNormalizerService = {
     tokens = removeStopWordTokens(tokens);
 
     const normalized = tokens.join(" ").trim().slice(0, 200);
-
-    if (normalized !== cleaned) {
-      console.info("[QueryNormalizer]", { raw: raw.slice(0, 120), normalized });
-    }
-
     return normalized;
   },
 

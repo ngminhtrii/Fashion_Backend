@@ -14,7 +14,7 @@ export const buildVnpayPaymentUrl = (
 
   if (!tmnCode || !secretKey) {
     throw new Error(
-      "VNPAY is not configured correctly: missing TMN code/hash secret",
+      "VNPAY không được cấu hình chính xác: thiếu mã TMN/mật khẩu hash",
     );
   }
 
@@ -31,7 +31,7 @@ export const buildVnpayPaymentUrl = (
     vnp_CurrCode: "VND",
     vnp_IpAddr: clientIp?.trim() || "127.0.0.1",
     vnp_Locale: "vn",
-    vnp_OrderInfo: `Payment_for_order_${orderCode}`,
+    vnp_OrderInfo: `Thanh_toan_cho_don_${orderCode}`,
     vnp_OrderType: "other",
     vnp_ReturnUrl: returnUrl,
     vnp_TxnRef: txnRef,
@@ -45,16 +45,6 @@ export const buildVnpayPaymentUrl = (
 
   params.vnp_SecureHash = signed;
   const queryString = buildCanonicalQuery(params);
-
-  if (process.env.NODE_ENV !== "production") {
-    console.log("[VNPAY_DEBUG]", {
-      tmnCode,
-      returnUrl,
-      amount: params.vnp_Amount,
-      txnRef: params.vnp_TxnRef,
-      createDate,
-    });
-  }
 
   return `${vnpUrl}?${queryString}`;
 };

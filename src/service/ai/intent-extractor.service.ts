@@ -49,9 +49,6 @@ export const intentExtractorService = {
         fallbackIntentFromMessage(trimmed),
         trimmed,
       );
-      console.info("[Intent] Gemini unavailable — rule fallback", {
-        intent: intent.intent,
-      });
       return { intent, source: "fallback" };
     }
 
@@ -61,26 +58,15 @@ export const intentExtractorService = {
         trimmed,
       );
       const intent = normalizeExtractedIntent(raw, trimmed);
-      console.info("[Intent] Extracted", {
-        intent: intent.intent,
-        categorySlug: intent.categorySlug,
-        keywords: intent.keywords.slice(0, 80),
-        source: "gemini",
-      });
       return { intent, source: "gemini" };
     } catch (err) {
       if (geminiService.isQuotaError(err)) {
-        console.warn("[Intent] Gemini quota — fallback intent");
         const intent = applyFallbackKeywordNormalization(
           fallbackIntentFromMessage(trimmed),
           trimmed,
         );
         return { intent, source: "fallback" };
       }
-      console.warn(
-        "[Intent] Gemini invalid/failed — casual_chat fallback",
-        err,
-      );
       return { intent: CASUAL_CHAT_INTENT, source: "fallback" };
     }
   },

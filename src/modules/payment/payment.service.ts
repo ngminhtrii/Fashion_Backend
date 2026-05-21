@@ -1,8 +1,4 @@
-import type {
-  OrderStatus,
-  PaymentStatus,
-  Prisma,
-} from "@prisma/client";
+import type { OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
 import { AppError } from "../../exceptions/app-error";
 import { orderRepository } from "../../repository/order.repository";
 import {
@@ -32,7 +28,11 @@ async function applyVerifiedVnpayResult(
   const amount = amountCents / 100;
 
   if (!orderId) {
-    return { orderId: undefined, isSuccess: false, message: "Thiếu mã giao dịch" };
+    return {
+      orderId: undefined,
+      isSuccess: false,
+      message: "Thiếu mã giao dịch",
+    };
   }
 
   const order = await orderRepository.findOrderById(orderId);
@@ -41,7 +41,11 @@ async function applyVerifiedVnpayResult(
   }
 
   if (order.paymentMethod !== "vnpay") {
-    return { orderId, isSuccess: false, message: "Đơn không thanh toán qua VNPAY" };
+    return {
+      orderId,
+      isSuccess: false,
+      message: "Đơn không thanh toán qua VNPAY",
+    };
   }
 
   const expected = Number(order.totalAfterDiscountAndShipping);
@@ -52,7 +56,11 @@ async function applyVerifiedVnpayResult(
   const isGatewaySuccess = isVnpayGatewaySuccess(query);
 
   if (order.paymentStatus === "paid" && isGatewaySuccess) {
-    return { orderId, isSuccess: true, message: "Đơn đã được xác nhận trước đó" };
+    return {
+      orderId,
+      isSuccess: true,
+      message: "Đơn đã được xác nhận trước đó",
+    };
   }
   if (order.paymentStatus === "paid" && !isGatewaySuccess) {
     return { orderId, isSuccess: true, message: "Đơn đã thanh toán" };
@@ -265,8 +273,7 @@ export const paymentService = {
       order.paymentStatus === "pending" || order.paymentStatus === "unpaid";
     if (unsettled) {
       await applyVerifiedVnpayResult(query);
-      order =
-        (await orderRepository.findOrderById(orderId)) ?? order;
+      order = (await orderRepository.findOrderById(orderId)) ?? order;
     }
 
     const dbStatus = mapPaymentStatusLabel(order.paymentStatus);
@@ -335,32 +342,21 @@ export const paymentService = {
     const txnRef = query.vnp_TxnRef;
     const orderId = txnRef ? parseOrderIdFromTxnRef(txnRef) : null;
     const order = orderId ? await orderRepository.findOrderById(orderId) : null;
-    if (!order) return { rspCode: "01", message: "Order not found" };
+    if (!order) return { rspCode: "01", message: "Không tìm thấy đơn hàng" };
 
-    if (
-      order.paymentStatus === "paid" &&
-      isVnpayGatewaySuccess(query)
-    ) {
-      return { rspCode: "00", message: "Order already confirmed" };
-    }
-
-    if (process.env.NODE_ENV !== "production") {
-      console.log("[VNPAY_IPN]", {
-        txnRef: query.vnp_TxnRef,
-        responseCode: query.vnp_ResponseCode,
-        transactionStatus: query.vnp_TransactionStatus,
-      });
+    if (order.paymentStatus === "paid" && isVnpayGatewaySuccess(query)) {
+      return { rspCode: "00", message: "Đơn đã được xác nhận" };
     }
 
     const result = await applyVerifiedVnpayResult(query);
     if (!result.orderId) {
       return { rspCode: "01", message: result.message };
     }
-    if (result.message === "Amount mismatch") {
-      return { rspCode: "04", message: "Invalid amount" };
+    if (result.message === "Số tiền không khớp") {
+      return { rspCode: "04", message: "Số tiền không khớp" };
     }
 
-    return { rspCode: "00", message: "Confirm Success" };
+    return { rspCode: "00", message: "Xác nhận thành công" };
   },
 
   applyVerifiedVnpayResult,

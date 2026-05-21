@@ -59,7 +59,6 @@ USER: ${options.message}`;
       return { text, suggestions };
     } catch (err) {
       if (geminiService.isQuotaError(err)) {
-        console.warn("[AI Response] Gemini quota — template reply");
         return {
           text: this.templateReply(
             options.toolData,
@@ -89,29 +88,29 @@ USER: ${options.message}`;
     quotaExceeded = false,
   ): string {
     if (toolData.includes("ORDER_STATUS: Khách chưa đăng nhập")) {
-      return "Bạn vui lòng đăng nhập để mình tra cứu trạng thái đơn hàng nhé.";
+      return "Quý khách vui lòng đăng nhập để shop tra cứu trạng thái đơn hàng nhé.";
     }
     if (toolData.includes("MATCHED_PRODUCTS")) {
-      return "Mình đã tìm thấy một số sản phẩm phù hợp — bạn xem danh sách bên dưới nhé.";
+      return "Shop đã tìm thấy một số sản phẩm phù hợp — quý khách xem danh sách bên dưới nhé.";
     }
     if (
       toolData.includes("RECENT_ORDERS") ||
       toolData.includes("ORDER_DETAIL")
     ) {
-      return "Đây là thông tin đơn hàng của bạn (xem chi tiết trong tài khoản).";
+      return "Đây là thông tin đơn hàng của quý khách.";
     }
     if (toolData.includes("FAQ")) {
       const base =
-        "Theo chính sách shop: giao 2–5 ngày, COD hoặc VNPay, đổi trả trong 7 ngày nếu còn nguyên tem. Bạn cần hỗ trợ thêm phần nào?";
+        "Theo chính sách shop: giao 2–5 ngày, thanh toán COD hoặc VNPay, đổi trả trong 7 ngày nếu còn nguyên tem. Bạn cần hỗ trợ thêm phần nào?";
       return quotaExceeded
-        ? `${base} (Hạn mức Gemini tạm hết — shop vẫn trả lời theo dữ liệu có sẵn.)`
+        ? `${base} (Hạn mức AI tạm hết — quý khách thông cảm cho shop nhé.)`
         : base;
     }
     if (quotaExceeded) {
-      return "Hạn mức API Gemini đã hết tạm thời. Bạn vẫn có thể tìm sản phẩm và xem chính sách; thử lại sau hoặc liên hệ shop nếu cần hỗ trợ thêm.";
+      return "Hạn mức API AI đã hết tạm thời. Quý khách thông cảm cho shop nhé.";
     }
     return userId
-      ? `Cảm ơn bạn đã nhắn: "${message.slice(0, 80)}". Bạn có thể hỏi về sản phẩm, phối đồ hoặc chính sách giao hàng.`
-      : "Xin chào! Bạn có thể hỏi về sản phẩm hoặc chính sách shop. Đăng nhập để tra cứu đơn hàng.";
+      ? `Cảm ơn quý khách đã nhắn: "${message.slice(0, 80)}". Quý khách có thể hỏi về sản phẩm, phối đồ hoặc chính sách giao hàng.`
+      : "Xin chào! Quý khách có thể hỏi về sản phẩm hoặc chính sách shop. Đăng nhập để tra cứu đơn hàng.";
   },
 };
