@@ -1,6 +1,10 @@
 import { ColorType as PrismaColorType } from "@prisma/client";
 import { AppError } from "../exceptions/app-error";
-import { CreateColorDto, UpdateColorDto } from "../dto/color/color.dto";
+import {
+  ColorTypeDto,
+  CreateColorDto,
+  UpdateColorDto,
+} from "../dto/color/color.dto";
 import { toColorDto } from "../mapper/color.mapper";
 import { colorRepository } from "../repository/color.repository";
 import { ErrorVi } from "../common/constants/error-messages.vi";
@@ -49,14 +53,22 @@ export const colorService = {
    * @returns Promise<{ data: ColorDto; message: string; statusCode: number }>
    */
   async createColor(payload: CreateColorDto) {
-    const data = {
-      ...payload,
-      type: payload.type ?? "solid",
-    };
-    const color = await colorRepository.create({
-      ...data,
-      type: data.type as PrismaColorType,
-    });
+    const type = (payload.type ?? ColorTypeDto.solid) as PrismaColorType;
+    const data =
+      type === "half"
+        ? {
+            name: payload.name,
+            type,
+            colors: payload.colors ?? [],
+            code: null,
+          }
+        : {
+            name: payload.name,
+            type,
+            code: payload.code ?? null,
+            colors: [] as string[],
+          };
+    const color = await colorRepository.create(data);
     return {
       data: toColorDto(color),
       message: "Color created",

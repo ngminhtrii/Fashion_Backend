@@ -3,10 +3,12 @@ import {
   ArrayMinSize,
   IsArray,
   IsEnum,
+  IsNotEmpty,
   IsOptional,
   IsString,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from "class-validator";
 
 export enum ColorTypeDto {
@@ -20,14 +22,19 @@ export class CreateColorDto {
   @MaxLength(100)
   name!: string;
 
-  @IsOptional()
+  @ValidateIf(
+    (o: CreateColorDto) =>
+      (o.type ?? ColorTypeDto.solid) === ColorTypeDto.solid,
+  )
   @IsString()
+  @IsNotEmpty()
   code?: string;
 
+  @ValidateIf((o: CreateColorDto) => o.type === ColorTypeDto.half)
   @IsArray()
-  @ArrayMinSize(1)
+  @ArrayMinSize(2)
   @IsString({ each: true })
-  colors!: string[];
+  colors?: string[];
 
   @IsOptional()
   @IsEnum(ColorTypeDto)
