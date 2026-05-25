@@ -1,5 +1,8 @@
-import { cloudinary } from "../config/cloudinary";
 import { generateUniqueSlug } from "../common/utils/slug";
+import {
+  buildBrandLogoFields,
+  deleteLocalUploadFile,
+} from "../common/utils/file-storage";
 import { AppError } from "../exceptions/app-error";
 import {
   CreateBrandDto,
@@ -10,10 +13,6 @@ import { toBrandDto } from "../mapper/brand.mapper";
 import { brandRepository } from "../repository/brand.repository";
 import { ErrorVi } from "../common/constants/error-messages.vi";
 import { SuccessVi } from "../common/constants/success-messages.vi";
-
-type UploadFile =
-  | (Express.Multer.File & { path: string; filename: string })
-  | undefined;
 
 export const brandService = {
   /**
@@ -78,15 +77,14 @@ export const brandService = {
    * @param file File
    * @returns Promise<{ data: BrandDto; message: string; statusCode: number }>
    */
-  async createBrand(payload: CreateBrandDto, file: UploadFile) {
+  async createBrand(payload: CreateBrandDto, file?: Express.Multer.File) {
     const { name, description } = payload;
     const slug = await generateUniqueSlug(name, "brand");
     const brand = await brandRepository.create({
       name,
       slug,
       description,
-      logoUrl: file?.path,
-      logoPublicId: file?.filename,
+      ...(file ? buildBrandLogoFields(file) : {}),
     });
     return {
       data: toBrandDto(brand),
@@ -102,7 +100,7 @@ export const brandService = {
    * @param file File
    * @returns Promise<{ data: BrandDto; message: string }>
    */
-  async updateBrand(id: string, payload: UpdateBrandDto, file: UploadFile) {
+  async updateBrand(id: string, payload: UpdateBrandDto, file?: Express.Multer.File) {
     const { name, description } = payload;
     const existing = await brandRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
@@ -115,12 +113,8 @@ export const brandService = {
     let logoPublicId = existing.logoPublicId;
 
     if (file) {
-      if (existing.logoPublicId)
-        await cloudinary.uploader
-          .destroy(existing.logoPublicId as string)
-          .catch(() => undefined);
-      logoUrl = file.path;
-      logoPublicId = file.filename;
+      await deleteLocalUploadFile(existing.logoPublicId);
+      ({ logoUrl, logoPublicId } = buildBrandLogoFields(file));
     }
 
     const brand = await brandRepository.update(id, {
@@ -144,11 +138,7 @@ export const brandService = {
     if (!existing.logoUrl && !existing.logoPublicId)
       throw new AppError(ErrorVi.BRAND_NO_LOGO, 400);
 
-    if (existing.logoPublicId) {
-      await cloudinary.uploader
-        .destroy(existing.logoPublicId as string)
-        .catch(() => undefined);
-    }
+    await deleteLocalUploadFile(existing.logoPublicId);
 
     const brand = await brandRepository.update(id, {
       logoUrl: null,

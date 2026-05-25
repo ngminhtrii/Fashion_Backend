@@ -1,3 +1,5 @@
+import path from 'path';
+
 function parseRateLimitEnabled(): boolean {
   const raw = process.env.RATE_LIMIT_ENABLED?.trim().toLowerCase();
   if (raw === 'false' || raw === '0' || raw === 'no') return false;
@@ -5,10 +7,17 @@ function parseRateLimitEnabled(): boolean {
   return process.env.NODE_ENV === 'production';
 }
 
+const port = Number(process.env.PORT) || 5005;
+
 export const env = {
   nodeEnv: process.env.NODE_ENV ?? 'development',
-  port: Number(process.env.PORT) || 5005,
+  port,
   clientUrl: process.env.CLIENT_URL ?? 'http://localhost:5173',
+  apiPublicUrl:
+    process.env.API_PUBLIC_URL?.trim() || `http://localhost:${port}`,
+  uploadDir:
+    process.env.UPLOAD_DIR?.trim() ||
+    path.join(process.cwd(), 'uploads'),
   isProduction: process.env.NODE_ENV === 'production',
   rateLimitEnabled: parseRateLimitEnabled(),
   geminiApiKey: process.env.GEMINI_API_KEY?.trim() ?? '',

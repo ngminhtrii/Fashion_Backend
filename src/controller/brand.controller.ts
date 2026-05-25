@@ -75,9 +75,7 @@ export const createBrand = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const result = await brandService.createBrand(
       req.body,
-      req.file as
-        | (Express.Multer.File & { path: string; filename: string })
-        | undefined,
+      req.file,
     );
     respondSuccess(res, result);
   },
@@ -95,9 +93,7 @@ export const updateBrand = asyncHandler(
     const result = await brandService.updateBrand(
       brandId,
       req.body,
-      req.file as
-        | (Express.Multer.File & { path: string; filename: string })
-        | undefined,
+      req.file,
     );
     respondSuccess(res, result);
   },

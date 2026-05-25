@@ -11,10 +11,16 @@ import {
   notFoundMiddleware,
 } from "./middleware/error.middleware";
 import { env } from "./config/env";
+import { getUploadRoot } from "./common/utils/file-storage";
 
 const app = express();
 app.set("trust proxy", 1);
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  }),
+);
+app.use("/uploads", express.static(getUploadRoot()));
 app.use(
   cors({
     origin: env.clientUrl,

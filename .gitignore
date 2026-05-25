@@ -26,6 +26,7 @@ lerna-debug.log*
 .cache/
 tmp/
 temp/
+uploads/
 *.pid
 *.seed
 *.pid.lock

@@ -12,7 +12,7 @@ import {
 } from "../controller/brand.controller";
 import { authenticate } from "../middleware/auth.middleware";
 import { requireAdmin } from "../middleware/role.middleware";
-import { uploadBrandLogo } from "../config/cloudinary";
+import { uploadBrandLogo } from "../config/upload";
 import {
   validateCreateBrand,
   validateGetBrandsQuery,
