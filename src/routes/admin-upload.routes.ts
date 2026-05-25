@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { uploadBannerImage } from "../controller/admin-upload.controller";
-import { uploadSiteBanner } from "../config/cloudinary";
+import { uploadSiteBanner } from "../config/upload";
 
 const router = Router();
 

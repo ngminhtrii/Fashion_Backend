@@ -12,11 +12,7 @@ import { adminUploadService } from "../service/admin-upload.service";
  */
 export const uploadBannerImage = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
-    const result = adminUploadService.uploadBannerImage(
-      req.file as
-        | (Express.Multer.File & { path: string; filename: string })
-        | undefined,
-    );
+    const result = await adminUploadService.uploadBannerImage(req.file);
     respondSuccess(res, result);
   },
 );

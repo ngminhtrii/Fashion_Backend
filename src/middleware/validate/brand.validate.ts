@@ -8,7 +8,6 @@ import {
   UpdateBrandDto,
 } from "../../dto/brand/brand.dto";
 import { firstQueryString } from "../../common/utils/request";
-
 const mapValidationErrors = (errors: Awaited<ReturnType<typeof validate>>) =>
   errors.flatMap((error) =>
     Object.values(error.constraints ?? {}).map((message) => ({

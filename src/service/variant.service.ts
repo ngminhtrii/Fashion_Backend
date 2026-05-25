@@ -1,5 +1,11 @@
+import path from "path";
 import type { Prisma } from "@prisma/client";
-import { cloudinary } from "../config/cloudinary";
+import {
+  deleteLocalUploadFile,
+  finalizeLocalUploads,
+  slugifyFilenameBase,
+  UPLOAD_FOLDERS,
+} from "../common/utils/file-storage";
 import { AppError } from "../exceptions/app-error";
 import { ErrorVi } from "../common/constants/error-messages.vi";
 import { SuccessVi } from "../common/constants/success-messages.vi";
@@ -8,8 +14,6 @@ import type {
   VariantUpdateInput,
 } from "../dto/variant/variant.schemas";
 import { variantRepository } from "../repository/variant.repository";
-
-type UploadFile = Express.Multer.File & { path: string; filename: string };
 
 const parseImageOrdersFromBody = (
   body: unknown,
@@ -196,7 +200,7 @@ export const variantService = {
    * @param files Files
    * @returns Promise<{ data: VariantImage[]; message: string; statusCode: number }>
    */
-  async uploadVariantImages(id: string, files?: UploadFile[]) {
+  async uploadVariantImages(id: string, files?: Express.Multer.File[]) {
     if (!files?.length) {
       throw new AppError(ErrorVi.NO_FILE_UPLOADED, 400);
     }
@@ -204,13 +208,25 @@ export const variantService = {
     const existing = await variantRepository.findActiveByIdPlain(id);
     if (!existing) throw new AppError(ErrorVi.VARIANT_NOT_FOUND, 404);
 
+    const finalized = await finalizeLocalUploads(
+      files,
+      UPLOAD_FOLDERS.variants,
+      (index, file) => {
+        const base = slugifyFilenameBase(
+          path.parse(file.originalname).name,
+          "variant-image",
+        );
+        return `variant-${id.slice(0, 8)}-${base}-${index + 1}`;
+      },
+    );
+
     const currentMaxOrder =
       await variantRepository.findMaxImageDisplayOrder(id);
     const startOrder = (currentMaxOrder?.displayOrder ?? -1) + 1;
     const hasExistingMain = await variantRepository.hasMainImage(id);
 
     await variantRepository.createManyImages(
-      files.map((f, i) => ({
+      finalized.map((f, i) => ({
         variantId: id,
         url: f.path,
         publicId: f.filename,
@@ -237,7 +253,7 @@ export const variantService = {
     const image = await variantRepository.findImage(variantId, imageId);
     if (!image) throw new AppError(ErrorVi.IMAGE_NOT_FOUND, 404);
 
-    await cloudinary.uploader.destroy(image.publicId).catch(() => undefined);
+    await deleteLocalUploadFile(image.publicId);
     await variantRepository.deleteImage(imageId);
 
     if (image.isMain) {

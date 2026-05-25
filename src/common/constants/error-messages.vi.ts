@@ -17,6 +17,9 @@ export const ErrorVi = {
   BRAND_LOGO_INVALID_TYPE: "Chỉ chấp nhận file JPG, JPEG hoặc PNG",
   BRAND_LOGO_TOO_LARGE: "Ảnh logo không được vượt quá 2MB",
   BRAND_LOGO_UNEXPECTED_FIELD: "Chỉ được tải lên một ảnh logo (field: logo)",
+  UPLOAD_IMAGE_INVALID_TYPE:
+    "Chỉ chấp nhận file ảnh JPG, JPEG, PNG hoặc WEBP",
+  UPLOAD_IMAGE_TOO_LARGE: "Kích thước ảnh vượt quá giới hạn cho phép",
   COLOR_NOT_FOUND: "Không tìm thấy màu",
   COLOR_NOT_FOUND_TRASH: "Không tìm thấy màu trong thùng rác",
   VARIANT_NOT_FOUND: "Không tìm thấy biến thể",

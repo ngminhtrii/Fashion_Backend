@@ -16,7 +16,7 @@ import {
 } from "../controller/variant.controller";
 import { authenticate } from "../middleware/auth.middleware";
 import { requireAdmin } from "../middleware/role.middleware";
-import { uploadVariantImages as multerUploadVariantImages } from "../config/cloudinary";
+import { uploadVariantImages as multerUploadVariantImages } from "../config/upload";
 
 const router = Router();
 

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { uploadAvatar as uploadAvatarController, deleteAvatar } from '../controller/image.controller';
 import { authenticate } from '../middleware/auth.middleware';
-import { uploadAvatar } from '../config/cloudinary';
+import { uploadAvatar } from '../config/upload';
 
 const router = Router();
 

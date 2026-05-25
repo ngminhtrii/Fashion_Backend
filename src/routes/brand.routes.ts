@@ -5,6 +5,7 @@ import {
   getBrandById,
   createBrand,
   updateBrand,
+  uploadBrandLogo,
   removeBrandLogo,
   deleteBrand,
   restoreBrand,
@@ -12,7 +13,7 @@ import {
 } from "../controller/brand.controller";
 import { authenticate } from "../middleware/auth.middleware";
 import { requireAdmin } from "../middleware/role.middleware";
-import { uploadBrandLogo } from "../config/upload";
+import { uploadBrandLogo as uploadBrandLogoMulter } from "../config/upload";
 import {
   validateCreateBrand,
   validateGetBrandsQuery,
@@ -29,7 +30,6 @@ router.post(
   "/",
   authenticate,
   requireAdmin,
-  uploadBrandLogo.single("logo"),
   validateCreateBrand,
   createBrand,
 );
@@ -37,9 +37,15 @@ router.put(
   "/:id",
   authenticate,
   requireAdmin,
-  uploadBrandLogo.single("logo"),
   validateUpdateBrand,
   updateBrand,
+);
+router.put(
+  "/:id/logo",
+  authenticate,
+  requireAdmin,
+  uploadBrandLogoMulter.single("logo"),
+  uploadBrandLogo,
 );
 router.delete("/:id/logo", authenticate, requireAdmin, removeBrandLogo);
 router.delete("/:id", authenticate, requireAdmin, deleteBrand);

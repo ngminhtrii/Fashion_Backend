@@ -1,63 +1,84 @@
-import path from "path";
-import { Request } from "express";
+import { randomUUID } from "crypto";
 import multer from "multer";
 import { ErrorVi } from "../common/constants/error-messages.vi";
 import {
+  AVATAR_MAX_BYTES,
   BRAND_LOGO_MAX_BYTES,
   ensureUploadDirectory,
-  getBrandLogoExtension,
+  getFileExtension,
   isBrandLogoExtensionAllowed,
-  pickUniqueFilename,
-  slugifyFilenameBase,
+  isBrandLogoMimeTypeAllowed,
+  isImageExtensionAllowed,
+  isImageMimeTypeAllowed,
+  PRODUCT_IMAGE_MAX_BYTES,
+  SITE_BANNER_MAX_BYTES,
   UPLOAD_FOLDERS,
+  VARIANT_IMAGE_MAX_BYTES,
+  type UploadFolder,
 } from "../common/utils/file-storage";
-import { brandRepository } from "../repository/brand.repository";
 
-const brandLogoFileFilter: multer.Options["fileFilter"] = (_req, file, cb) => {
-  if (isBrandLogoExtensionAllowed(file.originalname)) cb(null, true);
-  else cb(new Error(ErrorVi.BRAND_LOGO_INVALID_TYPE));
-};
+const createImageFileFilter =
+  (
+    allowExt: (name: string) => boolean,
+    allowMime: (mime: string) => boolean,
+    errorMessage: string,
+  ): multer.Options["fileFilter"] =>
+  (_req, file, cb) => {
+    if (allowMime(file.mimetype) && allowExt(file.originalname)) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error(errorMessage));
+  };
 
-const fallbackBrandLogoBasename = (originalname: string): string =>
-  slugifyFilenameBase(path.parse(originalname).name, "logo");
+const imageFileFilter = createImageFileFilter(
+  isImageExtensionAllowed,
+  isImageMimeTypeAllowed,
+  ErrorVi.UPLOAD_IMAGE_INVALID_TYPE,
+);
 
-const resolveBrandLogoBasename = async (
-  req: Request,
-  originalname: string,
-) => {
-  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
-  if (name) return `${slugifyFilenameBase(name)}-logo`;
+const brandLogoFileFilter = createImageFileFilter(
+  isBrandLogoExtensionAllowed,
+  isBrandLogoMimeTypeAllowed,
+  ErrorVi.BRAND_LOGO_INVALID_TYPE,
+);
 
-  const id = req.params?.id;
-  if (typeof id === "string" && id) {
-    const brand = await brandRepository.findActiveById(id);
-    return brand ? `${brand.slug}-logo` : `brand-${id.slice(0, 8)}-logo`;
-  }
-
-  return `${fallbackBrandLogoBasename(originalname)}-logo`;
-};
-
-const getBrandLogoUploadDir = () => ensureUploadDirectory(UPLOAD_FOLDERS.brands);
+const diskStorageFor = (folder: UploadFolder) =>
+  multer.diskStorage({
+    destination: (_req, _file, cb) =>
+      cb(null, ensureUploadDirectory(folder)),
+    filename: (_req, file, cb) => {
+      const ext = getFileExtension(file.originalname);
+      cb(null, `tmp-${randomUUID()}${ext}`);
+    },
+  });
 
 export const uploadBrandLogo = multer({
-  storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, getBrandLogoUploadDir()),
-    filename: async (req, file, cb) => {
-      try {
-        const dir = getBrandLogoUploadDir();
-        cb(
-          null,
-          pickUniqueFilename(
-            dir,
-            await resolveBrandLogoBasename(req, file.originalname),
-            getBrandLogoExtension(file.originalname),
-          ),
-        );
-      } catch (err) {
-        cb(err as Error, "");
-      }
-    },
-  }),
+  storage: diskStorageFor(UPLOAD_FOLDERS.brands),
   limits: { fileSize: BRAND_LOGO_MAX_BYTES, files: 1 },
   fileFilter: brandLogoFileFilter,
+});
+
+export const uploadAvatar = multer({
+  storage: diskStorageFor(UPLOAD_FOLDERS.avatars),
+  limits: { fileSize: AVATAR_MAX_BYTES, files: 1 },
+  fileFilter: imageFileFilter,
+});
+
+export const uploadProductImages = multer({
+  storage: diskStorageFor(UPLOAD_FOLDERS.products),
+  limits: { fileSize: PRODUCT_IMAGE_MAX_BYTES },
+  fileFilter: imageFileFilter,
+});
+
+export const uploadVariantImages = multer({
+  storage: diskStorageFor(UPLOAD_FOLDERS.variants),
+  limits: { fileSize: VARIANT_IMAGE_MAX_BYTES },
+  fileFilter: imageFileFilter,
+});
+
+export const uploadSiteBanner = multer({
+  storage: diskStorageFor(UPLOAD_FOLDERS.siteBanners),
+  limits: { fileSize: SITE_BANNER_MAX_BYTES, files: 1 },
+  fileFilter: imageFileFilter,
 });

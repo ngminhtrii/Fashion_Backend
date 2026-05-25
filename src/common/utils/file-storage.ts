@@ -4,64 +4,70 @@ import path from "path";
 import { env } from "../../config/env";
 import { createSlug } from "./slug";
 
-export const UPLOAD_FOLDERS = { brands: "brands" } as const;
+export const UPLOAD_FOLDERS = {
+  brands: "brands",
+  products: "products",
+  variants: "variants",
+  avatars: "avatars",
+  siteBanners: "site-banners",
+} as const;
+
 export type UploadFolder = (typeof UPLOAD_FOLDERS)[keyof typeof UPLOAD_FOLDERS];
 
 const LOCAL_UPLOAD_KEY_PATTERN =
   /^(brands|products|variants|avatars|site-banners)\/[^/]+$/;
 
-export const BRAND_LOGO_ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png"]);
-export const BRAND_LOGO_MAX_BYTES = 2 * 1024 * 1024;
+export const IMAGE_ALLOWED_EXT = new Set([
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+]);
+export const IMAGE_ALLOWED_MIME = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
 
-/**
- * lấy phần mở rộng file
- * @param originalname - tên file gốc
- * @returns phần mở rộng file
- */
-export const getBrandLogoExtension = (originalname: string): string =>
+export const BRAND_LOGO_ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png"]);
+export const BRAND_LOGO_ALLOWED_MIME = new Set(["image/jpeg", "image/png"]);
+export const BRAND_LOGO_MAX_BYTES = 2 * 1024 * 1024;
+export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+export const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const VARIANT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const SITE_BANNER_MAX_BYTES = 5 * 1024 * 1024;
+
+export const getFileExtension = (originalname: string): string =>
   path.extname(originalname).toLowerCase();
 
-/**
- * kiểm tra phần mở rộng file có hợp lệ không
- * @param originalname - tên file gốc
- * @returns boolean
- */
-export const isBrandLogoExtensionAllowed = (originalname: string): boolean =>
-  BRAND_LOGO_ALLOWED_EXT.has(getBrandLogoExtension(originalname));
+export const getBrandLogoExtension = getFileExtension;
 
-/**
- * lấy đường dẫn thư mục đích
- * @returns đường dẫn thư mục đích
- */
+export const isImageExtensionAllowed = (originalname: string): boolean =>
+  IMAGE_ALLOWED_EXT.has(getFileExtension(originalname));
+
+export const isBrandLogoExtensionAllowed = (originalname: string): boolean =>
+  BRAND_LOGO_ALLOWED_EXT.has(getFileExtension(originalname));
+
+export const isImageMimeTypeAllowed = (mimetype: string): boolean =>
+  IMAGE_ALLOWED_MIME.has(mimetype);
+
+export const isBrandLogoMimeTypeAllowed = (mimetype: string): boolean =>
+  BRAND_LOGO_ALLOWED_MIME.has(mimetype);
+
 export const getUploadRoot = (): string => path.resolve(env.uploadDir);
 
-/**
- * tạo thư mục đích nếu không tồn tại
- * @param folder - thư mục đích
- * @returns đường dẫn thư mục đích
- */
 export const ensureUploadDirectory = (folder: UploadFolder): string => {
   const dir = path.join(getUploadRoot(), folder);
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 };
 
-/**
- * tạo tất cả các thư mục đích
- * @returns void
- */
 export const initUploadDirectories = (): void => {
   Object.values(UPLOAD_FOLDERS).forEach((folder) =>
     ensureUploadDirectory(folder),
   );
 };
 
-/**
- * tạo slug từ tên file gốc
- * @param text - tên file gốc
- * @param fallback - tên file fallback
- * @returns slug từ tên file gốc
- */
 export const slugifyFilenameBase = (
   text: string,
   fallback = "upload",
@@ -70,13 +76,6 @@ export const slugifyFilenameBase = (
   return slug.slice(0, 60);
 };
 
-/**
- * tạo tên file duy nhất trong thư mục đích
- * @param directory - thư mục đích
- * @param base - tên file
- * @param ext - phần mở rộng
- * @returns tên file duy nhất trong thư mục đích
- */
 export const pickUniqueFilename = (
   directory: string,
   base: string,
@@ -92,22 +91,118 @@ export const pickUniqueFilename = (
   return name;
 };
 
+export type LocalUploadFields = { url: string; publicId: string };
+
+export const buildLocalUploadFields = (
+  folder: UploadFolder,
+  filename: string,
+): LocalUploadFields => {
+  const publicId = `${folder}/${filename}`;
+  const base = env.apiPublicUrl.replace(/\/$/, "");
+  return { url: `${base}/uploads/${publicId}`, publicId };
+};
+
 /**
- * ánh xạ file được tải lên thành url và storage key
- * @param file - file
- * @returns { url: string; storageKey: string }
+ * Đổi tên file tạm multer sang tên cuối và trả về url / publicId (storage key).
  */
+export const finalizeLocalUpload = async (
+  file: Express.Multer.File,
+  folder: UploadFolder,
+  basename: string,
+): Promise<LocalUploadFields> => {
+  const dir = ensureUploadDirectory(folder);
+  const ext = getFileExtension(file.originalname);
+  const finalName = pickUniqueFilename(dir, basename, ext);
+  const currentPath = path.join(dir, file.filename);
+  const finalPath = path.join(dir, finalName);
+  if (file.filename !== finalName) {
+    await fsPromises.rename(currentPath, finalPath);
+    file.filename = finalName;
+  }
+  return buildLocalUploadFields(folder, file.filename);
+};
+
+export const applyLocalUploadFieldsToFile = (
+  file: Express.Multer.File,
+  fields: LocalUploadFields,
+): Express.Multer.File & { path: string; filename: string } => {
+  Object.assign(file, { path: fields.url, filename: fields.publicId });
+  return file as Express.Multer.File & { path: string; filename: string };
+};
+
+export const finalizeLocalUploads = async (
+  files: Express.Multer.File[],
+  folder: UploadFolder,
+  basenameFor: (index: number, file: Express.Multer.File) => string,
+): Promise<Array<Express.Multer.File & { path: string; filename: string }>> => {
+  const results: Array<Express.Multer.File & { path: string; filename: string }> =
+    [];
+  for (let i = 0; i < files.length; i += 1) {
+    const file = files[i];
+    const fields = await finalizeLocalUpload(file, folder, basenameFor(i, file));
+    results.push(applyLocalUploadFieldsToFile(file, fields));
+  }
+  return results;
+};
+
+export type BrandLogoBasenameInput = {
+  name?: string;
+  slug?: string;
+  brandId?: string;
+  originalname?: string;
+};
+
+export const resolveBrandLogoBasename = ({
+  name,
+  slug,
+  brandId,
+  originalname,
+}: BrandLogoBasenameInput): string => {
+  if (typeof name === "string" && name.trim())
+    return `${slugifyFilenameBase(name.trim())}-logo`;
+  if (slug) return `${slug}-logo`;
+  if (brandId) return `brand-${brandId.slice(0, 8)}-logo`;
+  if (originalname)
+    return `${slugifyFilenameBase(path.parse(originalname).name, "logo")}-logo`;
+  return "logo";
+};
+
+export const finalizeBrandLogoUpload = async (
+  file: Express.Multer.File,
+  basename: string,
+): Promise<{ logoUrl: string; logoPublicId: string }> => {
+  const { url, publicId } = await finalizeLocalUpload(
+    file,
+    UPLOAD_FOLDERS.brands,
+    basename,
+  );
+  return { logoUrl: url, logoPublicId: publicId };
+};
+
 export const buildBrandLogoFields = (file: Express.Multer.File) => {
   const logoPublicId = `${UPLOAD_FOLDERS.brands}/${file.filename}`;
   const base = env.apiPublicUrl.replace(/\/$/, "");
   return { logoUrl: `${base}/uploads/${logoPublicId}`, logoPublicId };
 };
 
-/**
- * xóa file từ thư mục đích
- * @param storageKey - tên file
- * @returns Promise<void>
- */
+/** Xóa file vừa upload (tên tạm hoặc storage key đầy đủ). */
+export const deleteUploadedFile = async (
+  file?: Express.Multer.File | null,
+  folder?: UploadFolder,
+): Promise<void> => {
+  if (!file?.filename) return;
+  const key = file.filename.includes("/")
+    ? file.filename
+    : folder
+      ? `${folder}/${file.filename}`
+      : file.filename;
+  await deleteLocalUploadFile(key);
+};
+
+export const deleteUploadedBrandLogoFile = (
+  file?: Express.Multer.File | null,
+): Promise<void> => deleteUploadedFile(file, UPLOAD_FOLDERS.brands);
+
 export const deleteLocalUploadFile = async (
   storageKey: string | null | undefined,
 ): Promise<void> => {

@@ -1,4 +1,11 @@
+import path from "path";
 import { Prisma } from "@prisma/client";
+import {
+  deleteLocalUploadFile,
+  finalizeLocalUploads,
+  slugifyFilenameBase,
+  UPLOAD_FOLDERS,
+} from "../../common/utils/file-storage";
 import { generateUniqueSlug } from "../../common/utils/slug";
 import { AppError } from "../../exceptions/app-error";
 import {
@@ -75,7 +82,7 @@ export const productService = {
    * @param files Các file được tải lên
    * @returns Sản phẩm
    */
-  async createProduct(data: CreateProductDto, files?: UploadedProductFile[]) {
+  async createProduct(data: CreateProductDto, files?: Express.Multer.File[]) {
     const categoryId = String(data.categoryId);
     const brandId = String(data.brandId);
     const [category, brand] = await Promise.all([
@@ -87,20 +94,45 @@ export const productService = {
     if (!brand) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
 
     const slug = await generateUniqueSlug(data.name, "product");
-    const product = await productRepository.create({
-      name: data.name,
-      description: data.description,
-      categoryId,
-      brandId,
-      slug,
-      images: productImageMapper.mapCreateImages(files),
-    });
 
-    return {
-      data: product,
-      message: SuccessVi.PRODUCT_CREATED,
-      statusCode: 201,
-    };
+    let finalizedFiles: UploadedProductFile[] | undefined;
+    if (files?.length) {
+      finalizedFiles = await finalizeLocalUploads(
+        files,
+        UPLOAD_FOLDERS.products,
+        (index, file) => {
+          const base = slugifyFilenameBase(
+            path.parse(file.originalname).name,
+            "product-image",
+          );
+          return `${slug}-${base}-${index + 1}`;
+        },
+      );
+    }
+
+    try {
+      const product = await productRepository.create({
+        name: data.name,
+        description: data.description,
+        categoryId,
+        brandId,
+        slug,
+        images: productImageMapper.mapCreateImages(finalizedFiles),
+      });
+
+      return {
+        data: product,
+        message: SuccessVi.PRODUCT_CREATED,
+        statusCode: 201,
+      };
+    } catch (err) {
+      if (finalizedFiles?.length) {
+        await Promise.all(
+          finalizedFiles.map((f) => deleteLocalUploadFile(f.filename)),
+        );
+      }
+      throw err;
+    }
   },
 
   /**
@@ -260,7 +292,7 @@ export const productService = {
    * @param files Các file được tải lên
    * @returns Sản phẩm
    */
-  async uploadProductImages(id: string, files?: UploadedProductFile[]) {
+  async uploadProductImages(id: string, files?: Express.Multer.File[]) {
     await productImageService.uploadProductImages(id, files);
     const images = await productRepository.findImagesByProductId(id);
     return {

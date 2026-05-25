@@ -84,7 +84,8 @@ export const errorMiddleware = (
 
   if (
     err.message === ErrorVi.BRAND_LOGO_INVALID_TYPE ||
-    err.message === ErrorVi.BRAND_LOGO_UNEXPECTED_FIELD
+    err.message === ErrorVi.BRAND_LOGO_UNEXPECTED_FIELD ||
+    err.message === ErrorVi.UPLOAD_IMAGE_INVALID_TYPE
   ) {
     res.status(400).json({ success: false, message: err.message, errors: [] });
     return;

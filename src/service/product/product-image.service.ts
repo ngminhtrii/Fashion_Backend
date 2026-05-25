@@ -1,24 +1,36 @@
-import { cloudinary } from "../../config/cloudinary";
+import path from "path";
+import {
+  deleteLocalUploadFile,
+  finalizeLocalUploads,
+  slugifyFilenameBase,
+  UPLOAD_FOLDERS,
+} from "../../common/utils/file-storage";
 import { productRepository } from "../../repository/product.repository";
 import { AppError } from "../../exceptions/app-error";
 import { ErrorVi } from "../../common/constants/error-messages.vi";
-import { UploadedProductFile } from "../../mapper/product-image.mapper";
+const finalizeProductFiles = async (
+  files: Express.Multer.File[],
+  productId: string,
+) =>
+  finalizeLocalUploads(files, UPLOAD_FOLDERS.products, (index, file) => {
+    const base = slugifyFilenameBase(
+      path.parse(file.originalname).name,
+      "product-image",
+    );
+    return `product-${productId.slice(0, 8)}-${base}-${index + 1}`;
+  });
 
 export const productImageService = {
-  /**
-   * Tải ảnh sản phẩm
-   * @param productId ID sản phẩm
-   * @param files Các file được tải lên
-   * @returns void
-   */
   async uploadProductImages(
     productId: string,
-    files?: UploadedProductFile[],
+    files?: Express.Multer.File[],
   ): Promise<void> {
     if (!files?.length) throw new AppError(ErrorVi.NO_FILE_UPLOADED, 400);
 
     const product = await productRepository.findActiveById(productId);
     if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
+
+    const finalized = await finalizeProductFiles(files, productId);
 
     const [currentLastImage, currentMainImage] = await Promise.all([
       productRepository.findLastImageByOrder(productId),
@@ -27,7 +39,7 @@ export const productImageService = {
 
     const startOrder = (currentLastImage?.displayOrder ?? -1) + 1;
     await productRepository.createManyImages(
-      files.map((file, index) => ({
+      finalized.map((file, index) => ({
         productId,
         url: file.path,
         publicId: file.filename,
@@ -37,12 +49,6 @@ export const productImageService = {
     );
   },
 
-  /**
-   * Đặt ảnh chính sản phẩm
-   * @param productId ID sản phẩm
-   * @param imageId ID ảnh
-   * @returns void
-   */
   async setProductMainImage(productId: string, imageId: string): Promise<void> {
     const product = await productRepository.findActiveById(productId);
     if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
@@ -54,12 +60,6 @@ export const productImageService = {
     await productRepository.setMainImage(imageId);
   },
 
-  /**
-   * Sắp xếp lại ảnh sản phẩm
-   * @param productId ID sản phẩm
-   * @param imageOrders Danh sách thứ tự ảnh
-   * @returns void
-   */
   async reorderProductImages(
     productId: string,
     imageOrders: Array<{ id: string; displayOrder: number }>,
@@ -73,17 +73,11 @@ export const productImageService = {
     await productRepository.reorderImages(productId, imageOrders);
   },
 
-  /**
-   * Xóa ảnh sản phẩm
-   * @param productId ID sản phẩm
-   * @param imageId ID ảnh
-   * @returns void
-   */
   async deleteProductImage(productId: string, imageId: string): Promise<void> {
     const image = await productRepository.findImageById(productId, imageId);
     if (!image) return;
 
-    await cloudinary.uploader.destroy(image.publicId as string).catch(() => {});
+    await deleteLocalUploadFile(image.publicId as string);
     await productRepository.deleteImage(imageId);
 
     if (!image.isMain) return;

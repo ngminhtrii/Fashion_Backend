@@ -73,10 +73,7 @@ export const getBrandById = asyncHandler(
  */
 export const createBrand = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
-    const result = await brandService.createBrand(
-      req.body,
-      req.file,
-    );
+    const result = await brandService.createBrand(req.body);
     respondSuccess(res, result);
   },
 );
@@ -90,11 +87,21 @@ export const createBrand = asyncHandler(
 export const updateBrand = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const brandId = readPathParam(req.params.id, "brand id");
-    const result = await brandService.updateBrand(
-      brandId,
-      req.body,
-      req.file,
-    );
+    const result = await brandService.updateBrand(brandId, req.body);
+    respondSuccess(res, result);
+  },
+);
+
+/**
+ * Tải logo thương hiệu
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
+export const uploadBrandLogo = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const brandId = readPathParam(req.params.id, "brand id");
+    const result = await brandService.uploadBrandLogo(brandId, req.file);
     respondSuccess(res, result);
   },
 );

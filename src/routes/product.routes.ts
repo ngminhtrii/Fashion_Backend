@@ -6,7 +6,7 @@ import {
 } from '../controller/product.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
-import { uploadProductImages as multerUploadProductImages } from '../config/cloudinary';
+import { uploadProductImages as multerUploadProductImages } from '../config/upload';
 import {
   validateCreateProduct,
   validateGetProductsQuery,
