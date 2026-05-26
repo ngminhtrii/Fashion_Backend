@@ -17,28 +17,34 @@ import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
 
 export const brandService = {
+  /**
+   * Lấy danh sách thương hiệu
+   * @param filters - Các bộ lọc
+   * @param pagination - Thông tin phân trang
+   * @returns Danh sách thương hiệu
+   */
   async getBrands(
-    query: { isActive?: string },
+    filters: { isActive?: boolean },
     pagination: { skip: number; limit: number },
   ) {
-    const isActive =
-      query.isActive !== undefined ? query.isActive === "true" : undefined;
-    const where = {
-      deletedAt: null,
-      ...(isActive !== undefined && { isActive }),
-    };
     const [brands, total] = await brandRepository.listActive(
-      where,
+      filters,
       pagination.skip,
       pagination.limit,
     );
     return {
       data: brands.map(toBrandDto),
       total,
-      message: SuccessMessages.LIST_RETRIEVED,
+      message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
+      statusCode: 200,
     };
   },
 
+  /**
+   * Lấy danh sách thương hiệu đã xóa
+   * @param pagination - Thông tin phân trang
+   * @returns Danh sách thương hiệu đã xóa
+   */
   async getDeletedBrands(pagination: { skip: number; limit: number }) {
     const [brands, total] = await brandRepository.listDeleted(
       pagination.skip,
@@ -47,7 +53,8 @@ export const brandService = {
     return {
       data: brands.map(toBrandDto),
       total,
-      message: SuccessMessages.LIST_RETRIEVED,
+      message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
+      statusCode: 200,
     };
   },
 
@@ -159,49 +166,90 @@ export const brandService = {
     }
   },
 
+  /**
+   * Xóa logo thương hiệu
+   * @param id - ID thương hiệu
+   * @returns Thương hiệu đã xóa logo
+   */
   async removeBrandLogo(id: string) {
-    const existing = await brandRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
-    if (!existing.logoUrl && !existing.logoPublicId)
+    const brand = await brandRepository.findActiveById(id);
+    if (!brand) {
+      throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
+    }
+    if (!brand.logoUrl && !brand.logoPublicId) {
       throw new AppError(ErrorMessages.BRAND_NO_LOGO, 400);
+    }
 
-    await deleteLocalUploadFile(existing.logoPublicId);
+    await deleteLocalUploadFile(brand.logoPublicId);
 
-    const brand = await brandRepository.update(id, {
+    const updatedBrand = await brandRepository.update(id, {
       logoUrl: null,
       logoPublicId: null,
     });
     return {
-      data: toBrandDto(brand),
-      message: SuccessMessages.BRAND_LOGO_REMOVED,
+      data: toBrandDto(updatedBrand),
+      message: SuccessMessages.BRAND_LOGO_REMOVED_SUCCESSFULLY,
+      statusCode: 200,
     };
   },
 
+  /**
+   * Xóa thương hiệu
+   * @param id - ID thương hiệu
+   * @param deletedById - ID người xóa
+   * @returns Thương hiệu đã xóa
+   */
   async deleteBrand(id: string, deletedById: string) {
-    const existing = await brandRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
-    await deleteLocalUploadFile(existing.logoPublicId);
+    const brand = await brandRepository.findActiveById(id);
+    if (!brand) {
+      throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
+    }
+
     await brandRepository.softDelete(id, deletedById);
-    return { data: null, message: SuccessMessages.BRAND_DELETED };
-  },
-
-  async restoreBrand(id: string) {
-    const existing = await brandRepository.findTrashedById(id);
-    if (!existing) throw new AppError(ErrorMessages.BRAND_NOT_FOUND_TRASH, 404);
-    const brand = await brandRepository.restore(id);
-    return { data: toBrandDto(brand), message: SuccessMessages.BRAND_RESTORED };
-  },
-
-  async toggleBrandStatus(id: string, payload: ToggleBrandStatusDto) {
-    const { isActive } = payload;
-    const existing = await brandRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
-    const brand = await brandRepository.update(id, { isActive });
     return {
-      data: toBrandDto(brand),
-      message: isActive
-        ? SuccessMessages.BRAND_ACTIVATED
-        : SuccessMessages.BRAND_DEACTIVATED,
+      data: null,
+      message: SuccessMessages.BRAND_DELETED_SUCCESSFULLY,
+      statusCode: 200,
+    };
+  },
+
+  /**
+   * Khôi phục thương hiệu
+   * @param id - ID thương hiệu
+   * @returns Thương hiệu đã khôi phục
+   */
+  async restoreBrand(id: string) {
+    const brand = await brandRepository.findTrashedById(id);
+    if (!brand) {
+      throw new AppError(ErrorMessages.BRAND_NOT_FOUND_TRASH, 404);
+    }
+    const restoredBrand = await brandRepository.restore(id);
+    return {
+      data: toBrandDto(restoredBrand),
+      message: SuccessMessages.BRAND_RESTORED_SUCCESSFULLY,
+      statusCode: 200,
+    };
+  },
+
+  /**
+   * Kích hoạt/vô hiệu hóa thương hiệu
+   * @param id - ID thương hiệu
+   * @param payload - Dữ liệu kích hoạt/vô hiệu hóa thương hiệu
+   * @returns Thương hiệu đã kích hoạt/vô hiệu hóa
+   */
+  async toggleBrandStatus(id: string, payload: ToggleBrandStatusDto) {
+    if (!(await brandRepository.findActiveById(id))) {
+      throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
+    }
+    const updatedBrand = await brandRepository.update(id, {
+      isActive: payload.isActive,
+    });
+    return {
+      data: toBrandDto(updatedBrand),
+      message: payload.isActive
+        ? SuccessMessages.BRAND_ACTIVATED_SUCCESSFULLY
+        : SuccessMessages.BRAND_DEACTIVATED_SUCCESSFULLY,
+      statusCode: 200,
     };
   },
 };

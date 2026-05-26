@@ -9,6 +9,17 @@ import { AuthRequest } from "../middleware/auth.middleware";
 import { asyncHandler } from "../common/utils/async-handler";
 import { brandService } from "../service/brand.service";
 import { firstQueryString, readPathParam } from "../common/utils/request";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
+
+const parseIsActiveQuery = (raw: string | undefined): boolean | undefined => {
+  if (raw === "true") {
+    return true;
+  }
+  if (raw === "false") {
+    return false;
+  }
+  return undefined;
+};
 
 /**
  * Lấy danh sách thương hiệu
@@ -20,14 +31,14 @@ export const getBrands = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const { page, limit, skip } = getPaginationParams(req);
     const result = await brandService.getBrands(
-      { isActive: firstQueryString(req.query.isActive) },
+      { isActive: parseIsActiveQuery(firstQueryString(req.query.isActive)) },
       { skip, limit },
     );
     paginatedResponse(
       res,
       result.data,
       buildPagination(page, limit, result.total),
-      result.message,
+      SuccessMessages.LIST_RETRIEVED,
     );
   },
 );

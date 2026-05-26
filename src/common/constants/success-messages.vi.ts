@@ -2,17 +2,17 @@
  * Thông báo thành công API
  */
 export const SuccessMessages = {
-  LIST_RETRIEVED: "Lấy danh sách thành công",
+  LIST_RETRIEVED_SUCCESSFULLY: "Lấy danh sách thành công",
 
   BRAND_RETRIEVED_SUCCESSFULLY: "Lấy thông tin thương hiệu thành công",
   BRAND_CREATED_SUCCESSFULLY: "Tạo thương hiệu thành công",
   BRAND_UPDATED_SUCCESSFULLY: "Cập nhật thương hiệu thành công",
   BRAND_LOGO_UPLOADED_SUCCESSFULLY: "Tải logo thương hiệu thành công",
-  BRAND_LOGO_REMOVED: "Xóa logo thương hiệu thành công",
-  BRAND_DELETED: "Xóa thương hiệu thành công",
-  BRAND_RESTORED: "Khôi phục thương hiệu thành công",
-  BRAND_ACTIVATED: "Kích hoạt thương hiệu thành công",
-  BRAND_DEACTIVATED: "Vô hiệu hóa thương hiệu thành công",
+  BRAND_LOGO_REMOVED_SUCCESSFULLY: "Xóa logo thương hiệu thành công",
+  BRAND_DELETED_SUCCESSFULLY: "Xóa thương hiệu thành công",
+  BRAND_RESTORED_SUCCESSFULLY: "Khôi phục thương hiệu thành công",
+  BRAND_ACTIVATED_SUCCESSFULLY: "Kích hoạt thương hiệu thành công",
+  BRAND_DEACTIVATED_SUCCESSFULLY: "Vô hiệu hóa thương hiệu thành công",
   REGISTER_DEV_FALLBACK: "Đăng ký thành công.",
   REGISTER: "Đăng ký thành công. Vui lòng kiểm tra email để nhận mã OTP.",
   VERIFY_OTP: "Xác minh email thành công",

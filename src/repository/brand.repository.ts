@@ -3,13 +3,17 @@ import prisma from "../config/database";
 
 export const brandRepository = {
   /**
-   * Lấy danh sách thương hiệu hoạt động
-   * @param where Điều kiện
+   * Lấy danh sách thương hiệu chưa xóa (có thể lọc theo isActive)
+   * @param filters isActive — tùy chọn
    * @param skip Skip
    * @param limit Limit
-   * @returns Danh sách thương hiệu hoạt động
+   * @returns Danh sách thương hiệu và tổng số bản ghi
    */
-  listActive(where: Prisma.BrandWhereInput, skip: number, limit: number) {
+  listActive(filters: { isActive?: boolean }, skip: number, limit: number) {
+    const where: Prisma.BrandWhereInput = {
+      deletedAt: null,
+      ...(filters.isActive !== undefined && { isActive: filters.isActive }),
+    };
     return Promise.all([
       prisma.brand.findMany({
         where,
