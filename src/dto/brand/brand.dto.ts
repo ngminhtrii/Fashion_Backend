@@ -7,35 +7,47 @@ import {
   MinLength,
 } from "class-validator";
 import { BRAND_NAME_PATTERN } from "../../common/constants/brand.constants";
-import { ErrorMessages } from "../../common/constants/error-messages.vi";
+import {
+  FieldLabels,
+  ValidationMessages as V,
+} from "../../common/constants/validation-messages.vi";
 
 export class CreateBrandDto {
-  @IsString()
-  @MinLength(2)
-  @MaxLength(100)
-  @Matches(BRAND_NAME_PATTERN, { message: ErrorMessages.BRAND_NAME_INVALID })
+  @IsString({ message: V.string(FieldLabels.brandName) })
+  @MinLength(2, { message: V.minLength(FieldLabels.brandName, 2) })
+  @MaxLength(100, { message: V.maxLength(FieldLabels.brandName, 100) })
+  @Matches(BRAND_NAME_PATTERN, {
+    message: V.matches(FieldLabels.brandName, "chỉ được gồm chữ và số"),
+  })
   name!: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(500)
+  @IsString({ message: V.string(FieldLabels.brandDescription) })
+  @MaxLength(500, {
+    message: V.maxLength(FieldLabels.brandDescription, 500),
+  })
   description?: string;
 }
 
 export class UpdateBrandDto {
   @IsOptional()
-  @IsString()
-  @MinLength(2)
-  @MaxLength(100)
+  @IsString({ message: V.string(FieldLabels.brandName) })
+  @MinLength(2, { message: V.minLength(FieldLabels.brandName, 2) })
+  @MaxLength(100, { message: V.maxLength(FieldLabels.brandName, 100) })
+  @Matches(BRAND_NAME_PATTERN, {
+    message: V.matches(FieldLabels.brandName, "chỉ được gồm chữ và số"),
+  })
   name?: string;
 
   @IsOptional()
-  @IsString()
-  @MaxLength(500)
+  @IsString({ message: V.string(FieldLabels.brandDescription) })
+  @MaxLength(500, {
+    message: V.maxLength(FieldLabels.brandDescription, 500),
+  })
   description?: string;
 }
 
 export class ToggleBrandStatusDto {
-  @IsBoolean()
+  @IsBoolean({ message: V.boolean(FieldLabels.isActive) })
   isActive!: boolean;
 }

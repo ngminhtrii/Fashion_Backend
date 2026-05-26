@@ -63,7 +63,7 @@ export const brandService = {
     }
     return {
       data: toBrandDto(brand),
-      message: SuccessMessages.BRAND_RETRIEVED,
+      message: SuccessMessages.BRAND_RETRIEVED_SUCCESSFULLY,
       statusCode: 200,
     };
   },
@@ -75,7 +75,7 @@ export const brandService = {
    */
   async createBrand(payload: CreateBrandDto) {
     if (await brandRepository.findActiveByName(payload.name)) {
-      throw new AppError(ErrorMessages.BRAND_NAME_EXISTS, 409);
+      throw new AppError(ErrorMessages.BRAND_NAME_DUPLICATED, 409);
     }
 
     const slug = await generateSlugFromName(payload.name, SLUG_MODEL.BRAND);
@@ -86,7 +86,7 @@ export const brandService = {
     });
     return {
       data: toBrandDto(brand),
-      message: SuccessMessages.BRAND_CREATED,
+      message: SuccessMessages.BRAND_CREATED_SUCCESSFULLY,
       statusCode: 201,
     };
   },
@@ -98,21 +98,21 @@ export const brandService = {
    * @returns Thương hiệu đã cập nhật
    */
   async updateBrand(id: string, payload: UpdateBrandDto) {
-    const existing = await brandRepository.findActiveById(id);
-    if (!existing) {
+    const brand = await brandRepository.findActiveById(id);
+    if (!brand) {
       throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
     }
 
-    const brand = await brandRepository.update(id, {
+    const updatedBrand = await brandRepository.update(id, {
       name: payload.name,
-      slug: existing.slug,
+      slug: brand.slug,
       description: payload.description,
-      logoUrl: existing.logoUrl,
-      logoPublicId: existing.logoPublicId,
+      logoUrl: brand.logoUrl,
+      logoPublicId: brand.logoPublicId,
     });
     return {
-      data: toBrandDto(brand),
-      message: SuccessMessages.BRAND_UPDATED,
+      data: toBrandDto(updatedBrand),
+      message: SuccessMessages.BRAND_UPDATED_SUCCESSFULLY,
       statusCode: 200,
     };
   },
@@ -150,7 +150,7 @@ export const brandService = {
       await deleteLocalUploadFile(oldLogoPublicId);
       return {
         data: toBrandDto(updatedBrand),
-        message: SuccessMessages.BRAND_LOGO_UPLOADED,
+        message: SuccessMessages.BRAND_LOGO_UPLOADED_SUCCESSFULLY,
         statusCode: 200,
       };
     } catch (error) {

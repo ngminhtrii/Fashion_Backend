@@ -8,17 +8,15 @@ import {
   UpdateBrandDto,
 } from "../../dto/brand/brand.dto";
 import { firstQueryString } from "../../common/utils/request";
-const mapValidationErrors = (errors: Awaited<ReturnType<typeof validate>>) =>
-  errors.flatMap((error) =>
-    Object.values(error.constraints ?? {}).map((message) => ({
-      field: error.property,
-      message,
-    })),
-  );
+import { buildValidationErrorBody } from "../../common/utils/validation-response.util";
+import { ErrorMessages } from "../../common/constants/error-messages.vi";
 
 const validateBrandDto =
   (
-    dtoClass: typeof CreateBrandDto | typeof UpdateBrandDto | typeof ToggleBrandStatusDto,
+    dtoClass:
+      | typeof CreateBrandDto
+      | typeof UpdateBrandDto
+      | typeof ToggleBrandStatusDto,
     skipMissingProperties = false,
   ) =>
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -26,11 +24,7 @@ const validateBrandDto =
       const dto = plainToInstance(dtoClass as never, req.body) as object;
       const errors = await validate(dto, { skipMissingProperties });
       if (errors.length > 0) {
-        res.status(400).json({
-          success: false,
-          message: "Dữ liệu không hợp lệ",
-          errors: mapValidationErrors(errors),
-        });
+        res.status(400).json(buildValidationErrorBody(errors));
         return;
       }
       req.body = dto;
@@ -57,13 +51,14 @@ export const validateGetBrandsQuery = (
     next();
   } catch (err) {
     if (err instanceof ZodError) {
+      const errors = err.errors.map((e) => ({
+        field: e.path.join("."),
+        message: e.message,
+      }));
       res.status(400).json({
         success: false,
-        message: "Dữ liệu không hợp lệ",
-        errors: err.errors.map((e) => ({
-          field: e.path.join("."),
-          message: e.message,
-        })),
+        message: errors[0]?.message ?? ErrorMessages.VALIDATION,
+        errors,
       });
       return;
     }

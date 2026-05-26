@@ -4,10 +4,10 @@
 export const SuccessMessages = {
   LIST_RETRIEVED: "Lấy danh sách thành công",
 
-  BRAND_RETRIEVED: "Lấy thông tin thương hiệu thành công",
-  BRAND_CREATED: "Tạo thương hiệu thành công",
-  BRAND_UPDATED: "Cập nhật thương hiệu thành công",
-  BRAND_LOGO_UPLOADED: "Tải logo thương hiệu thành công",
+  BRAND_RETRIEVED_SUCCESSFULLY: "Lấy thông tin thương hiệu thành công",
+  BRAND_CREATED_SUCCESSFULLY: "Tạo thương hiệu thành công",
+  BRAND_UPDATED_SUCCESSFULLY: "Cập nhật thương hiệu thành công",
+  BRAND_LOGO_UPLOADED_SUCCESSFULLY: "Tải logo thương hiệu thành công",
   BRAND_LOGO_REMOVED: "Xóa logo thương hiệu thành công",
   BRAND_DELETED: "Xóa thương hiệu thành công",
   BRAND_RESTORED: "Khôi phục thương hiệu thành công",

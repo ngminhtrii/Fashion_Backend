@@ -8,14 +8,8 @@ import {
   UpdateCategoryDto,
 } from "../../dto/category/category.dto";
 import { firstQueryString } from "../../common/utils/request";
-
-const mapValidationErrors = (errors: Awaited<ReturnType<typeof validate>>) =>
-  errors.flatMap((error) =>
-    Object.values(error.constraints ?? {}).map((message) => ({
-      field: error.property,
-      message,
-    })),
-  );
+import { buildValidationErrorBody } from "../../common/utils/validation-response.util";
+import { ErrorMessages } from "../../common/constants/error-messages.vi";
 
 const UPDATE_CATEGORY_BODY_KEYS = [
   "name",
@@ -41,11 +35,7 @@ const validateCategoryDto =
       const errors = await validate(dto, { skipMissingProperties });
 
       if (errors.length > 0) {
-        res.status(400).json({
-          success: false,
-          message: "Dữ liệu không hợp lệ",
-          errors: mapValidationErrors(errors),
-        });
+        res.status(400).json(buildValidationErrorBody(errors));
         return;
       }
 
@@ -84,13 +74,14 @@ export const validateGetCategoriesQuery = (
     next();
   } catch (err) {
     if (err instanceof ZodError) {
+      const errors = err.errors.map((e) => ({
+        field: e.path.join("."),
+        message: e.message,
+      }));
       res.status(400).json({
         success: false,
-        message: "Dữ liệu không hợp lệ",
-        errors: err.errors.map((e) => ({
-          field: e.path.join("."),
-          message: e.message,
-        })),
+        message: errors[0]?.message ?? ErrorMessages.VALIDATION,
+        errors,
       });
       return;
     }

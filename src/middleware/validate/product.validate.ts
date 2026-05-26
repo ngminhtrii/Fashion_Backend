@@ -7,6 +7,8 @@ import {
   CreateProductDto,
   UpdateProductDto,
 } from "../../dto/product/product.dto";
+import { buildValidationErrorBody } from "../../common/utils/validation-response.util";
+import { ErrorMessages } from "../../common/constants/error-messages.vi";
 
 const getProductsQuerySchema = z.object({
   category: z.string().optional(),
@@ -41,16 +43,7 @@ const validateProductDto =
       const errors = await validate(dto, { skipMissingProperties });
 
       if (errors.length > 0) {
-        res.status(400).json({
-          success: false,
-          message: "Dữ liệu không hợp lệ",
-          errors: errors.flatMap((error) =>
-            Object.values(error.constraints ?? {}).map((message) => ({
-              field: error.property,
-              message,
-            })),
-          ),
-        });
+        res.status(400).json(buildValidationErrorBody(errors));
         return;
       }
 
@@ -69,10 +62,11 @@ const validateRequestQuery =
       next();
     } catch (err) {
       if (err instanceof ZodError) {
+        const errors = mapValidationError(err);
         res.status(400).json({
           success: false,
-          message: "Dữ liệu không hợp lệ",
-          errors: mapValidationError(err),
+          message: errors[0]?.message ?? ErrorMessages.VALIDATION,
+          errors,
         });
         return;
       }
