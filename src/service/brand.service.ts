@@ -85,6 +85,10 @@ export const brandService = {
       throw new AppError(ErrorMessages.BRAND_NAME_DUPLICATED, 409);
     }
 
+    if (await brandRepository.findTrashedByName(payload.name)) {
+      throw new AppError(ErrorMessages.BRAND_NAME_DUPLICATED_IN_TRASH, 409);
+    }
+
     const slug = await generateSlugFromName(payload.name, SLUG_MODEL.BRAND);
     const brand = await brandRepository.create({
       name: payload.name,
@@ -108,6 +112,14 @@ export const brandService = {
     const brand = await brandRepository.findActiveById(id);
     if (!brand) {
       throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
+    }
+
+    if (await brandRepository.findActiveByName(payload.name)) {
+      throw new AppError(ErrorMessages.BRAND_NAME_DUPLICATED, 409);
+    }
+
+    if (await brandRepository.findTrashedByName(payload.name)) {
+      throw new AppError(ErrorMessages.BRAND_NAME_DUPLICATED_IN_TRASH, 409);
     }
 
     const updatedBrand = await brandRepository.update(id, {
@@ -221,7 +233,7 @@ export const brandService = {
   async restoreBrand(id: string) {
     const brand = await brandRepository.findTrashedById(id);
     if (!brand) {
-      throw new AppError(ErrorMessages.BRAND_NOT_FOUND_TRASH, 404);
+      throw new AppError(ErrorMessages.BRAND_NOT_FOUND_IN_TRASH, 404);
     }
     const restoredBrand = await brandRepository.restore(id);
     return {

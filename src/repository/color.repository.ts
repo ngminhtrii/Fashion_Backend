@@ -50,6 +50,15 @@ export const colorRepository = {
   },
 
   /**
+   * Tìm màu sắc hoạt động theo tên
+   * @param name Tên màu sắc
+   * @returns Màu sắc hoạt động
+   */
+  findActiveByName(name: string) {
+    return prisma.color.findFirst({ where: { name, deletedAt: null } });
+  },
+
+  /**
    * Tạo màu sắc
    * @param data Thông tin màu sắc
    * @returns Màu sắc đã cập nhật
@@ -88,6 +97,17 @@ export const colorRepository = {
    */
   findTrashedById(id: string) {
     return prisma.color.findFirst({ where: { id, deletedAt: { not: null } } });
+  },
+
+  /**
+   * Tìm màu sắc đã xóa theo tên
+   * @param name Tên màu sắc
+   * @returns Màu sắc đã xóa
+   */
+  findTrashedByName(name: string) {
+    return prisma.color.findFirst({
+      where: { name, deletedAt: { not: null } },
+    });
   },
 
   /**

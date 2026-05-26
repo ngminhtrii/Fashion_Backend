@@ -110,6 +110,15 @@ export const brandRepository = {
   },
 
   /**
+   * Tìm thương hiệu đã xóa theo tên
+   * @param name Tên thương hiệu
+   * @returns Thương hiệu đã xóa
+   */
+  findTrashedByName(name: string) {
+    return prisma.brand.findFirst({ where: { name, deletedAt: { not: null } } });
+  },
+
+  /**
    * Khôi phục thương hiệu
    * @param id ID thương hiệu
    * @returns Thương hiệu đã khôi phục

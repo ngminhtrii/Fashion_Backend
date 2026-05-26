@@ -3,7 +3,13 @@
  */
 export const SuccessMessages = {
   LIST_RETRIEVED_SUCCESSFULLY: "Lấy danh sách thành công",
-
+  COLOR_RETRIEVED_SUCCESSFULLY: "Lấy thông tin màu sắc thành công",
+  COLOR_CREATED_SUCCESSFULLY: "Tạo màu sắc thành công",
+  COLOR_UPDATED_SUCCESSFULLY: "Cập nhật màu sắc thành công",
+  COLOR_DELETED_SUCCESSFULLY: "Xóa màu sắc thành công",
+  COLOR_RESTORED_SUCCESSFULLY: "Khôi phục màu sắc thành công",
+  COLOR_ACTIVATED_SUCCESSFULLY: "Kích hoạt màu sắc thành công",
+  COLOR_DEACTIVATED_SUCCESSFULLY: "Vô hiệu hóa màu sắc thành công",
   BRAND_RETRIEVED_SUCCESSFULLY: "Lấy thông tin thương hiệu thành công",
   BRAND_CREATED_SUCCESSFULLY: "Tạo thương hiệu thành công",
   BRAND_UPDATED_SUCCESSFULLY: "Cập nhật thương hiệu thành công",

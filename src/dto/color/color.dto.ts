@@ -1,4 +1,3 @@
-import { Type } from "class-transformer";
 import {
   ArrayMinSize,
   IsArray,
@@ -46,18 +45,18 @@ export class UpdateColorDto {
   @IsString()
   @MinLength(2)
   @MaxLength(100)
-  name?: string;
+  name!: string;
 
-  @IsOptional()
-  @IsString()
-  code?: string;
-
-  @IsOptional()
-  @Type(() => String)
+  @ValidateIf((o: UpdateColorDto) => o.type === ColorTypeDto.half)
   @IsArray()
-  @ArrayMinSize(1)
+  @ArrayMinSize(2)
   @IsString({ each: true })
   colors?: string[];
+
+  @ValidateIf((o: UpdateColorDto) => o.type === ColorTypeDto.solid)
+  @IsString()
+  @IsNotEmpty()
+  code?: string;
 
   @IsOptional()
   @IsEnum(ColorTypeDto)
