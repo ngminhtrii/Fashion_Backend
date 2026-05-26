@@ -6,8 +6,8 @@ import {
   UPLOAD_FOLDERS,
 } from "../common/utils/file-storage";
 import { AppError } from "../exceptions/app-error";
-import { ErrorVi } from "../common/constants/error-messages.vi";
-import { SuccessVi } from "../common/constants/success-messages.vi";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
 import { imageRepository } from "../repository/image.repository";
 
 type UploadFile =
@@ -16,14 +16,14 @@ type UploadFile =
 
 const requireUserWithAvatar = async (userId: string) => {
   const user = await imageRepository.findUserAvatarFields(userId);
-  if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
+  if (!user) throw new AppError(ErrorMessages.USER_NOT_FOUND, 404);
   return user;
 };
 
 export const imageService = {
   async uploadAvatar(userId: string, file: UploadFile) {
     if (!file) {
-      throw new AppError(ErrorVi.NO_FILE_UPLOADED, 400);
+      throw new AppError(ErrorMessages.NO_FILE_UPLOADED, 400);
     }
 
     const user = await requireUserWithAvatar(userId);
@@ -48,19 +48,19 @@ export const imageService = {
 
     return {
       data: { avatarUrl: uploaded.path },
-      message: SuccessVi.AVATAR_UPLOADED,
+      message: SuccessMessages.AVATAR_UPLOADED,
     };
   },
 
   async deleteAvatar(userId: string) {
     const user = await requireUserWithAvatar(userId);
     if (!user.avatarPublicId) {
-      throw new AppError(ErrorVi.NO_AVATAR, 400);
+      throw new AppError(ErrorMessages.NO_AVATAR, 400);
     }
 
     await deleteLocalUploadFile(user.avatarPublicId);
     await imageRepository.clearAvatar(userId);
 
-    return { data: null, message: SuccessVi.AVATAR_DELETED };
+    return { data: null, message: SuccessMessages.AVATAR_DELETED };
   },
 };

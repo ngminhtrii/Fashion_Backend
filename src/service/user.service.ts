@@ -1,6 +1,6 @@
 import { AppError } from "../exceptions/app-error";
-import { ErrorVi } from "../common/constants/error-messages.vi";
-import { SuccessVi } from "../common/constants/success-messages.vi";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
 import { isAdminRole } from "../common/constants/auth.constants";
 import { toAdminSessionDto, toAdminUserDto } from "../mapper/user-admin.mapper";
 import { userRepository } from "../repository/user.repository";
@@ -21,8 +21,8 @@ export const userService = {
    */
   async getProfile(userId: string) {
     const user = await userRepository.findProfile(userId);
-    if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
-    return { data: user, message: SuccessVi.PROFILE_RETRIEVED };
+    if (!user) throw new AppError(ErrorMessages.USER_NOT_FOUND, 404);
+    return { data: user, message: SuccessMessages.PROFILE_RETRIEVED };
   },
 
   /**
@@ -33,7 +33,7 @@ export const userService = {
    */
   async updateProfile(userId: string, input: UpdateProfileInput) {
     const user = await userRepository.updateProfile(userId, input);
-    return { data: user, message: SuccessVi.PROFILE_UPDATED };
+    return { data: user, message: SuccessMessages.PROFILE_UPDATED };
   },
 
   /**
@@ -43,7 +43,7 @@ export const userService = {
    */
   async getAddresses(userId: string) {
     const data = await userRepository.listAddresses(userId);
-    return { data, message: SuccessVi.ADDRESSES_RETRIEVED };
+    return { data, message: SuccessMessages.ADDRESSES_RETRIEVED };
   },
 
   /**
@@ -66,7 +66,7 @@ export const userService = {
     });
     return {
       data: address,
-      message: SuccessVi.ADDRESS_CREATED,
+      message: SuccessMessages.ADDRESS_CREATED,
       statusCode: 201,
     };
   },
@@ -84,14 +84,14 @@ export const userService = {
     input: AddressUpdateInput,
   ) {
     const existing = await userRepository.findAddressById(addressId, userId);
-    if (!existing) throw new AppError(ErrorVi.ADDRESS_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.ADDRESS_NOT_FOUND, 404);
 
     if (input.isDefault) {
       await userRepository.clearDefaultAddresses(userId);
     }
 
     const address = await userRepository.updateAddress(addressId, input);
-    return { data: address, message: SuccessVi.ADDRESS_UPDATED };
+    return { data: address, message: SuccessMessages.ADDRESS_UPDATED };
   },
 
   /**
@@ -102,7 +102,7 @@ export const userService = {
    */
   async deleteAddress(userId: string, addressId: string) {
     const existing = await userRepository.findAddressById(addressId, userId);
-    if (!existing) throw new AppError(ErrorVi.ADDRESS_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.ADDRESS_NOT_FOUND, 404);
 
     await userRepository.deleteAddress(addressId);
 
@@ -115,7 +115,7 @@ export const userService = {
       }
     }
 
-    return { data: null, message: SuccessVi.ADDRESS_DELETED };
+    return { data: null, message: SuccessMessages.ADDRESS_DELETED };
   },
 
   /**
@@ -125,7 +125,7 @@ export const userService = {
    */
   async getWishlist(userId: string) {
     const data = await userRepository.listWishlist(userId);
-    return { data, message: SuccessVi.WISHLIST_RETRIEVED };
+    return { data, message: SuccessMessages.WISHLIST_RETRIEVED };
   },
 
   /**
@@ -136,13 +136,13 @@ export const userService = {
    */
   async addToWishlist(userId: string, input: WishlistInput) {
     const product = await userRepository.findActiveProduct(input.productId);
-    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
+    if (!product) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
 
     const existing = await userRepository.findWishlistByUserProduct(
       userId,
       input.productId,
     );
-    if (existing) throw new AppError(ErrorVi.WISHLIST_EXISTS, 409);
+    if (existing) throw new AppError(ErrorMessages.WISHLIST_EXISTS, 409);
 
     const item = await userRepository.createWishlistItem({
       userId,
@@ -152,7 +152,7 @@ export const userService = {
 
     return {
       data: item,
-      message: SuccessVi.WISHLIST_ITEM_ADDED,
+      message: SuccessMessages.WISHLIST_ITEM_ADDED,
       statusCode: 201,
     };
   },
@@ -165,10 +165,10 @@ export const userService = {
    */
   async removeFromWishlist(userId: string, wishlistItemId: string) {
     const item = await userRepository.findWishlistItem(wishlistItemId, userId);
-    if (!item) throw new AppError(ErrorVi.WISHLIST_ITEM_NOT_FOUND, 404);
+    if (!item) throw new AppError(ErrorMessages.WISHLIST_ITEM_NOT_FOUND, 404);
 
     await userRepository.deleteWishlistItem(wishlistItemId);
-    return { data: null, message: SuccessVi.WISHLIST_ITEM_REMOVED };
+    return { data: null, message: SuccessMessages.WISHLIST_ITEM_REMOVED };
   },
 
   /**
@@ -190,7 +190,7 @@ export const userService = {
       skip,
       limit,
     );
-    return { data: reviews, total, message: SuccessVi.LIST_RETRIEVED };
+    return { data: reviews, total, message: SuccessMessages.LIST_RETRIEVED };
   },
 
   /**
@@ -205,14 +205,14 @@ export const userService = {
       userId,
     );
     if (!orderItem) {
-      throw new AppError(ErrorVi.REVIEW_ORDER_ITEM_INVALID, 400);
+      throw new AppError(ErrorMessages.REVIEW_ORDER_ITEM_INVALID, 400);
     }
 
     const productId = orderItem.variant.productId;
     const existing = await userRepository.findReviewByOrderItemId(
       input.orderItemId,
     );
-    if (existing) throw new AppError(ErrorVi.REVIEW_ALREADY_EXISTS, 409);
+    if (existing) throw new AppError(ErrorMessages.REVIEW_ALREADY_EXISTS, 409);
 
     const review = await userRepository.runTransaction((tx) =>
       userRepository.createReviewWithProductStats(
@@ -230,7 +230,7 @@ export const userService = {
 
     return {
       data: review,
-      message: SuccessVi.USER_REVIEW_CREATED,
+      message: SuccessMessages.USER_REVIEW_CREATED,
       statusCode: 201,
     };
   },
@@ -248,7 +248,7 @@ export const userService = {
     input: UpdateReviewInput,
   ) {
     const review = await userRepository.findUserReview(reviewId, userId);
-    if (!review) throw new AppError(ErrorVi.REVIEW_NOT_FOUND, 404);
+    if (!review) throw new AppError(ErrorMessages.REVIEW_NOT_FOUND, 404);
 
     const updated = await userRepository.runTransaction((tx) =>
       userRepository.updateReviewWithProductStats(
@@ -260,7 +260,7 @@ export const userService = {
       ),
     );
 
-    return { data: updated, message: SuccessVi.USER_REVIEW_UPDATED };
+    return { data: updated, message: SuccessMessages.USER_REVIEW_UPDATED };
   },
 
   /**
@@ -271,7 +271,7 @@ export const userService = {
    */
   async deleteReview(userId: string, reviewId: string) {
     const review = await userRepository.findUserReview(reviewId, userId);
-    if (!review) throw new AppError(ErrorVi.REVIEW_NOT_FOUND, 404);
+    if (!review) throw new AppError(ErrorMessages.REVIEW_NOT_FOUND, 404);
 
     await userRepository.runTransaction((tx) =>
       userRepository.softDeleteReviewWithProductStats(
@@ -282,7 +282,7 @@ export const userService = {
       ),
     );
 
-    return { data: null, message: SuccessVi.USER_REVIEW_DELETED };
+    return { data: null, message: SuccessMessages.USER_REVIEW_DELETED };
   },
 
   /**
@@ -293,17 +293,17 @@ export const userService = {
    */
   async toggleLikeReview(userId: string, reviewId: string) {
     const review = await userRepository.findActiveReview(reviewId);
-    if (!review) throw new AppError(ErrorVi.REVIEW_NOT_FOUND, 404);
+    if (!review) throw new AppError(ErrorMessages.REVIEW_NOT_FOUND, 404);
 
     const existing = await userRepository.findReviewLike(reviewId, userId);
 
     if (existing) {
       await userRepository.removeReviewLike(reviewId, userId);
-      return { data: { liked: false }, message: SuccessVi.REVIEW_LIKE_REMOVED };
+      return { data: { liked: false }, message: SuccessMessages.REVIEW_LIKE_REMOVED };
     }
 
     await userRepository.addReviewLike(reviewId, userId);
-    return { data: { liked: true }, message: SuccessVi.REVIEW_LIKED };
+    return { data: { liked: true }, message: SuccessMessages.REVIEW_LIKED };
   },
 
   /**
@@ -313,7 +313,7 @@ export const userService = {
    */
   async getReviewableProducts(userId: string) {
     const data = await userRepository.listReviewableOrderItems(userId);
-    return { data, message: SuccessVi.REVIEWABLE_PRODUCTS_RETRIEVED };
+    return { data, message: SuccessMessages.REVIEWABLE_PRODUCTS_RETRIEVED };
   },
 
   /**
@@ -323,7 +323,7 @@ export const userService = {
   async getAdminUsers() {
     const users = await userRepository.listAdminUsers();
     return {
-      message: SuccessVi.ADMIN_USERS_RETRIEVED,
+      message: SuccessMessages.ADMIN_USERS_RETRIEVED,
       users: users.map(toAdminUserDto),
     };
   },
@@ -335,9 +335,9 @@ export const userService = {
    */
   async getAdminUserById(userId: string) {
     const user = await userRepository.findAdminUser(userId);
-    if (!user) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
+    if (!user) throw new AppError(ErrorMessages.USER_NOT_FOUND, 404);
     return {
-      message: SuccessVi.ADMIN_USER_RETRIEVED,
+      message: SuccessMessages.ADMIN_USER_RETRIEVED,
       user: toAdminUserDto(user),
     };
   },
@@ -349,7 +349,7 @@ export const userService = {
   async getAdminSessions() {
     const sessions = await userRepository.listActiveSessions();
     return {
-      message: SuccessVi.ADMIN_SESSIONS_RETRIEVED,
+      message: SuccessMessages.ADMIN_SESSIONS_RETRIEVED,
       sessions: sessions.map(toAdminSessionDto),
     };
   },
@@ -362,15 +362,15 @@ export const userService = {
    */
   async blockAdminUser(userId: string, isBlock: boolean) {
     const existing = await userRepository.findUserRole(userId);
-    if (!existing) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.USER_NOT_FOUND, 404);
     if (isAdminRole(existing.role)) {
-      throw new AppError(ErrorVi.USER_CANNOT_BLOCK_ADMIN, 400);
+      throw new AppError(ErrorMessages.USER_CANNOT_BLOCK_ADMIN, 400);
     }
 
     await userRepository.blockUser(userId, isBlock);
     return {
       data: null,
-      message: isBlock ? SuccessVi.USER_BLOCKED : SuccessVi.USER_UNBLOCKED,
+      message: isBlock ? SuccessMessages.USER_BLOCKED : SuccessMessages.USER_UNBLOCKED,
     };
   },
 
@@ -381,9 +381,9 @@ export const userService = {
    */
   async logoutAdminUser(userId: string) {
     const existing = await userRepository.findUserRole(userId);
-    if (!existing) throw new AppError(ErrorVi.USER_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.USER_NOT_FOUND, 404);
 
     await userRepository.logoutUserSessions(userId);
-    return { data: null, message: SuccessVi.USER_SESSIONS_LOGGED_OUT };
+    return { data: null, message: SuccessMessages.USER_SESSIONS_LOGGED_OUT };
   },
 };

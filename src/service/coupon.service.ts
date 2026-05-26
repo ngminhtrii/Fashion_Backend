@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { AppError } from "../exceptions/app-error";
-import { ErrorVi } from "../common/constants/error-messages.vi";
-import { SuccessVi } from "../common/constants/success-messages.vi";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
 import {
   activePublicCouponWhere,
   couponRepository,
@@ -58,7 +58,7 @@ export const couponService = {
     return {
       data: coupons,
       total,
-      message: SuccessVi.LIST_RETRIEVED,
+      message: SuccessMessages.LIST_RETRIEVED,
     };
   },
 
@@ -86,7 +86,7 @@ export const couponService = {
     return {
       data: coupons,
       total,
-      message: SuccessVi.LIST_RETRIEVED,
+      message: SuccessMessages.LIST_RETRIEVED,
     };
   },
 
@@ -97,8 +97,8 @@ export const couponService = {
    */
   async getCouponById(id: string) {
     const coupon = await couponRepository.findById(id);
-    if (!coupon) throw new AppError(ErrorVi.COUPON_NOT_FOUND, 404);
-    return { data: coupon, message: SuccessVi.COUPON_RETRIEVED };
+    if (!coupon) throw new AppError(ErrorMessages.COUPON_NOT_FOUND, 404);
+    return { data: coupon, message: SuccessMessages.COUPON_RETRIEVED };
   },
 
   /**
@@ -108,7 +108,7 @@ export const couponService = {
    */
   async createCoupon(input: CouponCreateInput) {
     const existing = await couponRepository.findByCode(input.code);
-    if (existing) throw new AppError(ErrorVi.COUPON_CODE_EXISTS, 409);
+    if (existing) throw new AppError(ErrorMessages.COUPON_CODE_EXISTS, 409);
 
     const coupon = await couponRepository.create({
       code: input.code,
@@ -125,7 +125,7 @@ export const couponService = {
 
     return {
       data: coupon,
-      message: SuccessVi.COUPON_CREATED,
+      message: SuccessMessages.COUPON_CREATED,
       statusCode: 201,
     };
   },
@@ -138,13 +138,13 @@ export const couponService = {
    */
   async updateCoupon(id: string, input: CouponUpdateInput) {
     const existing = await couponRepository.findById(id);
-    if (!existing) throw new AppError(ErrorVi.COUPON_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.COUPON_NOT_FOUND, 404);
 
     const coupon = await couponRepository.update(
       id,
       buildCouponUpdateInput(input),
     );
-    return { data: coupon, message: SuccessVi.COUPON_UPDATED };
+    return { data: coupon, message: SuccessMessages.COUPON_UPDATED };
   },
 
   /**
@@ -154,10 +154,10 @@ export const couponService = {
    */
   async deleteCoupon(id: string) {
     const existing = await couponRepository.findById(id);
-    if (!existing) throw new AppError(ErrorVi.COUPON_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.COUPON_NOT_FOUND, 404);
 
     await couponRepository.update(id, { status: "archived" });
-    return { data: null, message: SuccessVi.COUPON_ARCHIVED };
+    return { data: null, message: SuccessMessages.COUPON_ARCHIVED };
   },
 
   /**
@@ -168,10 +168,10 @@ export const couponService = {
    */
   async collectCoupon(userId: string, code: string) {
     const coupon = await couponRepository.findCollectibleByCode(code);
-    if (!coupon) throw new AppError(ErrorVi.COUPON_UNAVAILABLE, 404);
+    if (!coupon) throw new AppError(ErrorMessages.COUPON_UNAVAILABLE, 404);
 
     const existing = await couponRepository.findUserCoupon(userId, coupon.id);
-    if (existing) throw new AppError(ErrorVi.COUPON_ALREADY_COLLECTED, 409);
+    if (existing) throw new AppError(ErrorMessages.COUPON_ALREADY_COLLECTED, 409);
 
     const userCoupon = await couponRepository.createUserCoupon(
       userId,
@@ -179,7 +179,7 @@ export const couponService = {
     );
     return {
       data: userCoupon,
-      message: SuccessVi.COUPON_COLLECTED,
+      message: SuccessMessages.COUPON_COLLECTED,
       statusCode: 201,
     };
   },
@@ -202,7 +202,7 @@ export const couponService = {
     return {
       data: userCoupons,
       total,
-      message: SuccessVi.LIST_RETRIEVED,
+      message: SuccessMessages.LIST_RETRIEVED,
     };
   },
 
@@ -214,7 +214,7 @@ export const couponService = {
    */
   async validateCoupon(code: string, orderValue: number) {
     const coupon = await couponRepository.findActiveByCode(code);
-    if (!coupon) throw new AppError(ErrorVi.COUPON_INVALID, 400);
+    if (!coupon) throw new AppError(ErrorMessages.COUPON_INVALID, 400);
 
     if (Number(coupon.minOrderValue) > orderValue) {
       throw new AppError(
@@ -224,13 +224,13 @@ export const couponService = {
     }
 
     if (coupon.maxUses && coupon.currentUses >= coupon.maxUses) {
-      throw new AppError(ErrorVi.COUPON_USAGE_LIMIT, 400);
+      throw new AppError(ErrorMessages.COUPON_USAGE_LIMIT, 400);
     }
 
     const discount = applyCouponDiscount(orderValue, coupon);
     return {
       data: { coupon, discount },
-      message: SuccessVi.COUPON_VALID,
+      message: SuccessMessages.COUPON_VALID,
     };
   },
 
@@ -251,7 +251,7 @@ export const couponService = {
       new Date(),
     );
     if (!coupon) {
-      throw new AppError(ErrorVi.COUPON_INVALID, 400);
+      throw new AppError(ErrorMessages.COUPON_INVALID, 400);
     }
 
     if (Number(coupon.minOrderValue) > subTotal) {
@@ -262,12 +262,12 @@ export const couponService = {
     }
 
     if (coupon.maxUses && coupon.currentUses >= coupon.maxUses) {
-      throw new AppError(ErrorVi.COUPON_USAGE_LIMIT, 400);
+      throw new AppError(ErrorMessages.COUPON_USAGE_LIMIT, 400);
     }
 
     const userCoupon = await couponRepository.findUserCoupon(userId, coupon.id);
     if (userCoupon?.isUsed) {
-      throw new AppError(ErrorVi.COUPON_ALREADY_USED, 400);
+      throw new AppError(ErrorMessages.COUPON_ALREADY_USED, 400);
     }
 
     const discount = applyCouponDiscount(subTotal, coupon);

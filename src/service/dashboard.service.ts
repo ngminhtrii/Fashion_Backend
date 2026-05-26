@@ -1,4 +1,4 @@
-import { SuccessVi } from "../common/constants/success-messages.vi";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
 import { dashboardRepository } from "../repository/dashboard.repository";
 
 export {
@@ -153,7 +153,7 @@ export const dashboardService = {
     const totalProfit = totalRevenue - totalCost;
 
     return {
-      message: SuccessVi.DASHBOARD_OVERVIEW_RETRIEVED,
+      message: SuccessMessages.DASHBOARD_OVERVIEW_RETRIEVED,
       data: {
         totalProducts,
         totalUsers,
@@ -203,7 +203,7 @@ export const dashboardService = {
     const totalOrders = sumBy(data, (item) => item.orderCount);
 
     return {
-      message: SuccessVi.DASHBOARD_DAILY_REVENUE_RETRIEVED,
+      message: SuccessMessages.DASHBOARD_DAILY_REVENUE_RETRIEVED,
       data,
       summary: {
         totalRevenue,
@@ -248,7 +248,7 @@ export const dashboardService = {
     const totalYearlyOrders = sumBy(data, (item) => item.orderCount);
 
     return {
-      message: SuccessVi.DASHBOARD_MONTHLY_REVENUE_RETRIEVED,
+      message: SuccessMessages.DASHBOARD_MONTHLY_REVENUE_RETRIEVED,
       data,
       year: reportYear,
       summary: {
@@ -318,7 +318,7 @@ export const dashboardService = {
     const aggregateProfit = aggregateRevenue - aggregateCost;
 
     return {
-      message: SuccessVi.DASHBOARD_TOP_PRODUCTS_RETRIEVED,
+      message: SuccessMessages.DASHBOARD_TOP_PRODUCTS_RETRIEVED,
       data,
       reportPeriodType,
       summary: {

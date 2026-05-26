@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { AppError } from "../exceptions/app-error";
-import { ErrorVi } from "../common/constants/error-messages.vi";
-import { SuccessVi } from "../common/constants/success-messages.vi";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
 import { reviewRepository } from "../repository/review.repository";
 
 const buildAdminListWhere = (isActive?: string): Prisma.ReviewWhereInput => {
@@ -32,7 +32,7 @@ export const reviewService = {
     return {
       data: reviews,
       total,
-      message: SuccessVi.LIST_RETRIEVED,
+      message: SuccessMessages.LIST_RETRIEVED,
     };
   },
 
@@ -43,8 +43,8 @@ export const reviewService = {
    */
   async getReviewById(id: string) {
     const review = await reviewRepository.findDetailById(id);
-    if (!review) throw new AppError(ErrorVi.REVIEW_NOT_FOUND, 404);
-    return { data: review, message: SuccessVi.REVIEW_RETRIEVED };
+    if (!review) throw new AppError(ErrorMessages.REVIEW_NOT_FOUND, 404);
+    return { data: review, message: SuccessMessages.REVIEW_RETRIEVED };
   },
 
   /**
@@ -55,14 +55,14 @@ export const reviewService = {
    */
   async toggleReviewStatus(id: string, isActive: boolean) {
     const existing = await reviewRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorVi.REVIEW_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.REVIEW_NOT_FOUND, 404);
 
     const review = await reviewRepository.updateStatus(id, isActive);
     return {
       data: review,
       message: isActive
-        ? SuccessVi.REVIEW_ACTIVATED
-        : SuccessVi.REVIEW_DEACTIVATED,
+        ? SuccessMessages.REVIEW_ACTIVATED
+        : SuccessMessages.REVIEW_DEACTIVATED,
     };
   },
 };

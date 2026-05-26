@@ -1,7 +1,7 @@
 import type { CategoryType } from "@prisma/client";
 import { AppError } from "../exceptions/app-error";
-import { ErrorVi } from "../common/constants/error-messages.vi";
-import { SuccessVi } from "../common/constants/success-messages.vi";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
 import type { SizeCategoryType } from "../common/constants/size.constants";
 import type {
   SizeCreateInput,
@@ -32,7 +32,7 @@ export const sizeService = {
       pagination.skip,
       pagination.limit,
     );
-    return { data: sizes, total, message: SuccessVi.LIST_RETRIEVED };
+    return { data: sizes, total, message: SuccessMessages.LIST_RETRIEVED };
   },
 
   /**
@@ -45,7 +45,7 @@ export const sizeService = {
       pagination.skip,
       pagination.limit,
     );
-    return { data: sizes, total, message: SuccessVi.LIST_RETRIEVED };
+    return { data: sizes, total, message: SuccessMessages.LIST_RETRIEVED };
   },
 
   /**
@@ -55,8 +55,8 @@ export const sizeService = {
    */
   async getSizeById(id: string) {
     const size = await sizeRepository.findActiveById(id);
-    if (!size) throw new AppError(ErrorVi.SIZE_NOT_FOUND, 404);
-    return { data: size, message: SuccessVi.SIZE_RETRIEVED };
+    if (!size) throw new AppError(ErrorMessages.SIZE_NOT_FOUND, 404);
+    return { data: size, message: SuccessMessages.SIZE_RETRIEVED };
   },
 
   /**
@@ -67,13 +67,13 @@ export const sizeService = {
   async getSizesByType(typeParam: string) {
     const type = decodeURIComponent(typeParam).trim();
     if (!type) {
-      throw new AppError(ErrorVi.INVALID_CATEGORY_TYPE, 400);
+      throw new AppError(ErrorMessages.INVALID_CATEGORY_TYPE, 400);
     }
     try {
       const sizes = await sizeRepository.findByType(type);
-      return { data: sizes, message: SuccessVi.SIZES_BY_TYPE_RETRIEVED };
+      return { data: sizes, message: SuccessMessages.SIZES_BY_TYPE_RETRIEVED };
     } catch {
-      return { data: [], message: SuccessVi.SIZES_BY_TYPE_RETRIEVED };
+      return { data: [], message: SuccessMessages.SIZES_BY_TYPE_RETRIEVED };
     }
   },
 
@@ -86,7 +86,7 @@ export const sizeService = {
     const size = await sizeRepository.create(input);
     return {
       data: size,
-      message: SuccessVi.SIZE_CREATED,
+      message: SuccessMessages.SIZE_CREATED,
       statusCode: 201,
     };
   },
@@ -99,7 +99,7 @@ export const sizeService = {
    */
   async updateSize(id: string, input: SizeUpdateInput) {
     const existing = await sizeRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorVi.SIZE_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.SIZE_NOT_FOUND, 404);
 
     const size = await sizeRepository.update(id, {
       ...(input.value !== undefined && { value: input.value }),
@@ -109,7 +109,7 @@ export const sizeService = {
       ...(input.type !== undefined && { type: input.type }),
     });
 
-    return { data: size, message: SuccessVi.SIZE_UPDATED };
+    return { data: size, message: SuccessMessages.SIZE_UPDATED };
   },
 
   /**
@@ -120,10 +120,10 @@ export const sizeService = {
    */
   async deleteSize(id: string, deletedById: string) {
     const existing = await sizeRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorVi.SIZE_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.SIZE_NOT_FOUND, 404);
 
     await sizeRepository.softDelete(id, deletedById);
-    return { data: null, message: SuccessVi.SIZE_DELETED };
+    return { data: null, message: SuccessMessages.SIZE_DELETED };
   },
 
   /**
@@ -133,9 +133,9 @@ export const sizeService = {
    */
   async restoreSize(id: string) {
     const existing = await sizeRepository.findTrashedById(id);
-    if (!existing) throw new AppError(ErrorVi.SIZE_NOT_FOUND_TRASH, 404);
+    if (!existing) throw new AppError(ErrorMessages.SIZE_NOT_FOUND_TRASH, 404);
 
     const size = await sizeRepository.restore(id);
-    return { data: size, message: SuccessVi.SIZE_RESTORED };
+    return { data: size, message: SuccessMessages.SIZE_RESTORED };
   },
 };

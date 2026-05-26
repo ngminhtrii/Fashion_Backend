@@ -1,6 +1,6 @@
 import { productListCriteria } from "../../domain/product/product-list.criteria";
 import { PRODUCT_SORT } from "../../common/constants/product.constants";
-import { SuccessVi } from "../../common/constants/success-messages.vi";
+import { SuccessMessages } from "../../common/constants/success-messages.vi";
 import { productMapper } from "../../mapper/product.mapper";
 import { productRepository } from "../../repository/product.repository";
 import { productStockService } from "./product-stock.service";
@@ -79,11 +79,11 @@ export const productListService = {
       return {
         data: result,
         total: filteredTotal,
-        message: SuccessVi.LIST_RETRIEVED,
+        message: SuccessMessages.LIST_RETRIEVED,
       };
     }
 
-    return { data: result, total, message: SuccessVi.LIST_RETRIEVED };
+    return { data: result, total, message: SuccessMessages.LIST_RETRIEVED };
   },
 
   /**
@@ -93,6 +93,6 @@ export const productListService = {
    */
   async getDeletedProducts(pagination: ProductPagination) {
     const [products, total] = await productRepository.findDeleted(pagination);
-    return { data: products, total, message: SuccessVi.LIST_RETRIEVED };
+    return { data: products, total, message: SuccessMessages.LIST_RETRIEVED };
   },
 };

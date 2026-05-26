@@ -9,7 +9,7 @@ import { AuthRequest } from "../middleware/auth.middleware";
 import { asyncHandler } from "../common/utils/async-handler";
 import { colorService } from "../service/color.service";
 import { readPathParam } from "../common/utils/request";
-import { SuccessVi } from "../common/constants/success-messages.vi";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
 
 /**
  * Lấy danh sách màu sắc
@@ -25,7 +25,7 @@ export const getColors = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
-      SuccessVi.LIST_RETRIEVED,
+      SuccessMessages.LIST_RETRIEVED,
     );
   },
 );
@@ -44,7 +44,7 @@ export const getDeletedColors = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
-      SuccessVi.LIST_RETRIEVED,
+      SuccessMessages.LIST_RETRIEVED,
     );
   },
 );

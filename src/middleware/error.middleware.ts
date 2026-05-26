@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import multer from "multer";
 import { ZodError } from "zod";
 import { AppError } from "../exceptions/app-error";
-import { ErrorVi } from "../common/constants/error-messages.vi";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { env } from "../config/env";
 
 /**
@@ -73,19 +73,19 @@ export const errorMiddleware = (
   if (err instanceof multer.MulterError) {
     const message =
       err.code === "LIMIT_FILE_SIZE"
-        ? ErrorVi.BRAND_LOGO_TOO_LARGE
+        ? ErrorMessages.BRAND_LOGO_TOO_LARGE
         : err.code === "LIMIT_UNEXPECTED_FILE" ||
             err.code === "LIMIT_FILE_COUNT"
-          ? ErrorVi.BRAND_LOGO_UNEXPECTED_FIELD
+          ? ErrorMessages.BRAND_LOGO_UNEXPECTED_FIELD
           : err.message;
     res.status(400).json({ success: false, message, errors: [] });
     return;
   }
 
   if (
-    err.message === ErrorVi.BRAND_LOGO_INVALID_TYPE ||
-    err.message === ErrorVi.BRAND_LOGO_UNEXPECTED_FIELD ||
-    err.message === ErrorVi.UPLOAD_IMAGE_INVALID_TYPE
+    err.message === ErrorMessages.BRAND_LOGO_INVALID_TYPE ||
+    err.message === ErrorMessages.BRAND_LOGO_UNEXPECTED_FIELD ||
+    err.message === ErrorMessages.UPLOAD_IMAGE_INVALID_TYPE
   ) {
     res.status(400).json({ success: false, message: err.message, errors: [] });
     return;

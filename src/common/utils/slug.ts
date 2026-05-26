@@ -1,6 +1,6 @@
 import slugify from "slugify";
 import prisma from "../../config/database";
-import { ErrorVi } from "../constants/error-messages.vi";
+import { ErrorMessages } from "../constants/error-messages.vi";
 import { SLUG_MODEL, type SlugModel } from "../constants/slug.constants";
 import { AppError } from "../../exceptions/app-error";
 
@@ -71,7 +71,7 @@ export const generateSlugFromName = async (
   const slug = createSlug(name.trim());
 
   if (await slugExists(slug, model)) {
-    throw new AppError(ErrorVi.SLUG_EXISTS, 409);
+    throw new AppError(ErrorMessages.SLUG_EXISTS, 409);
   }
 
   return slug;

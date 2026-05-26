@@ -5,14 +5,14 @@ import {
   UPLOAD_FOLDERS,
 } from "../common/utils/file-storage";
 import { AppError } from "../exceptions/app-error";
-import { ErrorVi } from "../common/constants/error-messages.vi";
-import { SuccessVi } from "../common/constants/success-messages.vi";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
 import path from "path";
 
 export const adminUploadService = {
   async uploadBannerImage(file: Express.Multer.File | undefined) {
     if (!file) {
-      throw new AppError(ErrorVi.NO_FILE_UPLOADED, 400);
+      throw new AppError(ErrorMessages.NO_FILE_UPLOADED, 400);
     }
 
     const basename = slugifyFilenameBase(
@@ -28,7 +28,7 @@ export const adminUploadService = {
 
     return {
       data: { url: uploaded.path, publicId: uploaded.filename },
-      message: SuccessVi.BANNER_IMAGE_UPLOADED,
+      message: SuccessMessages.BANNER_IMAGE_UPLOADED,
       statusCode: 201,
     };
   },

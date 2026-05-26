@@ -1,7 +1,7 @@
 /**
  * Thông báo thành công API
  */
-export const SuccessVi = {
+export const SuccessMessages = {
   LIST_RETRIEVED: "Lấy danh sách thành công",
 
   BRAND_RETRIEVED: "Lấy thông tin thương hiệu thành công",
@@ -115,7 +115,8 @@ export const SuccessVi = {
   USER_SESSIONS_LOGGED_OUT: "Đã đăng xuất tất cả phiên của người dùng",
 
   VARIANT_RETRIEVED: "Lấy thông tin biến thể thành công",
-  VARIANTS_BY_PRODUCT_RETRIEVED: "Lấy danh sách biến thể theo sản phẩm thành công",
+  VARIANTS_BY_PRODUCT_RETRIEVED:
+    "Lấy danh sách biến thể theo sản phẩm thành công",
   VARIANT_CREATED: "Tạo biến thể thành công",
   VARIANT_UPDATED: "Cập nhật biến thể thành công",
   VARIANT_DELETED: "Xóa biến thể thành công",

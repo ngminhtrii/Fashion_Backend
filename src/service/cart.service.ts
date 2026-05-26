@@ -1,6 +1,6 @@
 import { AppError } from "../exceptions/app-error";
 import { DEFAULT_SHIPPING_FEE } from "../common/constants/order.constants";
-import { SuccessVi } from "../common/constants/success-messages.vi";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
 import type {
   AddCartItemInput,
   PreviewOrderInput,
@@ -58,7 +58,7 @@ export const cartService = {
   async getCart(userId: string) {
     const cart = await getOrCreateCartRecord(userId);
     const data = await loadPopulatedCart(cart.id);
-    return { data, message: SuccessVi.CART_RETRIEVED };
+    return { data, message: SuccessMessages.CART_RETRIEVED };
   },
 
   async addItem(userId: string, input: AddCartItemInput) {
@@ -115,7 +115,7 @@ export const cartService = {
     const data = await loadPopulatedCart(cart.id);
     return {
       data,
-      message: SuccessVi.CART_ITEM_ADDED,
+      message: SuccessMessages.CART_ITEM_ADDED,
       statusCode: 201,
     };
   },
@@ -143,7 +143,7 @@ export const cartService = {
     });
 
     const data = await loadPopulatedCart(cart.id);
-    return { data, message: SuccessVi.CART_UPDATED };
+    return { data, message: SuccessMessages.CART_UPDATED };
   },
 
   async removeItem(userId: string, itemId: string) {
@@ -155,13 +155,13 @@ export const cartService = {
 
     await cartRepository.deleteCartItem(itemId);
     const data = await loadPopulatedCart(cart.id);
-    return { data, message: SuccessVi.CART_ITEM_REMOVED };
+    return { data, message: SuccessMessages.CART_ITEM_REMOVED };
   },
 
   async clearCart(userId: string) {
     const cart = await requireCartForUser(userId);
     await cartRepository.deleteAllItems(cart.id);
-    return { data: null, message: SuccessVi.CART_CLEARED };
+    return { data: null, message: SuccessMessages.CART_CLEARED };
   },
 
   async toggleSelectItem(userId: string, itemId: string, isSelected: boolean) {
@@ -172,7 +172,7 @@ export const cartService = {
     }
 
     await cartRepository.updateCartItemSelection(itemId, isSelected);
-    return { data: null, message: SuccessVi.CART_ITEM_SELECTION_UPDATED };
+    return { data: null, message: SuccessMessages.CART_ITEM_SELECTION_UPDATED };
   },
 
   async selectAllItems(userId: string, isSelected: boolean) {
@@ -181,8 +181,8 @@ export const cartService = {
     return {
       data: null,
       message: isSelected
-        ? SuccessVi.CART_ALL_ITEMS_SELECTED
-        : SuccessVi.CART_ALL_ITEMS_DESELECTED,
+        ? SuccessMessages.CART_ALL_ITEMS_SELECTED
+        : SuccessMessages.CART_ALL_ITEMS_DESELECTED,
     };
   },
 
@@ -237,7 +237,7 @@ export const cartService = {
         total,
         coupon: couponInfo,
       },
-      message: SuccessVi.CART_ORDER_PREVIEW,
+      message: SuccessMessages.CART_ORDER_PREVIEW,
     };
   },
 };

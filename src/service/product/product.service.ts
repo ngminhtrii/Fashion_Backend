@@ -23,8 +23,8 @@ import { productMapper } from "../../mapper/product.mapper";
 import { productRepository } from "../../repository/product.repository";
 import { productStockService } from "./product-stock.service";
 import { ProductPagination } from "../../types/product.types";
-import { ErrorVi } from "../../common/constants/error-messages.vi";
-import { SuccessVi } from "../../common/constants/success-messages.vi";
+import { ErrorMessages } from "../../common/constants/error-messages.vi";
+import { SuccessMessages } from "../../common/constants/success-messages.vi";
 
 export const productService = {
   /**
@@ -48,14 +48,14 @@ export const productService = {
    */
   async getProductById(id: string) {
     const product = await productRepository.findById(id);
-    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
+    if (!product) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
 
     return {
       data: productMapper.withSummary(
         product,
         productStockService.computeVariantSummary(product.variants),
       ),
-      message: SuccessVi.PRODUCT_RETRIEVED,
+      message: SuccessMessages.PRODUCT_RETRIEVED,
     };
   },
 
@@ -66,14 +66,14 @@ export const productService = {
    */
   async getProductBySlug(slug: string) {
     const product = await productRepository.findBySlug(slug);
-    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
+    if (!product) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
 
     return {
       data: productMapper.withSummary(
         product,
         productStockService.computeVariantSummary(product.variants),
       ),
-      message: SuccessVi.PRODUCT_RETRIEVED,
+      message: SuccessMessages.PRODUCT_RETRIEVED,
     };
   },
 
@@ -91,8 +91,8 @@ export const productService = {
       productRepository.findBrandById(brandId),
     ]);
 
-    if (!category) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
-    if (!brand) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
+    if (!category) throw new AppError(ErrorMessages.CATEGORY_NOT_FOUND, 404);
+    if (!brand) throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
 
     const slug = await generateSlugFromName(data.name, SLUG_MODEL.PRODUCT);
 
@@ -123,7 +123,7 @@ export const productService = {
 
       return {
         data: product,
-        message: SuccessVi.PRODUCT_CREATED,
+        message: SuccessMessages.PRODUCT_CREATED,
         statusCode: 201,
       };
     } catch (err) {
@@ -144,7 +144,7 @@ export const productService = {
    */
   async updateProduct(id: string, payload: UpdateProductDto) {
     const existing = await productRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
 
     const updateData: Prisma.ProductUncheckedUpdateInput = {
       ...(payload.name !== undefined && { name: payload.name }),
@@ -164,7 +164,7 @@ export const productService = {
 
     return {
       data: product,
-      message: SuccessVi.PRODUCT_UPDATED,
+      message: SuccessMessages.PRODUCT_UPDATED,
     };
   },
 
@@ -176,10 +176,10 @@ export const productService = {
    */
   async deleteProduct(id: string, deletedById: string) {
     const existing = await productRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
 
     await productRepository.softDelete(id, deletedById);
-    return { data: null, message: SuccessVi.PRODUCT_DELETED };
+    return { data: null, message: SuccessMessages.PRODUCT_DELETED };
   },
 
   /**
@@ -189,10 +189,10 @@ export const productService = {
    */
   async restoreProduct(id: string) {
     const existing = await productRepository.findDeletedById(id);
-    if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND_TRASH, 404);
+    if (!existing) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND_TRASH, 404);
 
     const product = await productRepository.restore(id);
-    return { data: product, message: SuccessVi.PRODUCT_RESTORED };
+    return { data: product, message: SuccessMessages.PRODUCT_RESTORED };
   },
 
   /**
@@ -203,14 +203,14 @@ export const productService = {
    */
   async toggleProductStatus(id: string, isActive: boolean) {
     const existing = await productRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
 
     const product = await productRepository.updateStatus(id, isActive);
     return {
       data: product,
       message: isActive
-        ? SuccessVi.PRODUCT_ACTIVATED
-        : SuccessVi.PRODUCT_DEACTIVATED,
+        ? SuccessMessages.PRODUCT_ACTIVATED
+        : SuccessMessages.PRODUCT_DEACTIVATED,
     };
   },
 
@@ -221,14 +221,14 @@ export const productService = {
    */
   async getProductStockSummary(id: string) {
     const product = await productRepository.findByIdForStockSummary(id);
-    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
+    if (!product) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
 
     return {
       data: productMapper.withSummary(
         product,
         productStockService.computeVariantSummary(product.variants),
       ),
-      message: SuccessVi.PRODUCT_STOCK_REFRESHED,
+      message: SuccessMessages.PRODUCT_STOCK_REFRESHED,
     };
   },
 
@@ -265,7 +265,7 @@ export const productService = {
       where,
       pagination,
     );
-    return { data: reviews, total, message: SuccessVi.LIST_RETRIEVED };
+    return { data: reviews, total, message: SuccessMessages.LIST_RETRIEVED };
   },
 
   /**
@@ -276,10 +276,10 @@ export const productService = {
    */
   async deleteProductImage(id: string, imageId: string) {
     const image = await productRepository.findImageById(id, imageId);
-    if (!image) throw new AppError(ErrorVi.IMAGE_NOT_FOUND, 404);
+    if (!image) throw new AppError(ErrorMessages.IMAGE_NOT_FOUND, 404);
 
     await productImageService.deleteProductImage(id, imageId);
-    return { data: null, message: SuccessVi.PRODUCT_IMAGE_DELETED };
+    return { data: null, message: SuccessMessages.PRODUCT_IMAGE_DELETED };
   },
 
   /**
@@ -293,7 +293,7 @@ export const productService = {
     const images = await productRepository.findImagesByProductId(id);
     return {
       data: images,
-      message: SuccessVi.PRODUCT_IMAGES_UPLOADED,
+      message: SuccessMessages.PRODUCT_IMAGES_UPLOADED,
       statusCode: 201,
     };
   },
@@ -307,7 +307,7 @@ export const productService = {
   async setProductMainImage(id: string, imageId: string) {
     await productImageService.setProductMainImage(id, imageId);
     const images = await productRepository.findImagesByProductId(id);
-    return { data: images, message: SuccessVi.PRODUCT_MAIN_IMAGE_UPDATED };
+    return { data: images, message: SuccessMessages.PRODUCT_MAIN_IMAGE_UPDATED };
   },
 
   /**
@@ -320,7 +320,7 @@ export const productService = {
     const imageOrders = productImageMapper.parseImageOrdersFromBody(body);
     await productImageService.reorderProductImages(id, imageOrders);
     const images = await productRepository.findImagesByProductId(id);
-    return { data: images, message: SuccessVi.PRODUCT_IMAGE_ORDER_UPDATED };
+    return { data: images, message: SuccessMessages.PRODUCT_IMAGE_ORDER_UPDATED };
   },
 
   /**
@@ -338,7 +338,7 @@ export const productService = {
         averageRating: Number(reviewStats.averageRating.toFixed(1)),
         reviewCount: reviewStats.reviewCount,
       },
-      message: SuccessVi.STORE_STATS_RETRIEVED,
+      message: SuccessMessages.STORE_STATS_RETRIEVED,
     };
   },
 };

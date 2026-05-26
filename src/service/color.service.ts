@@ -7,7 +7,7 @@ import {
 } from "../dto/color/color.dto";
 import { toColorDto } from "../mapper/color.mapper";
 import { colorRepository } from "../repository/color.repository";
-import { ErrorVi } from "../common/constants/error-messages.vi";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
 
 export const colorService = {
   /**
@@ -43,7 +43,7 @@ export const colorService = {
    */
   async getColorById(id: string) {
     const color = await colorRepository.findActiveById(id);
-    if (!color) throw new AppError(ErrorVi.COLOR_NOT_FOUND, 404);
+    if (!color) throw new AppError(ErrorMessages.COLOR_NOT_FOUND, 404);
     return { data: toColorDto(color), message: "Đã lấy màu sắc thành công" };
   },
 
@@ -84,7 +84,7 @@ export const colorService = {
    */
   async updateColor(id: string, payload: UpdateColorDto) {
     const existing = await colorRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorVi.COLOR_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.COLOR_NOT_FOUND, 404);
     const color = await colorRepository.update(id, {
       ...(payload.name !== undefined && { name: payload.name }),
       ...(payload.code !== undefined && { code: payload.code }),
@@ -107,7 +107,7 @@ export const colorService = {
    */
   async deleteColor(id: string, deletedById: string) {
     const existing = await colorRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorVi.COLOR_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.COLOR_NOT_FOUND, 404);
     await colorRepository.softDelete(id, deletedById);
     return { data: null, message: "Đã xóa màu sắc thành công" };
   },
@@ -119,7 +119,7 @@ export const colorService = {
    */
   async restoreColor(id: string) {
     const existing = await colorRepository.findTrashedById(id);
-    if (!existing) throw new AppError(ErrorVi.COLOR_NOT_FOUND_TRASH, 404);
+    if (!existing) throw new AppError(ErrorMessages.COLOR_NOT_FOUND_TRASH, 404);
     const color = await colorRepository.restore(id);
     return {
       data: toColorDto(color),

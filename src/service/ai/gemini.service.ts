@@ -4,7 +4,7 @@ import {
   isGeminiConfigured,
 } from "../../config/gemini";
 import { AppError } from "../../exceptions/app-error";
-import { ErrorVi } from "../../common/constants/error-messages.vi";
+import { ErrorMessages } from "../../common/constants/error-messages.vi";
 import { extractJsonObject } from "../../common/utils/ai-parse.util";
 import {
   isGeminiQuotaOrRateLimitError,
@@ -13,7 +13,7 @@ import {
 } from "../../common/utils/gemini-error.util";
 
 export class GeminiUnavailableError extends Error {
-  constructor(message = ErrorVi.AI_UNAVAILABLE) {
+  constructor(message = ErrorMessages.AI_UNAVAILABLE) {
     super(message);
     this.name = "GeminiUnavailableError";
   }
@@ -56,7 +56,7 @@ export const geminiService = {
    */
   assertAvailable(): void {
     if (!this.isAvailable()) {
-      throw new AppError(ErrorVi.AI_NOT_CONFIGURED, 503);
+      throw new AppError(ErrorMessages.AI_NOT_CONFIGURED, 503);
     }
   },
 
@@ -79,7 +79,7 @@ export const geminiService = {
         const result = await model.generateContent(userPrompt);
         const text = result.response.text();
         if (!text?.trim()) {
-          throw new AppError(ErrorVi.AI_EMPTY_RESPONSE, 502);
+          throw new AppError(ErrorMessages.AI_EMPTY_RESPONSE, 502);
         }
         return text.trim();
       } catch (err) {
@@ -113,7 +113,7 @@ export const geminiService = {
     try {
       return extractJsonObject(raw) as T;
     } catch {
-      throw new AppError(ErrorVi.AI_INVALID_JSON, 502);
+      throw new AppError(ErrorMessages.AI_INVALID_JSON, 502);
     }
   },
 };

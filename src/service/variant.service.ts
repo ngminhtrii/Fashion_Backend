@@ -7,8 +7,8 @@ import {
   UPLOAD_FOLDERS,
 } from "../common/utils/file-storage";
 import { AppError } from "../exceptions/app-error";
-import { ErrorVi } from "../common/constants/error-messages.vi";
-import { SuccessVi } from "../common/constants/success-messages.vi";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
 import type {
   VariantCreateInput,
   VariantUpdateInput,
@@ -54,7 +54,7 @@ export const variantService = {
       pagination.skip,
       pagination.limit,
     );
-    return { data: variants, total, message: SuccessVi.LIST_RETRIEVED };
+    return { data: variants, total, message: SuccessMessages.LIST_RETRIEVED };
   },
 
   /**
@@ -67,7 +67,7 @@ export const variantService = {
       pagination.skip,
       pagination.limit,
     );
-    return { data: variants, total, message: SuccessVi.LIST_RETRIEVED };
+    return { data: variants, total, message: SuccessMessages.LIST_RETRIEVED };
   },
 
   /**
@@ -77,8 +77,8 @@ export const variantService = {
    */
   async getVariantById(id: string) {
     const variant = await variantRepository.findActiveById(id);
-    if (!variant) throw new AppError(ErrorVi.VARIANT_NOT_FOUND, 404);
-    return { data: variant, message: SuccessVi.VARIANT_RETRIEVED };
+    if (!variant) throw new AppError(ErrorMessages.VARIANT_NOT_FOUND, 404);
+    return { data: variant, message: SuccessMessages.VARIANT_RETRIEVED };
   },
 
   /**
@@ -88,7 +88,7 @@ export const variantService = {
    */
   async getVariantsByProduct(productId: string) {
     const data = await variantRepository.findByProductId(productId);
-    return { data, message: SuccessVi.VARIANTS_BY_PRODUCT_RETRIEVED };
+    return { data, message: SuccessMessages.VARIANTS_BY_PRODUCT_RETRIEVED };
   },
 
   /**
@@ -101,8 +101,8 @@ export const variantService = {
       variantRepository.findActiveProduct(input.productId),
       variantRepository.findActiveColor(input.colorId),
     ]);
-    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
-    if (!color) throw new AppError(ErrorVi.COLOR_NOT_FOUND, 404);
+    if (!product) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
+    if (!color) throw new AppError(ErrorMessages.COLOR_NOT_FOUND, 404);
 
     const variant = await variantRepository.create({
       productId: input.productId,
@@ -121,7 +121,7 @@ export const variantService = {
 
     return {
       data: variant,
-      message: SuccessVi.VARIANT_CREATED,
+      message: SuccessMessages.VARIANT_CREATED,
       statusCode: 201,
     };
   },
@@ -134,7 +134,7 @@ export const variantService = {
    */
   async updateVariant(id: string, input: VariantUpdateInput) {
     const existing = await variantRepository.findActiveByIdPlain(id);
-    if (!existing) throw new AppError(ErrorVi.VARIANT_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.VARIANT_NOT_FOUND, 404);
 
     const variant = await variantRepository.runTransaction((tx) =>
       variantRepository.updateInTransaction(
@@ -145,7 +145,7 @@ export const variantService = {
       ),
     );
 
-    return { data: variant, message: SuccessVi.VARIANT_UPDATED };
+    return { data: variant, message: SuccessMessages.VARIANT_UPDATED };
   },
 
   /**
@@ -156,10 +156,10 @@ export const variantService = {
    */
   async deleteVariant(id: string, deletedById: string) {
     const existing = await variantRepository.findActiveByIdPlain(id);
-    if (!existing) throw new AppError(ErrorVi.VARIANT_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.VARIANT_NOT_FOUND, 404);
 
     await variantRepository.softDelete(id, deletedById);
-    return { data: null, message: SuccessVi.VARIANT_DELETED };
+    return { data: null, message: SuccessMessages.VARIANT_DELETED };
   },
 
   /**
@@ -169,10 +169,10 @@ export const variantService = {
    */
   async restoreVariant(id: string) {
     const existing = await variantRepository.findTrashedById(id);
-    if (!existing) throw new AppError(ErrorVi.VARIANT_NOT_FOUND_TRASH, 404);
+    if (!existing) throw new AppError(ErrorMessages.VARIANT_NOT_FOUND_TRASH, 404);
 
     const variant = await variantRepository.restore(id);
-    return { data: variant, message: SuccessVi.VARIANT_RESTORED };
+    return { data: variant, message: SuccessMessages.VARIANT_RESTORED };
   },
 
   /**
@@ -183,14 +183,14 @@ export const variantService = {
    */
   async toggleVariantStatus(id: string, isActive: boolean) {
     const existing = await variantRepository.findActiveByIdPlain(id);
-    if (!existing) throw new AppError(ErrorVi.VARIANT_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.VARIANT_NOT_FOUND, 404);
 
     const variant = await variantRepository.updateStatus(id, isActive);
     return {
       data: variant,
       message: isActive
-        ? SuccessVi.VARIANT_ACTIVATED
-        : SuccessVi.VARIANT_DEACTIVATED,
+        ? SuccessMessages.VARIANT_ACTIVATED
+        : SuccessMessages.VARIANT_DEACTIVATED,
     };
   },
 
@@ -202,11 +202,11 @@ export const variantService = {
    */
   async uploadVariantImages(id: string, files?: Express.Multer.File[]) {
     if (!files?.length) {
-      throw new AppError(ErrorVi.NO_FILE_UPLOADED, 400);
+      throw new AppError(ErrorMessages.NO_FILE_UPLOADED, 400);
     }
 
     const existing = await variantRepository.findActiveByIdPlain(id);
-    if (!existing) throw new AppError(ErrorVi.VARIANT_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.VARIANT_NOT_FOUND, 404);
 
     const finalized = await finalizeLocalUploads(
       files,
@@ -238,7 +238,7 @@ export const variantService = {
     const updatedImages = await variantRepository.listImages(id);
     return {
       data: updatedImages,
-      message: SuccessVi.VARIANT_IMAGES_UPLOADED,
+      message: SuccessMessages.VARIANT_IMAGES_UPLOADED,
       statusCode: 201,
     };
   },
@@ -251,7 +251,7 @@ export const variantService = {
    */
   async deleteVariantImage(variantId: string, imageId: string) {
     const image = await variantRepository.findImage(variantId, imageId);
-    if (!image) throw new AppError(ErrorVi.IMAGE_NOT_FOUND, 404);
+    if (!image) throw new AppError(ErrorMessages.IMAGE_NOT_FOUND, 404);
 
     await deleteLocalUploadFile(image.publicId);
     await variantRepository.deleteImage(imageId);
@@ -261,7 +261,7 @@ export const variantService = {
       if (next) await variantRepository.setImageMain(next.id);
     }
 
-    return { data: null, message: SuccessVi.VARIANT_IMAGE_DELETED };
+    return { data: null, message: SuccessMessages.VARIANT_IMAGE_DELETED };
   },
 
   /**
@@ -272,10 +272,10 @@ export const variantService = {
    */
   async setVariantMainImage(variantId: string, imageId: string) {
     const existing = await variantRepository.findActiveByIdPlain(variantId);
-    if (!existing) throw new AppError(ErrorVi.VARIANT_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.VARIANT_NOT_FOUND, 404);
 
     const image = await variantRepository.findImage(variantId, imageId);
-    if (!image) throw new AppError(ErrorVi.IMAGE_NOT_FOUND, 404);
+    if (!image) throw new AppError(ErrorMessages.IMAGE_NOT_FOUND, 404);
 
     await variantRepository.runTransaction(async (tx) => {
       await tx.variantImage.updateMany({
@@ -291,7 +291,7 @@ export const variantService = {
     const updatedImages = await variantRepository.listImages(variantId);
     return {
       data: updatedImages,
-      message: SuccessVi.VARIANT_MAIN_IMAGE_UPDATED,
+      message: SuccessMessages.VARIANT_MAIN_IMAGE_UPDATED,
     };
   },
 
@@ -303,11 +303,11 @@ export const variantService = {
    */
   async reorderVariantImages(variantId: string, body: unknown) {
     const existing = await variantRepository.findActiveByIdPlain(variantId);
-    if (!existing) throw new AppError(ErrorVi.VARIANT_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.VARIANT_NOT_FOUND, 404);
 
     const imageOrders = parseImageOrdersFromBody(body);
     if (!imageOrders.length) {
-      throw new AppError(ErrorVi.IMAGE_ORDERS_REQUIRED, 400);
+      throw new AppError(ErrorMessages.IMAGE_ORDERS_REQUIRED, 400);
     }
 
     await variantRepository.reorderImages(variantId, imageOrders);
@@ -315,7 +315,7 @@ export const variantService = {
     const updatedImages = await variantRepository.listImages(variantId);
     return {
       data: updatedImages,
-      message: SuccessVi.VARIANT_IMAGE_ORDER_UPDATED,
+      message: SuccessMessages.VARIANT_IMAGE_ORDER_UPDATED,
     };
   },
 };

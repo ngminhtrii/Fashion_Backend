@@ -7,7 +7,7 @@ import {
 } from "../../common/utils/file-storage";
 import { productRepository } from "../../repository/product.repository";
 import { AppError } from "../../exceptions/app-error";
-import { ErrorVi } from "../../common/constants/error-messages.vi";
+import { ErrorMessages } from "../../common/constants/error-messages.vi";
 const finalizeProductFiles = async (
   files: Express.Multer.File[],
   productId: string,
@@ -25,10 +25,10 @@ export const productImageService = {
     productId: string,
     files?: Express.Multer.File[],
   ): Promise<void> {
-    if (!files?.length) throw new AppError(ErrorVi.NO_FILE_UPLOADED, 400);
+    if (!files?.length) throw new AppError(ErrorMessages.NO_FILE_UPLOADED, 400);
 
     const product = await productRepository.findActiveById(productId);
-    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
+    if (!product) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
 
     const finalized = await finalizeProductFiles(files, productId);
 
@@ -51,10 +51,10 @@ export const productImageService = {
 
   async setProductMainImage(productId: string, imageId: string): Promise<void> {
     const product = await productRepository.findActiveById(productId);
-    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
+    if (!product) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
 
     const image = await productRepository.findImageById(productId, imageId);
-    if (!image) throw new AppError(ErrorVi.IMAGE_NOT_FOUND, 404);
+    if (!image) throw new AppError(ErrorMessages.IMAGE_NOT_FOUND, 404);
 
     await productRepository.unsetMainImages(productId);
     await productRepository.setMainImage(imageId);
@@ -65,10 +65,10 @@ export const productImageService = {
     imageOrders: Array<{ id: string; displayOrder: number }>,
   ): Promise<void> {
     const product = await productRepository.findActiveById(productId);
-    if (!product) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
+    if (!product) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
 
     if (!imageOrders.length)
-      throw new AppError(ErrorVi.IMAGE_ORDERS_REQUIRED, 400);
+      throw new AppError(ErrorMessages.IMAGE_ORDERS_REQUIRED, 400);
 
     await productRepository.reorderImages(productId, imageOrders);
   },

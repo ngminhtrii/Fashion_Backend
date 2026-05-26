@@ -8,7 +8,7 @@ import {
 } from "../dto/category/category.dto";
 import { toCategoryDto } from "../mapper/category.mapper";
 import { categoryRepository } from "../repository/category.repository";
-import { ErrorVi } from "../common/constants/error-messages.vi";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
 
 export const categoryService = {
   /**
@@ -58,7 +58,7 @@ export const categoryService = {
    */
   async getCategoryById(id: string) {
     const category = await categoryRepository.findActiveById(id);
-    if (!category) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
+    if (!category) throw new AppError(ErrorMessages.CATEGORY_NOT_FOUND, 404);
     return {
       data: toCategoryDto(category),
       message: "Đã lấy danh mục thành công",
@@ -72,7 +72,7 @@ export const categoryService = {
    */
   async getCategoryBySlug(slug: string) {
     const category = await categoryRepository.findActiveBySlug(slug);
-    if (!category) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
+    if (!category) throw new AppError(ErrorMessages.CATEGORY_NOT_FOUND, 404);
     return {
       data: toCategoryDto(category),
       message: "Đã lấy danh mục thành công",
@@ -108,7 +108,7 @@ export const categoryService = {
   async updateCategory(id: string, payload: UpdateCategoryDto) {
     const data = payload;
     const existing = await categoryRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.CATEGORY_NOT_FOUND, 404);
 
     const category = await categoryRepository.update(id, {
       ...data,
@@ -136,7 +136,7 @@ export const categoryService = {
    */
   async deleteCategory(id: string, deletedById: string) {
     const existing = await categoryRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.CATEGORY_NOT_FOUND, 404);
     await categoryRepository.softDelete(id, deletedById);
     return { data: null, message: "Đã xóa danh mục thành công" };
   },
@@ -148,7 +148,7 @@ export const categoryService = {
    */
   async restoreCategory(id: string) {
     const existing = await categoryRepository.findTrashedById(id);
-    if (!existing) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND_TRASH, 404);
+    if (!existing) throw new AppError(ErrorMessages.CATEGORY_NOT_FOUND_TRASH, 404);
     const category = await categoryRepository.restore(id);
     return {
       data: toCategoryDto(category),
@@ -165,7 +165,7 @@ export const categoryService = {
   async toggleCategoryStatus(id: string, payload: ToggleCategoryStatusDto) {
     const { isActive } = payload;
     const existing = await categoryRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
+    if (!existing) throw new AppError(ErrorMessages.CATEGORY_NOT_FOUND, 404);
     const category = await categoryRepository.update(id, { isActive });
     return {
       data: toCategoryDto(category),

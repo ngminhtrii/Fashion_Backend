@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import multer from "multer";
-import { ErrorVi } from "../common/constants/error-messages.vi";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
 import {
   AVATAR_MAX_BYTES,
   BRAND_LOGO_MAX_BYTES,
@@ -34,13 +34,13 @@ const createImageFileFilter =
 const imageFileFilter = createImageFileFilter(
   isImageExtensionAllowed,
   isImageMimeTypeAllowed,
-  ErrorVi.UPLOAD_IMAGE_INVALID_TYPE,
+  ErrorMessages.UPLOAD_IMAGE_INVALID_TYPE,
 );
 
 const brandLogoFileFilter = createImageFileFilter(
   isBrandLogoExtensionAllowed,
   isBrandLogoMimeTypeAllowed,
-  ErrorVi.BRAND_LOGO_INVALID_TYPE,
+  ErrorMessages.BRAND_LOGO_INVALID_TYPE,
 );
 
 const diskStorageFor = (folder: UploadFolder) =>

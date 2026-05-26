@@ -21,8 +21,8 @@ import {
 import { paymentSummaryFromOrder } from "../mapper/order.mapper";
 import { couponRepository } from "../repository/coupon.repository";
 import { isAdminRole, type UserRole } from "../common/constants/auth.constants";
-import { ErrorVi } from "../common/constants/error-messages.vi";
-import { SuccessVi } from "../common/constants/success-messages.vi";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
 
 type CartWithSelected = NonNullable<
   Awaited<ReturnType<typeof orderRepository.findCartWithSelectedItems>>
@@ -351,7 +351,7 @@ async function finalizeCreatedOrder(
 ) {
   const fullOrder =
     await orderRepository.findOrderFullAfterCreate(createdOrderId);
-  if (!fullOrder) throw new AppError(ErrorVi.ORDER_CREATE_FAILED, 500);
+  if (!fullOrder) throw new AppError(ErrorMessages.ORDER_CREATE_FAILED, 500);
 
   const publicOrder = mapPublicOrder(fullOrder);
 
@@ -384,7 +384,7 @@ async function cancelPendingOrder(
   order: OrderRow,
 ) {
   if (order.paymentMethod === "vnpay" && order.paymentStatus === "paid") {
-    throw new AppError(ErrorVi.ORDER_VNPAY_PAID_NO_SELF_CANCEL, 400);
+    throw new AppError(ErrorMessages.ORDER_VNPAY_PAID_NO_SELF_CANCEL, 400);
   }
 
   await orderRepository.runTransaction(async (tx) => {
@@ -408,7 +408,7 @@ async function cancelPendingOrder(
 
   return {
     data: null,
-    message: SuccessVi.ORDER_CANCELLED,
+    message: SuccessMessages.ORDER_CANCELLED,
   };
 }
 
@@ -427,7 +427,7 @@ async function submitCancelRequest(
   const existingRequest =
     await orderRepository.findCancelRequestByOrderId(orderId);
   if (existingRequest) {
-    throw new AppError(ErrorVi.ORDER_CANCEL_REQUEST_EXISTS, 409);
+    throw new AppError(ErrorMessages.ORDER_CANCEL_REQUEST_EXISTS, 409);
   }
 
   const request = await orderRepository.runTransaction(async (tx) => {
@@ -444,7 +444,7 @@ async function submitCancelRequest(
 
   return {
     data: request,
-    message: SuccessVi.ORDER_CANCEL_REQUEST_SUBMITTED,
+    message: SuccessMessages.ORDER_CANCEL_REQUEST_SUBMITTED,
     statusCode: 201,
   };
 }
@@ -462,7 +462,7 @@ async function markShipping(
   note?: string,
 ) {
   const order = await orderRepository.findOrderById(orderId);
-  if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
+  if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
 
   await orderRepository.runTransaction(async (tx) => {
     const fresh = await tx.order.findUnique({ where: { id: orderId } });
@@ -506,7 +506,7 @@ async function executeConfirmOrder(
   note?: string,
 ) {
   const order = await orderRepository.findOrderById(orderId);
-  if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
+  if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
   assertCanAdminConfirmOrder({
     paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,
@@ -533,9 +533,9 @@ async function executeMarkDelivered(
   note?: string,
 ) {
   const order = await orderRepository.findOrderById(orderId);
-  if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
+  if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
   if (order.status === "cancelled" || order.status === "completed") {
-    throw new AppError(ErrorVi.ORDER_INVALID_STATE, 400);
+    throw new AppError(ErrorMessages.ORDER_INVALID_STATE, 400);
   }
   const shippingReady =
     order.shippingStatus === "shipping" ||
@@ -621,7 +621,7 @@ export const orderService = {
     return {
       data: orders.map((o) => mapPublicOrder(o)),
       total,
-      message: SuccessVi.LIST_RETRIEVED,
+      message: SuccessMessages.LIST_RETRIEVED,
     };
   },
 
@@ -654,7 +654,7 @@ export const orderService = {
     );
     return {
       data: payload,
-      message: SuccessVi.ORDER_CREATED,
+      message: SuccessMessages.ORDER_CREATED,
       statusCode: 201,
     };
   },
@@ -673,27 +673,27 @@ export const orderService = {
       ...(isAdmin ? {} : { userId }),
     };
     const order = await orderRepository.findOrderByIdForDetail(where, isAdmin);
-    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
     return {
       data: mapPublicOrder(order),
-      message: SuccessVi.ORDER_RETRIEVED,
+      message: SuccessMessages.ORDER_RETRIEVED,
     };
   },
 
   async cancelOrder(orderId: string, userId: string, reason: string) {
     const order = await orderRepository.findOrderFirst({ id: orderId, userId });
-    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
     if (order.status === "cancelled") {
-      throw new AppError(ErrorVi.ORDER_ALREADY_CANCELLED, 400);
+      throw new AppError(ErrorMessages.ORDER_ALREADY_CANCELLED, 400);
     }
     if (order.status === "completed" || order.status === "refunded") {
-      throw new AppError(ErrorVi.ORDER_CANNOT_CANCEL_COMPLETED, 400);
+      throw new AppError(ErrorMessages.ORDER_CANNOT_CANCEL_COMPLETED, 400);
     }
     if (
       order.shippingStatus === "shipping" ||
       order.shippingStatus === "delivered"
     ) {
-      throw new AppError(ErrorVi.ORDER_CANNOT_CANCEL_SHIPPING, 400);
+      throw new AppError(ErrorMessages.ORDER_CANNOT_CANCEL_SHIPPING, 400);
     }
 
     if (order.status === "pending") {
@@ -702,7 +702,7 @@ export const orderService = {
     if (order.status === "confirmed") {
       return submitCancelRequest(orderId, userId, reason);
     }
-    throw new AppError(ErrorVi.ORDER_CANNOT_CANCEL, 400);
+    throw new AppError(ErrorMessages.ORDER_CANNOT_CANCEL, 400);
   },
 
   /**
@@ -714,7 +714,7 @@ export const orderService = {
     const data = await orderRepository.findUserCancelRequests(userId);
     return {
       data,
-      message: SuccessVi.ORDER_CANCEL_REQUESTS_RETRIEVED,
+      message: SuccessMessages.ORDER_CANCEL_REQUESTS_RETRIEVED,
     };
   },
 
@@ -739,7 +739,7 @@ export const orderService = {
     } else {
       await executeMarkDelivered(orderId, adminUserId, note);
     }
-    return { data: null, message: SuccessVi.ORDER_STATUS_UPDATED };
+    return { data: null, message: SuccessMessages.ORDER_STATUS_UPDATED };
   },
 
   /**
@@ -751,7 +751,7 @@ export const orderService = {
    */
   async confirmOrder(orderId: string, adminUserId: string, note?: string) {
     await executeConfirmOrder(orderId, adminUserId, note);
-    return { data: null, message: SuccessVi.ORDER_CONFIRMED };
+    return { data: null, message: SuccessMessages.ORDER_CONFIRMED };
   },
 
   /**
@@ -763,7 +763,7 @@ export const orderService = {
    */
   async markDelivered(orderId: string, adminUserId: string, note?: string) {
     await executeMarkDelivered(orderId, adminUserId, note);
-    return { data: null, message: SuccessVi.ORDER_DELIVERED };
+    return { data: null, message: SuccessMessages.ORDER_DELIVERED };
   },
 
   /**
@@ -781,9 +781,9 @@ export const orderService = {
     note?: string,
   ) {
     const order = await orderRepository.findOrderById(orderId);
-    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
     if (order.status === "cancelled" || order.status === "completed") {
-      throw new AppError(ErrorVi.ORDER_SHIPPING_TERMINAL, 400);
+      throw new AppError(ErrorMessages.ORDER_SHIPPING_TERMINAL, 400);
     }
     assertShippingStatusTransition(order.shippingStatus, next);
     await orderRepository.runTransaction(async (tx) => {
@@ -806,7 +806,7 @@ export const orderService = {
         },
       });
     });
-    return { data: null, message: SuccessVi.ORDER_SHIPPING_UPDATED };
+    return { data: null, message: SuccessMessages.ORDER_SHIPPING_UPDATED };
   },
 
   /**
@@ -822,9 +822,9 @@ export const orderService = {
     note?: string,
   ) {
     const order = await orderRepository.findOrderById(orderId);
-    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
     if (order.paymentMethod === "vnpay" && order.paymentStatus === "paid") {
-      throw new AppError(ErrorVi.ORDER_VNPAY_DELIVERY_FAILED, 400);
+      throw new AppError(ErrorMessages.ORDER_VNPAY_DELIVERY_FAILED, 400);
     }
     assertShippingStatusTransition(order.shippingStatus, "delivery_failed");
     assertOrderStatusTransition(order.status, "cancelled");
@@ -851,7 +851,7 @@ export const orderService = {
       await restoreInventoryIfDeducted(tx, orderId, order.inventoryDeducted);
       await releaseCouponOnCancel(tx, order.couponId);
     });
-    return { data: null, message: SuccessVi.ORDER_DELIVERY_FAILED };
+    return { data: null, message: SuccessMessages.ORDER_DELIVERY_FAILED };
   },
 
   /**
@@ -869,9 +869,9 @@ export const orderService = {
     note?: string,
   ) {
     const order = await orderRepository.findOrderById(orderId);
-    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
     if (order.paymentStatus !== "paid") {
-      throw new AppError(ErrorVi.ORDER_REFUND_PAID_ONLY, 400);
+      throw new AppError(ErrorMessages.ORDER_REFUND_PAID_ONLY, 400);
     }
     const nextPay: PaymentStatus = partial ? "partial_refund" : "refunded";
     assertPaymentStatusTransition(order.paymentStatus, nextPay);
@@ -900,7 +900,7 @@ export const orderService = {
         },
       });
     });
-    return { data: null, message: SuccessVi.ORDER_REFUND_RECORDED };
+    return { data: null, message: SuccessMessages.ORDER_REFUND_RECORDED };
   },
 
   /**
@@ -924,7 +924,7 @@ export const orderService = {
     return {
       data: requests,
       total,
-      message: SuccessVi.LIST_RETRIEVED,
+      message: SuccessMessages.LIST_RETRIEVED,
     };
   },
 
@@ -943,13 +943,13 @@ export const orderService = {
     const { status, adminResponse } = body;
 
     const cancelReq = await orderRepository.findCancelRequestById(requestId);
-    if (!cancelReq) throw new AppError(ErrorVi.CANCEL_REQUEST_NOT_FOUND, 404);
+    if (!cancelReq) throw new AppError(ErrorMessages.CANCEL_REQUEST_NOT_FOUND, 404);
     if (cancelReq.status !== "pending") {
-      throw new AppError(ErrorVi.CANCEL_REQUEST_PROCESSED, 400);
+      throw new AppError(ErrorMessages.CANCEL_REQUEST_PROCESSED, 400);
     }
 
     const order = await orderRepository.findOrderById(cancelReq.orderId);
-    if (!order) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
 
     await orderRepository.runTransaction(async (tx) => {
       await orderRepository.updateCancelRequest(tx, requestId, {
@@ -1004,8 +1004,8 @@ export const orderService = {
       data: null,
       message:
         status === "approved"
-          ? SuccessVi.ORDER_CANCEL_REQUEST_APPROVED
-          : SuccessVi.ORDER_CANCEL_REQUEST_REJECTED,
+          ? SuccessMessages.ORDER_CANCEL_REQUEST_APPROVED
+          : SuccessMessages.ORDER_CANCEL_REQUEST_REJECTED,
     };
   },
 
@@ -1026,12 +1026,12 @@ export const orderService = {
       userId,
     );
     if (!order) {
-      throw new AppError(ErrorVi.ORDER_REPAY_INELIGIBLE, 404);
+      throw new AppError(ErrorMessages.ORDER_REPAY_INELIGIBLE, 404);
     }
 
     const txnRef = await orderRepository.runTransaction(async (tx) => {
       const fresh = await tx.order.findUnique({ where: { id: orderId } });
-      if (!fresh) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
+      if (!fresh) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
       if (fresh.paymentStatus === "failed") {
         assertPaymentStatusTransition(fresh.paymentStatus, "pending");
       }
@@ -1054,7 +1054,7 @@ export const orderService = {
     });
 
     const refreshed = await orderRepository.findOrderById(orderId);
-    if (!refreshed) throw new AppError(ErrorVi.ORDER_NOT_FOUND, 404);
+    if (!refreshed) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
     const paymentUrl = await paymentService.createVnpayPaymentUrlForOrder(
       refreshed.id,
       Number(refreshed.totalAfterDiscountAndShipping),
@@ -1064,7 +1064,7 @@ export const orderService = {
     );
     return {
       data: { paymentUrl },
-      message: SuccessVi.ORDER_PAYMENT_URL_GENERATED,
+      message: SuccessMessages.ORDER_PAYMENT_URL_GENERATED,
     };
   },
 };

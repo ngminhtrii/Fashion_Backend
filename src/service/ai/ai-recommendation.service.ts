@@ -1,4 +1,4 @@
-import { SuccessVi } from "../../common/constants/success-messages.vi";
+import { SuccessMessages } from "../../common/constants/success-messages.vi";
 import { recommendationBodySchema } from "../../middleware/validate/ai.validate";
 import { recommendationOutputSchema } from "../../dto/ai/ai-output.schemas";
 import { aiRepository } from "../../repository/ai.repository";
@@ -65,7 +65,7 @@ export const aiRecommendationService = {
       productId: parsed.productId,
       limit: parsed.limit,
     });
-    return { data, message: SuccessVi.AI_RECOMMENDATIONS_GENERATED };
+    return { data, message: SuccessMessages.AI_RECOMMENDATIONS_GENERATED };
   },
 
   /**

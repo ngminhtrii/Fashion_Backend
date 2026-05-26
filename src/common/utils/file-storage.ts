@@ -17,12 +17,7 @@ export type UploadFolder = (typeof UPLOAD_FOLDERS)[keyof typeof UPLOAD_FOLDERS];
 const LOCAL_UPLOAD_KEY_PATTERN =
   /^(brands|products|variants|avatars|site-banners)\/[^/]+$/;
 
-export const IMAGE_ALLOWED_EXT = new Set([
-  ".jpg",
-  ".jpeg",
-  ".png",
-  ".webp",
-]);
+export const IMAGE_ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 export const IMAGE_ALLOWED_MIME = new Set([
   "image/jpeg",
   "image/png",
@@ -54,8 +49,17 @@ export const isImageMimeTypeAllowed = (mimetype: string): boolean =>
 export const isBrandLogoMimeTypeAllowed = (mimetype: string): boolean =>
   BRAND_LOGO_ALLOWED_MIME.has(mimetype);
 
+/**
+ * Lấy thư mục upload
+ * @returns Thư mục upload
+ */
 export const getUploadRoot = (): string => path.resolve(env.uploadDir);
 
+/**
+ * Tạo thư mục upload
+ * @param folder - Thư mục
+ * @returns Thư mục upload
+ */
 export const ensureUploadDirectory = (folder: UploadFolder): string => {
   const dir = path.join(getUploadRoot(), folder);
   fs.mkdirSync(dir, { recursive: true });
@@ -68,6 +72,12 @@ export const initUploadDirectories = (): void => {
   );
 };
 
+/**
+ * Tạo slug từ tên file
+ * @param text - Tên file
+ * @param fallback - Tên file mặc định
+ * @returns Slug từ tên file
+ */
 export const slugifyFilenameBase = (
   text: string,
   fallback = "upload",
@@ -76,6 +86,13 @@ export const slugifyFilenameBase = (
   return slug.slice(0, 60);
 };
 
+/**
+ * Chọn tên file duy nhất
+ * @param directory - Thư mục
+ * @param base - Tên file
+ * @param ext - Phần mở rộng
+ * @returns Tên file duy nhất
+ */
 export const pickUniqueFilename = (
   directory: string,
   base: string,
@@ -93,6 +110,12 @@ export const pickUniqueFilename = (
 
 export type LocalUploadFields = { url: string; publicId: string };
 
+/**
+ * Xây dựng trường logo thương hiệu
+ * @param folder - Thư mục
+ * @param filename - Tên file
+ * @returns Trường logo thương hiệu
+ */
 export const buildLocalUploadFields = (
   folder: UploadFolder,
   filename: string,
@@ -103,7 +126,11 @@ export const buildLocalUploadFields = (
 };
 
 /**
- * Đổi tên file tạm multer sang tên cuối và trả về url / publicId (storage key).
+ * Đổi tên file tạm multer sang tên cuối và trả về url / publicId (storage key)
+ * @param file - File
+ * @param folder - Thư mục
+ * @param basename - Tên file
+ * @returns Trường logo thương hiệu
  */
 export const finalizeLocalUpload = async (
   file: Express.Multer.File,
@@ -122,6 +149,12 @@ export const finalizeLocalUpload = async (
   return buildLocalUploadFields(folder, file.filename);
 };
 
+/**
+ * Áp dụng trường logo thương hiệu vào file
+ * @param file - File
+ * @param fields - Trường logo thương hiệu
+ * @returns File đã áp dụng trường logo thương hiệu
+ */
 export const applyLocalUploadFieldsToFile = (
   file: Express.Multer.File,
   fields: LocalUploadFields,
@@ -130,16 +163,28 @@ export const applyLocalUploadFieldsToFile = (
   return file as Express.Multer.File & { path: string; filename: string };
 };
 
+/**
+ * Kết thúc upload nhiều file
+ * @param files - Các file
+ * @param folder - Thư mục
+ * @param basenameFor - Hàm xử lý tên file
+ * @returns Các file đã kết thúc upload
+ */
 export const finalizeLocalUploads = async (
   files: Express.Multer.File[],
   folder: UploadFolder,
   basenameFor: (index: number, file: Express.Multer.File) => string,
 ): Promise<Array<Express.Multer.File & { path: string; filename: string }>> => {
-  const results: Array<Express.Multer.File & { path: string; filename: string }> =
-    [];
+  const results: Array<
+    Express.Multer.File & { path: string; filename: string }
+  > = [];
   for (let i = 0; i < files.length; i += 1) {
     const file = files[i];
-    const fields = await finalizeLocalUpload(file, folder, basenameFor(i, file));
+    const fields = await finalizeLocalUpload(
+      file,
+      folder,
+      basenameFor(i, file),
+    );
     results.push(applyLocalUploadFieldsToFile(file, fields));
   }
   return results;
@@ -151,7 +196,14 @@ export type BrandLogoBasenameInput = {
   brandId?: string;
   originalname?: string;
 };
-
+/**
+ * Giải quyết tên file logo thương hiệu
+ * @param name - Tên thương hiệu
+ * @param slug - Slug thương hiệu
+ * @param brandId - ID thương hiệu
+ * @param originalname - Tên file gốc
+ * @returns Tên file logo thương hiệu
+ */
 export const resolveBrandLogoBasename = ({
   name,
   slug,
@@ -167,6 +219,12 @@ export const resolveBrandLogoBasename = ({
   return "logo";
 };
 
+/**
+ * Kết thúc upload logo thương hiệu
+ * @param file - File logo
+ * @param basename - Tên file logo
+ * @returns Trường logo thương hiệu
+ */
 export const finalizeBrandLogoUpload = async (
   file: Express.Multer.File,
   basename: string,
@@ -179,13 +237,23 @@ export const finalizeBrandLogoUpload = async (
   return { logoUrl: url, logoPublicId: publicId };
 };
 
+/**
+ * Xây dựng trường logo thương hiệu
+ * @param file - File logo
+ * @returns Trường logo thương hiệu đã xây dựng
+ */
 export const buildBrandLogoFields = (file: Express.Multer.File) => {
   const logoPublicId = `${UPLOAD_FOLDERS.brands}/${file.filename}`;
   const base = env.apiPublicUrl.replace(/\/$/, "");
   return { logoUrl: `${base}/uploads/${logoPublicId}`, logoPublicId };
 };
 
-/** Xóa file vừa upload (tên tạm hoặc storage key đầy đủ). */
+/**
+ * Xóa file vừa upload
+ * @param file - File
+ * @param folder - Thư mục
+ * @returns void
+ */
 export const deleteUploadedFile = async (
   file?: Express.Multer.File | null,
   folder?: UploadFolder,
@@ -199,10 +267,20 @@ export const deleteUploadedFile = async (
   await deleteLocalUploadFile(key);
 };
 
+/**
+ * Xóa file logo thương hiệu
+ * @param file - File logo
+ * @returns void
+ */
 export const deleteUploadedBrandLogoFile = (
   file?: Express.Multer.File | null,
 ): Promise<void> => deleteUploadedFile(file, UPLOAD_FOLDERS.brands);
 
+/**
+ * Xóa file vừa upload
+ * @param storageKey - Storage key
+ * @returns void
+ */
 export const deleteLocalUploadFile = async (
   storageKey: string | null | undefined,
 ): Promise<void> => {

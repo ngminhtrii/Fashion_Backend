@@ -3,8 +3,8 @@ import { v4 as uuidv4 } from "uuid";
 import { aiRepository } from "../../repository/ai.repository";
 import { AI_STORE_FAQ } from "../../common/constants/ai-faq";
 import { AppError } from "../../exceptions/app-error";
-import { ErrorVi } from "../../common/constants/error-messages.vi";
-import { SuccessVi } from "../../common/constants/success-messages.vi";
+import { ErrorMessages } from "../../common/constants/error-messages.vi";
+import { SuccessMessages } from "../../common/constants/success-messages.vi";
 import {
   createChatSessionSchema,
   chatMessageSchema,
@@ -40,7 +40,7 @@ export const aiChatService = {
     const data = await this.createSession(userId, parsed.guestId);
     return {
       data,
-      message: SuccessVi.AI_CHAT_SESSION_CREATED,
+      message: SuccessMessages.AI_CHAT_SESSION_CREATED,
       statusCode: 201,
     };
   },
@@ -53,7 +53,7 @@ export const aiChatService = {
       userId,
       guestId: parsed.guestId,
     });
-    return { data, message: SuccessVi.AI_CHAT_REPLY_GENERATED };
+    return { data, message: SuccessMessages.AI_CHAT_REPLY_GENERATED };
   },
 
   async getSessionMessagesFromRequest(
@@ -64,7 +64,7 @@ export const aiChatService = {
     const { sessionId } = chatSessionParamsSchema.parse(params);
     const { guestId } = chatHistoryQuerySchema.parse(query);
     const data = await this.getSessionMessages(sessionId, userId, guestId);
-    return { data, message: SuccessVi.AI_CHAT_HISTORY_RETRIEVED };
+    return { data, message: SuccessMessages.AI_CHAT_HISTORY_RETRIEVED };
   },
 
   async createSession(
@@ -91,7 +91,7 @@ export const aiChatService = {
     guestId?: string;
   }): Promise<ChatReply> {
     const message = options.message.trim();
-    if (!message) throw new AppError(ErrorVi.CHAT_MESSAGE_REQUIRED, 400);
+    if (!message) throw new AppError(ErrorMessages.CHAT_MESSAGE_REQUIRED, 400);
 
     const session = await this.resolveSession(
       options.sessionId,
@@ -176,17 +176,17 @@ export const aiChatService = {
         userId,
         undefined,
       );
-      if (!session) throw new AppError(ErrorVi.CHAT_SESSION_NOT_FOUND, 404);
+      if (!session) throw new AppError(ErrorMessages.CHAT_SESSION_NOT_FOUND, 404);
       return session;
     }
     if (!guestId?.trim())
-      throw new AppError(ErrorVi.CHAT_GUEST_ID_REQUIRED, 400);
+      throw new AppError(ErrorMessages.CHAT_GUEST_ID_REQUIRED, 400);
     const session = await aiRepository.findChatSessionForOwner(
       sessionId,
       undefined,
       guestId.trim(),
     );
-    if (!session) throw new AppError(ErrorVi.CHAT_SESSION_NOT_FOUND, 404);
+    if (!session) throw new AppError(ErrorMessages.CHAT_SESSION_NOT_FOUND, 404);
     return session;
   },
 

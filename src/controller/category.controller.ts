@@ -9,7 +9,7 @@ import { AuthRequest } from "../middleware/auth.middleware";
 import { asyncHandler } from "../common/utils/async-handler";
 import { categoryService } from "../service/category.service";
 import { firstQueryString, readPathParam } from "../common/utils/request";
-import { SuccessVi } from "../common/constants/success-messages.vi";
+import { SuccessMessages } from "../common/constants/success-messages.vi";
 
 /**
  * Lấy danh sách danh mục
@@ -31,7 +31,7 @@ export const getCategories = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
-      SuccessVi.LIST_RETRIEVED,
+      SuccessMessages.LIST_RETRIEVED,
     );
   },
 );
@@ -50,7 +50,7 @@ export const getDeletedCategories = asyncHandler(
       res,
       result.data,
       buildPagination(page, limit, result.total),
-      SuccessVi.LIST_RETRIEVED,
+      SuccessMessages.LIST_RETRIEVED,
     );
   },
 );
