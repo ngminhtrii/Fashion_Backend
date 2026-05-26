@@ -2,11 +2,8 @@ import type { CategoryType } from "@prisma/client";
 import { AppError } from "../exceptions/app-error";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
-import type { SizeCategoryType } from "../common/constants/size.constants";
-import type {
-  SizeCreateInput,
-  SizeUpdateInput,
-} from "../dto/size/size.schemas";
+import type { SizeCreateInput } from "../dto/size/size.schemas";
+import type { SizeUpdateInput } from "../dto/size/size.schemas";
 import { sizeRepository } from "../repository/size.repository";
 
 export const sizeService = {
@@ -14,10 +11,10 @@ export const sizeService = {
    * Lấy danh sách kích thước
    * @param type Loại kích thước
    * @param pagination Pagination
-   * @returns Promise<{ data: Size[]; total: number; message: string }>
+   * @returns Danh sách kích thước
    */
   async getSizes(
-    type: SizeCategoryType | undefined,
+    type: string,
     pagination: {
       skip: number;
       limit: number;
@@ -25,14 +22,18 @@ export const sizeService = {
   ) {
     const where = {
       deletedAt: null,
-      ...(type && { type }),
+      ...(type && { type: type as CategoryType }),
     };
     const [sizes, total] = await sizeRepository.listActive(
       where,
       pagination.skip,
       pagination.limit,
     );
-    return { data: sizes, total, message: SuccessMessages.LIST_RETRIEVED };
+    return {
+      data: sizes,
+      total,
+      message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
+    };
   },
 
   /**
@@ -45,48 +46,69 @@ export const sizeService = {
       pagination.skip,
       pagination.limit,
     );
-    return { data: sizes, total, message: SuccessMessages.LIST_RETRIEVED };
+    return {
+      data: sizes,
+      total,
+      message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
+      statusCode: 200,
+    };
   },
 
   /**
    * Tìm kích thước theo ID
    * @param id ID kích thước
-   * @returns Promise<{ data: Size; message: string }>
+   * @returns Kích thước
    */
   async getSizeById(id: string) {
     const size = await sizeRepository.findActiveById(id);
-    if (!size) throw new AppError(ErrorMessages.SIZE_NOT_FOUND, 404);
-    return { data: size, message: SuccessMessages.SIZE_RETRIEVED };
+    if (!size) {
+      throw new AppError(ErrorMessages.SIZE_NOT_FOUND, 404);
+    }
+
+    return {
+      data: size,
+      message: SuccessMessages.SIZE_RETRIEVED_SUCCESSFULLY,
+      statusCode: 200,
+    };
   },
 
   /**
    * Tìm kích thước theo loại
    * @param typeParam Loại kích thước
-   * @returns Promise<{ data: Size[]; message: string }>
+   * @returns Danh sách kích thước
    */
   async getSizesByType(typeParam: string) {
     const type = decodeURIComponent(typeParam).trim();
     if (!type) {
       throw new AppError(ErrorMessages.INVALID_CATEGORY_TYPE, 400);
     }
+
     try {
       const sizes = await sizeRepository.findByType(type);
-      return { data: sizes, message: SuccessMessages.SIZES_BY_TYPE_RETRIEVED };
+      return {
+        data: sizes,
+        message: SuccessMessages.SIZES_BY_TYPE_RETRIEVED,
+        statusCode: 200,
+      };
     } catch {
-      return { data: [], message: SuccessMessages.SIZES_BY_TYPE_RETRIEVED };
+      return {
+        data: [],
+        message: SuccessMessages.SIZES_BY_TYPE_RETRIEVED,
+        statusCode: 200,
+      };
     }
   },
 
   /**
    * Tạo kích thước
    * @param input Input
-   * @returns Promise<{ data: Size; message: string; statusCode: number }>
+   * @returns Kích thước
    */
   async createSize(input: SizeCreateInput) {
-    const size = await sizeRepository.create(input);
+    const createdSize = await sizeRepository.create(input);
     return {
-      data: size,
-      message: SuccessMessages.SIZE_CREATED,
+      data: createdSize,
+      message: SuccessMessages.SIZE_CREATED_SUCCESSFULLY,
       statusCode: 201,
     };
   },
@@ -95,13 +117,15 @@ export const sizeService = {
    * Cập nhật kích thước
    * @param id ID kích thước
    * @param input Input
-   * @returns Promise<{ data: Size; message: string }>
+   * @returns Kích thước
    */
   async updateSize(id: string, input: SizeUpdateInput) {
-    const existing = await sizeRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorMessages.SIZE_NOT_FOUND, 404);
+    const size = await sizeRepository.findActiveById(id);
+    if (!size) {
+      throw new AppError(ErrorMessages.SIZE_NOT_FOUND, 404);
+    }
 
-    const size = await sizeRepository.update(id, {
+    const updatedSize = await sizeRepository.update(id, {
       ...(input.value !== undefined && { value: input.value }),
       ...(input.description !== undefined && {
         description: input.description,
@@ -109,33 +133,49 @@ export const sizeService = {
       ...(input.type !== undefined && { type: input.type }),
     });
 
-    return { data: size, message: SuccessMessages.SIZE_UPDATED };
+    return {
+      data: updatedSize,
+      message: SuccessMessages.SIZE_UPDATED_SUCCESSFULLY,
+      statusCode: 200,
+    };
   },
 
   /**
    * Xóa kích thước
    * @param id ID kích thước
    * @param deletedById ID người xóa
-   * @returns Promise<{ data: null; message: string }>
+   * @returns Kích thước đã xóa
    */
   async deleteSize(id: string, deletedById: string) {
-    const existing = await sizeRepository.findActiveById(id);
-    if (!existing) throw new AppError(ErrorMessages.SIZE_NOT_FOUND, 404);
+    const size = await sizeRepository.findActiveById(id);
+    if (!size) {
+      throw new AppError(ErrorMessages.SIZE_NOT_FOUND, 404);
+    }
 
     await sizeRepository.softDelete(id, deletedById);
-    return { data: null, message: SuccessMessages.SIZE_DELETED };
+    return {
+      data: size,
+      message: SuccessMessages.SIZE_DELETED_SUCCESSFULLY,
+      statusCode: 200,
+    };
   },
 
   /**
    * Khôi phục kích thước
    * @param id ID kích thước
-   * @returns Promise<{ data: Size; message: string }>
+   * @returns Kích thước đã khôi phục
    */
   async restoreSize(id: string) {
-    const existing = await sizeRepository.findTrashedById(id);
-    if (!existing) throw new AppError(ErrorMessages.SIZE_NOT_FOUND_TRASH, 404);
+    const size = await sizeRepository.findTrashedById(id);
+    if (!size) {
+      throw new AppError(ErrorMessages.SIZE_NOT_FOUND_TRASH, 404);
+    }
 
-    const size = await sizeRepository.restore(id);
-    return { data: size, message: SuccessMessages.SIZE_RESTORED };
+    const restoredSize = await sizeRepository.restore(id);
+    return {
+      data: restoredSize,
+      message: SuccessMessages.SIZE_RESTORED_SUCCESSFULLY,
+      statusCode: 200,
+    };
   },
 };

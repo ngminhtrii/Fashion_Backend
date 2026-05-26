@@ -3,6 +3,11 @@
  */
 export const SuccessMessages = {
   LIST_RETRIEVED_SUCCESSFULLY: "Lấy danh sách thành công",
+  SIZE_CREATED_SUCCESSFULLY: "Tạo kích thước thành công",
+  SIZE_RETRIEVED_SUCCESSFULLY: "Lấy thông tin kích thước thành công",
+  SIZE_UPDATED_SUCCESSFULLY: "Cập nhật kích thước thành công",
+  SIZE_DELETED_SUCCESSFULLY: "Xóa kích thước thành công",
+  SIZE_RESTORED_SUCCESSFULLY: "Khôi phục kích thước thành công",
   COLOR_RETRIEVED_SUCCESSFULLY: "Lấy thông tin màu sắc thành công",
   COLOR_CREATED_SUCCESSFULLY: "Tạo màu sắc thành công",
   COLOR_UPDATED_SUCCESSFULLY: "Cập nhật màu sắc thành công",
