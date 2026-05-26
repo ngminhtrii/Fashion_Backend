@@ -6,7 +6,8 @@ import {
   slugifyFilenameBase,
   UPLOAD_FOLDERS,
 } from "../../common/utils/file-storage";
-import { generateUniqueSlug } from "../../common/utils/slug";
+import { SLUG_MODEL } from "../../common/constants/slug.constants";
+import { generateSlugFromName } from "../../common/utils/slug";
 import { AppError } from "../../exceptions/app-error";
 import {
   CreateProductDto,
@@ -93,7 +94,7 @@ export const productService = {
     if (!category) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
     if (!brand) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
 
-    const slug = await generateUniqueSlug(data.name, "product");
+    const slug = await generateSlugFromName(data.name, SLUG_MODEL.PRODUCT);
 
     let finalizedFiles: UploadedProductFile[] | undefined;
     if (files?.length) {
@@ -145,11 +146,6 @@ export const productService = {
     const existing = await productRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.PRODUCT_NOT_FOUND, 404);
 
-    let slug = existing.slug;
-    if (payload.name && payload.name !== existing.name) {
-      slug = await generateUniqueSlug(payload.name, "product", id);
-    }
-
     const updateData: Prisma.ProductUncheckedUpdateInput = {
       ...(payload.name !== undefined && { name: payload.name }),
       ...(payload.description !== undefined && {
@@ -161,7 +157,7 @@ export const productService = {
       ...(payload.brandId !== undefined && {
         brandId: String(payload.brandId),
       }),
-      slug,
+      slug: existing.slug,
     };
 
     const product = await productRepository.updateById(id, updateData);

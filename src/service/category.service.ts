@@ -1,4 +1,5 @@
-import { generateUniqueSlug } from "../common/utils/slug";
+import { SLUG_MODEL } from "../common/constants/slug.constants";
+import { generateSlugFromName } from "../common/utils/slug";
 import { AppError } from "../exceptions/app-error";
 import {
   CreateCategoryDto,
@@ -85,7 +86,7 @@ export const categoryService = {
    */
   async createCategory(payload: CreateCategoryDto) {
     const data = payload;
-    const slug = await generateUniqueSlug(data.name, "category");
+    const slug = await generateSlugFromName(data.name, SLUG_MODEL.CATEGORY);
     const category = await categoryRepository.create({
       ...data,
       slug,
@@ -109,14 +110,9 @@ export const categoryService = {
     const existing = await categoryRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.CATEGORY_NOT_FOUND, 404);
 
-    let slug = existing.slug;
-    if (data.name && data.name !== existing.name) {
-      slug = await generateUniqueSlug(data.name, "category", id);
-    }
-
     const category = await categoryRepository.update(id, {
       ...data,
-      slug,
+      slug: existing.slug,
       ...(data.type && { type: data.type.trim() }),
       ...(data.bannerTitle !== undefined && { bannerTitle: data.bannerTitle }),
       ...(data.bannerSubtitle !== undefined && {

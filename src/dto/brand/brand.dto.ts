@@ -1,9 +1,19 @@
-import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from "class-validator";
+import { BRAND_NAME_PATTERN } from "../../common/constants/brand.constants";
+import { ErrorVi } from "../../common/constants/error-messages.vi";
 
 export class CreateBrandDto {
   @IsString()
   @MinLength(2)
   @MaxLength(100)
+  @Matches(BRAND_NAME_PATTERN, { message: ErrorVi.BRAND_NAME_INVALID })
   name!: string;
 
   @IsOptional()

@@ -1,4 +1,5 @@
-import { generateUniqueSlug } from "../common/utils/slug";
+import { SLUG_MODEL } from "../common/constants/slug.constants";
+import { generateSlugFromName } from "../common/utils/slug";
 import {
   deleteLocalUploadFile,
   deleteUploadedBrandLogoFile,
@@ -58,12 +59,14 @@ export const brandService = {
   },
 
   async createBrand(payload: CreateBrandDto) {
-    const { name, description } = payload;
-    const slug = await generateUniqueSlug(name, "brand");
+    if (await brandRepository.findActiveByName(payload.name))
+      throw new AppError(ErrorVi.BRAND_NAME_EXISTS, 409);
+
+    const slug = await generateSlugFromName(payload.name, SLUG_MODEL.BRAND);
     const brand = await brandRepository.create({
-      name,
+      name: payload.name,
       slug,
-      description,
+      description: payload.description,
     });
     return {
       data: toBrandDto(brand),
@@ -77,13 +80,9 @@ export const brandService = {
     const existing = await brandRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorVi.BRAND_NOT_FOUND, 404);
 
-    let slug = existing.slug;
-    if (name && name !== existing.name)
-      slug = await generateUniqueSlug(name, "brand", id);
-
     const brand = await brandRepository.update(id, {
       name,
-      slug,
+      slug: existing.slug,
       description,
       logoUrl: existing.logoUrl,
       logoPublicId: existing.logoPublicId,

@@ -50,6 +50,21 @@ export const brandRepository = {
   },
 
   /**
+   * Tìm thương hiệu hoạt động theo tên
+   * @param name Tên thương hiệu
+   * @returns Thương hiệu hoạt động
+   */
+  findActiveByName(name: string) {
+    return prisma.brand.findFirst({
+      where: {
+        deletedAt: null,
+        name: { equals: name, mode: "insensitive" },
+      },
+      select: { id: true },
+    });
+  },
+
+  /**
    * Tạo thương hiệu
    * @param data Thông tin thương hiệu
    * @returns Thương hiệu đã tạo

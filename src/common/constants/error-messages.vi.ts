@@ -13,6 +13,8 @@ export const ErrorVi = {
   CATEGORY_NOT_FOUND_TRASH: "Không tìm thấy danh mục trong thùng rác",
   BRAND_NOT_FOUND: "Không tìm thấy thương hiệu",
   BRAND_NOT_FOUND_TRASH: "Không tìm thấy thương hiệu trong thùng rác",
+  BRAND_NAME_EXISTS: "Tên thương hiệu đã tồn tại",
+  BRAND_NAME_INVALID: "Tên thương hiệu chỉ được gồm chữ và số",
   BRAND_NO_LOGO: "Thương hiệu chưa có logo",
   BRAND_LOGO_INVALID_TYPE: "Chỉ chấp nhận file JPG, JPEG hoặc PNG",
   BRAND_LOGO_TOO_LARGE: "Ảnh logo không được vượt quá 2MB",
@@ -87,6 +89,7 @@ export const ErrorVi = {
   CHAT_SESSION_NOT_FOUND: "Không tìm thấy phiên chat",
   CHAT_GUEST_ID_REQUIRED: "Cần guestId cho khách chưa đăng nhập",
 
+  SLUG_EXISTS: "Slug đã tồn tại",
   INVALID_CATEGORY_TYPE: "Loại danh mục không hợp lệ",
   RATE_LIMIT: "Quá nhiều yêu cầu, vui lòng thử lại sau",
   RATE_LIMIT_AUTH: "Quá nhiều yêu cầu đăng nhập, vui lòng thử lại sau",

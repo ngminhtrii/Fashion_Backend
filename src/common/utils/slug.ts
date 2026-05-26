@@ -1,6 +1,20 @@
 import slugify from "slugify";
 import prisma from "../../config/database";
+import { ErrorVi } from "../constants/error-messages.vi";
+import { SLUG_MODEL, type SlugModel } from "../constants/slug.constants";
+import { AppError } from "../../exceptions/app-error";
 
+export {
+  SLUG_MODEL,
+  SLUG_MODELS,
+  type SlugModel,
+} from "../constants/slug.constants";
+
+/**
+ * tạo slug từ text
+ * @param text - text
+ * @returns slug
+ */
 export const createSlug = (text: string): string => {
   return slugify(text, {
     lower: true,
@@ -9,40 +23,56 @@ export const createSlug = (text: string): string => {
   });
 };
 
-export const generateUniqueSlug = async (
-  text: string,
-  model: "brand" | "category" | "product",
-  excludeId?: string,
-): Promise<string> => {
-  const baseSlug = createSlug(text);
-  let slug = baseSlug;
-  let counter = 1;
-
-  while (true) {
-    let existing: { id: string } | null = null;
-
-    if (model === "brand") {
-      existing = await prisma.brand.findUnique({
-        where: { slug },
-        select: { id: true },
-      });
-    } else if (model === "category") {
-      existing = await prisma.category.findUnique({
-        where: { slug },
-        select: { id: true },
-      });
-    } else if (model === "product") {
-      existing = await prisma.product.findUnique({
-        where: { slug },
-        select: { id: true },
-      });
-    }
-
-    if (!existing || (excludeId && existing.id === excludeId)) {
-      return slug;
-    }
-
-    slug = `${baseSlug}-${counter}`;
-    counter++;
+/**
+ * tìm bản ghi theo slug
+ * @param slug - slug
+ * @param model - model
+ * @returns { id: string } | null
+ */
+const findRecordBySlug = async (
+  slug: string,
+  model: SlugModel,
+): Promise<{ id: string } | null> => {
+  if (model === SLUG_MODEL.BRAND) {
+    return prisma.brand.findUnique({ where: { slug }, select: { id: true } });
   }
+  if (model === SLUG_MODEL.CATEGORY) {
+    return prisma.category.findUnique({
+      where: { slug },
+      select: { id: true },
+    });
+  }
+  return prisma.product.findUnique({ where: { slug }, select: { id: true } });
+};
+
+/**
+ * kiểm tra xem slug đã tồn tại chưa
+ * @param slug - slug
+ * @param model - model
+ * @returns boolean
+ */
+export const slugExists = async (
+  slug: string,
+  model: SlugModel,
+): Promise<boolean> => {
+  return (await findRecordBySlug(slug, model)) !== null;
+};
+
+/**
+ * tạo slug từ name
+ * @param name - name
+ * @param model - model
+ * @returns slug
+ */
+export const generateSlugFromName = async (
+  name: string,
+  model: SlugModel,
+): Promise<string> => {
+  const slug = createSlug(name.trim());
+
+  if (await slugExists(slug, model)) {
+    throw new AppError(ErrorVi.SLUG_EXISTS, 409);
+  }
+
+  return slug;
 };
