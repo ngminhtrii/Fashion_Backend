@@ -3,25 +3,25 @@ import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { z, ZodError } from "zod";
 import {
-  CreateBrandDto,
-  ToggleBrandStatusDto,
-  UpdateBrandDto,
-} from "../../dto/brand/brand.dto";
+  CreateBrandRequest,
+  ToggleBrandStatusRequest,
+  UpdateBrandRequest,
+} from "../../dto/brand/request";
 import { firstQueryString } from "../../common/utils/request";
 import { buildValidationErrorBody } from "../../common/utils/validation-response.util";
 import { ErrorMessages } from "../../common/constants/error-messages.vi";
 
-const validateBrandDto =
+const validateBrandRequest =
   (
-    dtoClass:
-      | typeof CreateBrandDto
-      | typeof UpdateBrandDto
-      | typeof ToggleBrandStatusDto,
+    RequestClass:
+      | typeof CreateBrandRequest
+      | typeof UpdateBrandRequest
+      | typeof ToggleBrandStatusRequest,
     skipMissingProperties = false,
   ) =>
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const dto = plainToInstance(dtoClass as never, req.body) as object;
+      const dto = plainToInstance(RequestClass as never, req.body) as object;
       const errors = await validate(dto, { skipMissingProperties });
       if (errors.length > 0) {
         res.status(400).json(buildValidationErrorBody(errors));
@@ -66,9 +66,9 @@ export const validateGetBrandsQuery = (
   }
 };
 
-export const validateCreateBrand = validateBrandDto(CreateBrandDto, false);
-export const validateUpdateBrand = validateBrandDto(UpdateBrandDto, true);
-export const validateToggleBrandStatus = validateBrandDto(
-  ToggleBrandStatusDto,
+export const validateCreateBrand = validateBrandRequest(CreateBrandRequest, false);
+export const validateUpdateBrand = validateBrandRequest(UpdateBrandRequest, true);
+export const validateToggleBrandStatus = validateBrandRequest(
+  ToggleBrandStatusRequest,
   false,
 );

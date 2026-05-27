@@ -6,81 +6,67 @@ import {
   resolveBrandLogoBasename,
 } from "../common/utils/file-storage";
 import { AppError } from "../exceptions/app-error";
+import { toCreateBrandParam } from "../dto/brand/param/create-brand.param";
+import { toUpdateBrandParam } from "../dto/brand/param/update-brand.param";
+import type { CreateBrandRequest } from "../dto/brand/request/create-brand.request";
+import type { ToggleBrandStatusRequest } from "../dto/brand/request/toggle-brand-status.request";
+import type { UpdateBrandRequest } from "../dto/brand/request/update-brand.request";
 import {
-  CreateBrandDto,
-  ToggleBrandStatusDto,
-  UpdateBrandDto,
-} from "../dto/brand/brand.dto";
-import { toBrandDto } from "../mapper/brand.mapper";
-import { brandRepository } from "../repository/brand.repository";
+  brandResponse,
+  type BrandListSuccessResponse,
+  type BrandSuccessResponse,
+} from "../dto/brand/response/brand.response";
+import { brandRepository } from "../persistence/brand/brand.repository";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
 
 export const brandService = {
-  /**
-   * Lấy danh sách thương hiệu
-   * @param filters - Các bộ lọc
-   * @param pagination - Thông tin phân trang
-   * @returns Danh sách thương hiệu
-   */
   async getBrands(
     filters: { isActive?: boolean },
     pagination: { skip: number; limit: number },
-  ) {
+  ): Promise<BrandListSuccessResponse> {
     const [brands, total] = await brandRepository.listActive(
       filters,
       pagination.skip,
       pagination.limit,
     );
     return {
-      data: brands.map(toBrandDto),
+      data: brands.map(brandResponse),
       total,
       message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
       statusCode: 200,
     };
   },
 
-  /**
-   * Lấy danh sách thương hiệu đã xóa
-   * @param pagination - Thông tin phân trang
-   * @returns Danh sách thương hiệu đã xóa
-   */
-  async getDeletedBrands(pagination: { skip: number; limit: number }) {
+  async getDeletedBrands(pagination: {
+    skip: number;
+    limit: number;
+  }): Promise<BrandListSuccessResponse> {
     const [brands, total] = await brandRepository.listDeleted(
       pagination.skip,
       pagination.limit,
     );
     return {
-      data: brands.map(toBrandDto),
+      data: brands.map(brandResponse),
       total,
       message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
       statusCode: 200,
     };
   },
 
-  /**
-   * Lấy thương hiệu theo id
-   * @param id - ID thương hiệu
-   * @returns Thương hiệu đã lấy
-   */
-  async getBrandById(id: string) {
-    const brand = await brandRepository.findActiveById(id);
+  async getBrandById(brandId: string): Promise<BrandSuccessResponse> {
+    const brand = await brandRepository.findActiveById(brandId);
     if (!brand) {
       throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
     }
     return {
-      data: toBrandDto(brand!),
+      data: brandResponse(brand),
       message: SuccessMessages.BRAND_RETRIEVED_SUCCESSFULLY,
       statusCode: 200,
     };
   },
 
-  /**
-   * Tạo thương hiệu mới
-   * @param payload - Dữ liệu thương hiệu
-   * @returns Thương hiệu đã tạo
-   */
-  async createBrand(payload: CreateBrandDto) {
+  async createBrand(payload: CreateBrandRequest): Promise<BrandSuccessResponse> {
     if (await brandRepository.findActiveByName(payload.name)) {
       throw new AppError(ErrorMessages.BRAND_NAME_DUPLICATED, 409);
     }
@@ -90,26 +76,36 @@ export const brandService = {
     }
 
     const slug = await generateSlugFromName(payload.name, SLUG_MODEL.BRAND);
-    const brand = await brandRepository.create({
-      name: payload.name,
-      slug,
-      description: payload.description,
-    });
+    const createdBrand = await brandRepository.createBrand(
+      {
+        name: payload.name,
+        slug,
+        description: payload.description ?? null,
+        logoUrl: null,
+        logoPublicId: null,
+        isActive: true,
+      },
+    );
     return {
-      data: toBrandDto(brand!),
+      data: {
+        brand_id: createdBrand.brand_id,
+        name: createdBrand.name,
+        slug: createdBrand.slug,
+        description: createdBrand.description,
+        logo_url: createdBrand.logo_url,
+        logo_public_id: createdBrand.logo_public_id,
+        is_active: createdBrand.is_active,
+      },
       message: SuccessMessages.BRAND_CREATED_SUCCESSFULLY,
       statusCode: 201,
     };
   },
 
-  /**
-   * Cập nhật thương hiệu
-   * @param id - ID thương hiệu
-   * @param payload - Dữ liệu thương hiệu
-   * @returns Thương hiệu đã cập nhật
-   */
-  async updateBrand(id: string, payload: UpdateBrandDto) {
-    const brand = await brandRepository.findActiveById(id);
+  async updateBrand(
+    brandId: string,
+    payload: UpdateBrandRequest,
+  ): Promise<BrandSuccessResponse> {
+    const brand = await brandRepository.findActiveById(brandId);
     if (!brand) {
       throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
     }
@@ -122,27 +118,29 @@ export const brandService = {
       throw new AppError(ErrorMessages.BRAND_NAME_DUPLICATED_IN_TRASH, 409);
     }
 
-    const updatedBrand = await brandRepository.update(id, {
-      name: payload.name,
-      slug: brand.slug,
-      description: payload.description,
-      logoUrl: brand.logoUrl,
-      logoPublicId: brand.logoPublicId,
-    });
+    const updatedBrand = await brandRepository.update(
+      toUpdateBrandParam(brandId, {
+        name: payload.name,
+        slug: brand.slug,
+        description: payload.description ?? null,
+        logoUrl: brand.logoUrl,
+        logoPublicId: brand.logoPublicId,
+      }),
+    );
+    if (!updatedBrand) {
+      throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 500);
+    }
     return {
-      data: toBrandDto(updatedBrand!),
+      data: toBrandResponse(updatedBrand),
       message: SuccessMessages.BRAND_UPDATED_SUCCESSFULLY,
       statusCode: 200,
     };
   },
 
-  /**
-   * Tải lên logo thương hiệu
-   * @param id - ID thương hiệu
-   * @param file - File logo
-   * @returns Thương hiệu đã tải lên logo
-   */
-  async uploadBrandLogo(brandId: string, logoFile?: Express.Multer.File) {
+  async uploadBrandLogo(
+    brandId: string,
+    logoFile?: Express.Multer.File,
+  ): Promise<BrandSuccessResponse> {
     if (!logoFile) {
       throw new AppError(ErrorMessages.NO_FILE_UPLOADED, 400);
     }
@@ -162,13 +160,18 @@ export const brandService = {
     const oldLogoPublicId = brand.logoPublicId;
 
     try {
-      const updatedBrand = await brandRepository.update(brandId, {
-        logoUrl: uploadedLogo.logoUrl,
-        logoPublicId: uploadedLogo.logoPublicId,
-      });
+      const updatedBrand = await brandRepository.update(
+        toUpdateBrandParam(brandId, {
+          logoUrl: uploadedLogo.logoUrl,
+          logoPublicId: uploadedLogo.logoPublicId,
+        }),
+      );
+      if (!updatedBrand) {
+        throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 500);
+      }
       await deleteLocalUploadFile(oldLogoPublicId);
       return {
-        data: toBrandDto(updatedBrand!),
+        data: toBrandResponse(updatedBrand),
         message: SuccessMessages.BRAND_LOGO_UPLOADED_SUCCESSFULLY,
         statusCode: 200,
       };
@@ -178,13 +181,8 @@ export const brandService = {
     }
   },
 
-  /**
-   * Xóa logo thương hiệu
-   * @param id - ID thương hiệu
-   * @returns Thương hiệu đã xóa logo
-   */
-  async removeBrandLogo(id: string) {
-    const brand = await brandRepository.findActiveById(id);
+  async removeBrandLogo(brandId: string): Promise<BrandSuccessResponse> {
+    const brand = await brandRepository.findActiveById(brandId);
     if (!brand) {
       throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
     }
@@ -194,30 +192,29 @@ export const brandService = {
 
     await deleteLocalUploadFile(brand.logoPublicId);
 
-    const updatedBrand = await brandRepository.update(id, {
-      logoUrl: null,
-      logoPublicId: null,
-    });
+    const updatedBrand = await brandRepository.update(
+      toUpdateBrandParam(brandId, {
+        logoUrl: null,
+        logoPublicId: null,
+      }),
+    );
+    if (!updatedBrand) {
+      throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 500);
+    }
     return {
-      data: toBrandDto(updatedBrand!),
+      data: toBrandResponse(updatedBrand),
       message: SuccessMessages.BRAND_LOGO_REMOVED_SUCCESSFULLY,
       statusCode: 200,
     };
   },
 
-  /**
-   * Xóa thương hiệu
-   * @param id - ID thương hiệu
-   * @param deletedById - ID người xóa
-   * @returns Thương hiệu đã xóa
-   */
-  async deleteBrand(id: string, deletedById: string) {
-    const brand = await brandRepository.findActiveById(id);
+  async deleteBrand(brandId: string, deletedById: string) {
+    const brand = await brandRepository.findActiveById(brandId);
     if (!brand) {
       throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
     }
 
-    await brandRepository.softDelete(id, deletedById);
+    await brandRepository.softDelete(brandId, deletedById);
     return {
       data: null,
       message: SuccessMessages.BRAND_DELETED_SUCCESSFULLY,
@@ -225,39 +222,37 @@ export const brandService = {
     };
   },
 
-  /**
-   * Khôi phục thương hiệu
-   * @param id - ID thương hiệu
-   * @returns Thương hiệu đã khôi phục
-   */
-  async restoreBrand(id: string) {
-    const brand = await brandRepository.findTrashedById(id);
+  async restoreBrand(brandId: string): Promise<BrandSuccessResponse> {
+    const brand = await brandRepository.findTrashedById(brandId);
     if (!brand) {
       throw new AppError(ErrorMessages.BRAND_NOT_FOUND_IN_TRASH, 404);
     }
-    const restoredBrand = await brandRepository.restore(id);
+    const restoredBrand = await brandRepository.restore(brandId);
+    if (!restoredBrand) {
+      throw new AppError(ErrorMessages.BRAND_NOT_FOUND_IN_TRASH, 500);
+    }
     return {
-      data: toBrandDto(restoredBrand!),
+      data: toBrandResponse(restoredBrand),
       message: SuccessMessages.BRAND_RESTORED_SUCCESSFULLY,
       statusCode: 200,
     };
   },
 
-  /**
-   * Kích hoạt/vô hiệu hóa thương hiệu
-   * @param id - ID thương hiệu
-   * @param payload - Dữ liệu kích hoạt/vô hiệu hóa thương hiệu
-   * @returns Thương hiệu đã kích hoạt/vô hiệu hóa
-   */
-  async toggleBrandStatus(id: string, payload: ToggleBrandStatusDto) {
-    if (!(await brandRepository.findActiveById(id))) {
+  async toggleBrandStatus(
+    brandId: string,
+    payload: ToggleBrandStatusRequest,
+  ): Promise<BrandSuccessResponse> {
+    if (!(await brandRepository.findActiveById(brandId))) {
       throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
     }
-    const updatedBrand = await brandRepository.update(id, {
-      isActive: payload.isActive,
-    });
+    const updatedBrand = await brandRepository.update(
+      toUpdateBrandParam(brandId, { isActive: payload.isActive }),
+    );
+    if (!updatedBrand) {
+      throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 500);
+    }
     return {
-      data: toBrandDto(updatedBrand!),
+      data: toBrandResponse(updatedBrand),
       message: payload.isActive
         ? SuccessMessages.BRAND_ACTIVATED_SUCCESSFULLY
         : SuccessMessages.BRAND_DEACTIVATED_SUCCESSFULLY,

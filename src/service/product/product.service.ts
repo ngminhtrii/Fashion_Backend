@@ -25,7 +25,7 @@ import { ProductPagination } from "../../types/product.types";
 import { ErrorMessages } from "../../common/constants/error-messages.vi";
 import { SuccessMessages } from "../../common/constants/success-messages.vi";
 import { categoryRepository } from "../../repository/category.repository";
-import { brandRepository } from "../../repository/brand.repository";
+import { brandRepository } from "../../persistence/brand/brand.repository";
 
 export const productService = {
   /**
