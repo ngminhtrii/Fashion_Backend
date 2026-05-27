@@ -12,11 +12,11 @@ import type { CreateBrandRequest } from "../dto/brand/request/create-brand.reque
 import type { ToggleBrandStatusRequest } from "../dto/brand/request/toggle-brand-status.request";
 import type { UpdateBrandRequest } from "../dto/brand/request/update-brand.request";
 import {
-  brandResponse,
+  toBrandResponse,
   type BrandListSuccessResponse,
   type BrandSuccessResponse,
 } from "../dto/brand/response/brand.response";
-import { brandRepository } from "../persistence/brand/brand.repository";
+import { brandRepository } from "../repository/brand.repository";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
 
@@ -31,7 +31,7 @@ export const brandService = {
       pagination.limit,
     );
     return {
-      data: brands.map(brandResponse),
+      data: brands.map(toBrandResponse),
       total,
       message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
       statusCode: 200,
@@ -47,7 +47,7 @@ export const brandService = {
       pagination.limit,
     );
     return {
-      data: brands.map(brandResponse),
+      data: brands.map(toBrandResponse),
       total,
       message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
       statusCode: 200,
@@ -60,7 +60,7 @@ export const brandService = {
       throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
     }
     return {
-      data: brandResponse(brand),
+      data: toBrandResponse(brand),
       message: SuccessMessages.BRAND_RETRIEVED_SUCCESSFULLY,
       statusCode: 200,
     };
@@ -77,25 +77,19 @@ export const brandService = {
 
     const slug = await generateSlugFromName(payload.name, SLUG_MODEL.BRAND);
     const createdBrand = await brandRepository.createBrand(
-      {
+      toCreateBrandParam({
         name: payload.name,
         slug,
         description: payload.description ?? null,
-        logoUrl: null,
-        logoPublicId: null,
-        isActive: true,
-      },
+      }),
     );
+
+    if (!createdBrand) {
+      throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 500);
+    }
+
     return {
-      data: {
-        brand_id: createdBrand.brand_id,
-        name: createdBrand.name,
-        slug: createdBrand.slug,
-        description: createdBrand.description,
-        logo_url: createdBrand.logo_url,
-        logo_public_id: createdBrand.logo_public_id,
-        is_active: createdBrand.is_active,
-      },
+      data: toBrandResponse(createdBrand),
       message: SuccessMessages.BRAND_CREATED_SUCCESSFULLY,
       statusCode: 201,
     };
@@ -123,8 +117,8 @@ export const brandService = {
         name: payload.name,
         slug: brand.slug,
         description: payload.description ?? null,
-        logoUrl: brand.logoUrl,
-        logoPublicId: brand.logoPublicId,
+        logoUrl: brand.logo_url,
+        logoPublicId: brand.logo_public_id,
       }),
     );
     if (!updatedBrand) {
@@ -157,7 +151,7 @@ export const brandService = {
       originalname: logoFile.originalname,
     });
     const uploadedLogo = await finalizeBrandLogoUpload(logoFile, logoBasename);
-    const oldLogoPublicId = brand.logoPublicId;
+    const oldLogoPublicId = brand.logo_public_id;
 
     try {
       const updatedBrand = await brandRepository.update(
@@ -186,11 +180,11 @@ export const brandService = {
     if (!brand) {
       throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
     }
-    if (!brand.logoUrl && !brand.logoPublicId) {
+    if (!brand.logo_url && !brand.logo_public_id) {
       throw new AppError(ErrorMessages.BRAND_NO_LOGO, 400);
     }
 
-    await deleteLocalUploadFile(brand.logoPublicId);
+    await deleteLocalUploadFile(brand.logo_public_id);
 
     const updatedBrand = await brandRepository.update(
       toUpdateBrandParam(brandId, {

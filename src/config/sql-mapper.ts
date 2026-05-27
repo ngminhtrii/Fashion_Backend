@@ -6,7 +6,7 @@ import { pool } from "./database";
 
 /**
  * Builds SQL from MyBatis XML only. Row → entity mapping is explicit per domain
- * (e.g. toBrandEntity in src/persistence/brand/brand-row.mapper.ts). No @Mapper proxy in Node.
+ * Row shape = tên cột PostgreSQL (vd. brand_id). No @Mapper proxy in Node.
  */
 
 const MAPPER_ROOT = path.resolve(__dirname, "../../database/mapper");

@@ -25,7 +25,7 @@ import { ProductPagination } from "../../types/product.types";
 import { ErrorMessages } from "../../common/constants/error-messages.vi";
 import { SuccessMessages } from "../../common/constants/success-messages.vi";
 import { categoryRepository } from "../../repository/category.repository";
-import { brandRepository } from "../../persistence/brand/brand.repository";
+import { brandRepository } from "../../repository/brand.repository";
 
 export const productService = {
   /**
@@ -123,7 +123,7 @@ export const productService = {
         name: data.name,
         description: data.description,
         categoryId: category.id,
-        brandId: brand.id,
+        brandId: brand.brand_id,
         slug,
         images: productImageMapper.mapCreateImages(finalizedFiles),
       });
