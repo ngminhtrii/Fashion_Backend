@@ -1,4 +1,4 @@
-import type { CategoryType, Prisma } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import prisma from "../config/database";
 
 export const sizeRepository = {
@@ -47,7 +47,7 @@ export const sizeRepository = {
    */
   findByType(type: string) {
     return prisma.size.findMany({
-      where: { type: type as CategoryType, deletedAt: null },
+      where: { type, deletedAt: null },
       orderBy: { value: "asc" },
     });
   },
@@ -71,6 +71,26 @@ export const sizeRepository = {
   findTrashedById(id: string) {
     return prisma.size.findFirst({
       where: { id, deletedAt: { not: null } },
+    });
+  },
+
+  /**
+   * Tìm kích thước hoạt động theo giá trị
+   * @param value Giá trị kích thước
+   * @returns Kích thước hoạt động theo giá trị
+   */
+  findActiveByValue(value: number) {
+    return prisma.size.findFirst({ where: { value, deletedAt: null } });
+  },
+
+  /**
+   * Tìm kích thước đã xóa theo giá trị
+   * @param value Giá trị kích thước
+   * @returns Kích thước đã xóa theo giá trị
+   */
+  findTrashedByValue(value: number) {
+    return prisma.size.findFirst({
+      where: { value, deletedAt: { not: null } },
     });
   },
 

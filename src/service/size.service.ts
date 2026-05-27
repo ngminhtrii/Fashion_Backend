@@ -1,4 +1,3 @@
-import type { CategoryType } from "@prisma/client";
 import { AppError } from "../exceptions/app-error";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
@@ -22,7 +21,7 @@ export const sizeService = {
   ) {
     const where = {
       deletedAt: null,
-      ...(type && { type: type as CategoryType }),
+      ...(type && { type }),
     };
     const [sizes, total] = await sizeRepository.listActive(
       where,
@@ -33,13 +32,14 @@ export const sizeService = {
       data: sizes,
       total,
       message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
+      statusCode: 200,
     };
   },
 
   /**
    * Lấy danh sách kích thước đã xóa
    * @param pagination Pagination
-   * @returns Promise<{ data: Size[]; total: number; message: string }>
+   * @returns Danh sách kích thước đã xóa
    */
   async getDeletedSizes(pagination: { skip: number; limit: number }) {
     const [sizes, total] = await sizeRepository.listDeleted(
@@ -105,6 +105,14 @@ export const sizeService = {
    * @returns Kích thước
    */
   async createSize(input: SizeCreateInput) {
+    if (await sizeRepository.findActiveByValue(input.value)) {
+      throw new AppError(ErrorMessages.SIZE_VALUE_DUPLICATED, 409);
+    }
+
+    if (await sizeRepository.findTrashedByValue(input.value)) {
+      throw new AppError(ErrorMessages.SIZE_VALUE_DUPLICATED_IN_TRASH, 409);
+    }
+
     const createdSize = await sizeRepository.create(input);
     return {
       data: createdSize,

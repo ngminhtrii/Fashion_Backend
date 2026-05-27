@@ -14,7 +14,8 @@ export const ErrorMessages = {
   BRAND_NOT_FOUND: "Không tìm thấy thương hiệu",
   BRAND_NOT_FOUND_IN_TRASH: "Không tìm thấy thương hiệu trong thùng rác",
   BRAND_NAME_DUPLICATED: "Tên thương hiệu đã tồn tại",
-  BRAND_NAME_DUPLICATED_IN_TRASH: "Tên thương hiệu đã tồn tại trong danh sách xóa",
+  BRAND_NAME_DUPLICATED_IN_TRASH:
+    "Tên thương hiệu đã tồn tại trong danh sách xóa",
   BRAND_NAME_INVALID: "Tên thương hiệu chỉ được gồm chữ và số",
   BRAND_NO_LOGO: "Thương hiệu chưa có logo",
   BRAND_LOGO_INVALID_TYPE: "Chỉ chấp nhận file JPG, JPEG hoặc PNG",
@@ -33,6 +34,8 @@ export const ErrorMessages = {
   VARIANT_NOT_FOUND_TRASH: "Không tìm thấy biến thể trong thùng rác",
   SIZE_NOT_FOUND: "Không tìm thấy size",
   SIZE_NOT_FOUND_TRASH: "Không tìm thấy size trong thùng rác",
+  SIZE_VALUE_DUPLICATED: "Giá trị size đã tồn tại",
+  SIZE_VALUE_DUPLICATED_IN_TRASH: "Giá trị size đã tồn tại trong danh sách xóa",
   IMAGE_NOT_FOUND: "Không tìm thấy hình ảnh",
   NO_FILE_UPLOADED: "Chưa tải lên tệp nào",
   IMAGE_ORDERS_REQUIRED: "Cần danh sách thứ tự ảnh",

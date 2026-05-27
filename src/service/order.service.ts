@@ -1,10 +1,4 @@
-import type {
-  CancelRequestStatus,
-  OrderStatus,
-  PaymentStatus,
-  Prisma,
-  ShippingStatus,
-} from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 import { AppError } from "../exceptions/app-error";
 import { orderRepository } from "../repository/order.repository";
 import { generateOrderCode } from "../common/utils/order-code";
@@ -113,24 +107,28 @@ function buildOrderListWhere(params: {
   search?: string;
 }): Prisma.OrderWhereInput {
   const where: Prisma.OrderWhereInput = {};
-  if (!params.isAdmin) where.userId = params.userId;
-  if (params.status) where.status = params.status as OrderStatus;
+  if (!params.isAdmin) {
+    where.userId = params.userId;
+  }
+  if (params.status) {
+    where.status = params.status;
+  }
   if (params.paymentStatus === "not_paid") {
     where.paymentStatus = { in: ["unpaid", "pending"] };
   } else if (params.paymentStatus) {
-    where.paymentStatus = params.paymentStatus as PaymentStatus;
+    where.paymentStatus = params.paymentStatus;
   }
   if (params.shippingStatus) {
-    where.shippingStatus = params.shippingStatus as ShippingStatus;
+    where.shippingStatus = params.shippingStatus;
   }
   if (params.search && params.isAdmin) {
-    const q = params.search.trim();
-    if (q) {
+    const search = params.search.trim();
+    if (search) {
       where.OR = [
-        { code: { contains: q, mode: "insensitive" } },
-        { user: { name: { contains: q, mode: "insensitive" } } },
-        { user: { email: { contains: q, mode: "insensitive" } } },
-        { shippingPhone: { contains: q, mode: "insensitive" } },
+        { code: { contains: search, mode: "insensitive" } },
+        { user: { name: { contains: search, mode: "insensitive" } } },
+        { user: { email: { contains: search, mode: "insensitive" } } },
+        { shippingPhone: { contains: search, mode: "insensitive" } },
       ];
     }
   }
@@ -150,7 +148,7 @@ interface CheckoutContext {
   discount: number;
   total: number;
   code: string;
-  paymentStatusOnCreate: PaymentStatus;
+  paymentStatusOnCreate: string;
   couponData: CouponData;
 }
 
@@ -197,7 +195,7 @@ async function loadCheckoutContext(
     couponData = resolved.coupon;
   }
 
-  const paymentStatusOnCreate: PaymentStatus =
+  const paymentStatusOnCreate: string =
     paymentMethod === "cod" ? "unpaid" : "pending";
 
   return {
@@ -621,7 +619,7 @@ export const orderService = {
     return {
       data: orders.map((o) => mapPublicOrder(o)),
       total,
-      message: SuccessMessages.LIST_RETRIEVED,
+      message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
     };
   },
 
@@ -777,7 +775,7 @@ export const orderService = {
   async updateShippingStatus(
     orderId: string,
     adminUserId: string,
-    next: ShippingStatus,
+    next: string,
     note?: string,
   ) {
     const order = await orderRepository.findOrderById(orderId);
@@ -873,9 +871,9 @@ export const orderService = {
     if (order.paymentStatus !== "paid") {
       throw new AppError(ErrorMessages.ORDER_REFUND_PAID_ONLY, 400);
     }
-    const nextPay: PaymentStatus = partial ? "partial_refund" : "refunded";
+    const nextPay: string = partial ? "partial_refund" : "refunded";
     assertPaymentStatusTransition(order.paymentStatus, nextPay);
-    const nextOrder: OrderStatus = "refunded";
+    const nextOrder: string = "refunded";
     assertOrderStatusTransition(order.status, nextOrder);
 
     await orderRepository.runTransaction(async (tx) => {
@@ -915,7 +913,7 @@ export const orderService = {
   }) {
     const where: Prisma.CancelRequestWhereInput = {};
     if (params.status) {
-      where.status = params.status as CancelRequestStatus;
+      where.status = params.status;
     }
     const [requests, total] = await Promise.all([
       orderRepository.findManyCancelRequests(where, params.skip, params.limit),
@@ -924,7 +922,7 @@ export const orderService = {
     return {
       data: requests,
       total,
-      message: SuccessMessages.LIST_RETRIEVED,
+      message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
     };
   },
 
@@ -943,7 +941,8 @@ export const orderService = {
     const { status, adminResponse } = body;
 
     const cancelReq = await orderRepository.findCancelRequestById(requestId);
-    if (!cancelReq) throw new AppError(ErrorMessages.CANCEL_REQUEST_NOT_FOUND, 404);
+    if (!cancelReq)
+      throw new AppError(ErrorMessages.CANCEL_REQUEST_NOT_FOUND, 404);
     if (cancelReq.status !== "pending") {
       throw new AppError(ErrorMessages.CANCEL_REQUEST_PROCESSED, 400);
     }

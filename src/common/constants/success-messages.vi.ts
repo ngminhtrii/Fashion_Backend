@@ -3,6 +3,7 @@
  */
 export const SuccessMessages = {
   LIST_RETRIEVED_SUCCESSFULLY: "Lấy danh sách thành công",
+  REVIEW_RETRIEVED_SUCCESSFULLY: "Lấy thông tin đánh giá thành công",
   SIZE_CREATED_SUCCESSFULLY: "Tạo kích thước thành công",
   SIZE_RETRIEVED_SUCCESSFULLY: "Lấy thông tin kích thước thành công",
   SIZE_UPDATED_SUCCESSFULLY: "Cập nhật kích thước thành công",
@@ -80,7 +81,7 @@ export const SuccessMessages = {
   ORDER_CANCEL_REQUEST_REJECTED: "Đã từ chối yêu cầu hủy đơn",
   ORDER_PAYMENT_URL_GENERATED: "Tạo link thanh toán thành công",
 
-  PRODUCT_RETRIEVED: "Lấy thông tin sản phẩm thành công",
+  PRODUCT_RETRIEVED_SUCCESSFULLY: "Lấy thông tin sản phẩm thành công",
   PRODUCT_CREATED: "Tạo sản phẩm thành công",
   PRODUCT_UPDATED: "Cập nhật sản phẩm thành công",
   PRODUCT_DELETED: "Xóa sản phẩm thành công",
