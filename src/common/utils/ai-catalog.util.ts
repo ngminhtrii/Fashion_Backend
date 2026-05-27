@@ -1,7 +1,3 @@
-import { STOCK_STATUS } from "../constants/product.constants";
-import { ProductListItem } from "../../types/product.types";
-import { productStockService } from "../../service/product/product-stock.service";
-
 export type CatalogItemForAi = {
   id: string;
   name: string;
@@ -13,21 +9,31 @@ export type CatalogItemForAi = {
   inStock: boolean;
 };
 
-export const toCatalogItems = (
-  products: ProductListItem[],
-): CatalogItemForAi[] =>
+type CatalogProduct = {
+  id: string;
+  name: string;
+  rating: number;
+  category: { name: string };
+  brand: { name: string };
+  variants: { price: number; percentDiscount: number }[];
+};
+
+export const toCatalogItems = (products: CatalogProduct[]): CatalogItemForAi[] =>
   products.map((p) => {
-    const summary = productStockService.computeVariantSummary(p.variants);
-    const { min, max } = summary.variantSummary.priceRange;
+    const prices = p.variants.map(
+      (v) => v.price * (1 - (v.percentDiscount ?? 0) / 100),
+    );
+    const minPrice = prices.length ? Math.min(...prices) : 0;
+    const maxPrice = prices.length ? Math.max(...prices) : 0;
     return {
       id: p.id,
       name: p.name,
       category: p.category.name,
       brand: p.brand.name,
       rating: p.rating,
-      minPrice: min,
-      maxPrice: max,
-      inStock: summary.stockStatus !== STOCK_STATUS.OUT_OF_STOCK,
+      minPrice,
+      maxPrice,
+      inStock: prices.length > 0,
     };
   });
 

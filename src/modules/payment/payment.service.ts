@@ -1,4 +1,5 @@
-import type { OrderStatus, PaymentStatus, Prisma } from "@prisma/client";
+import type { PoolClient } from "pg";
+import type { OrderStatus, PaymentStatus } from "../../common/constants/domain-values";
 import { AppError } from "../../exceptions/app-error";
 import { orderRepository } from "../../repository/order.repository";
 import {
@@ -28,11 +29,7 @@ async function applyVerifiedVnpayResult(
   const amount = amountCents / 100;
 
   if (!orderId) {
-    return {
-      orderId: undefined,
-      isSuccess: false,
-      message: "Thiếu mã giao dịch",
-    };
+    return { orderId: undefined, isSuccess: false, message: "Thiếu mã giao dịch" };
   }
 
   const order = await orderRepository.findOrderById(orderId);
@@ -41,11 +38,7 @@ async function applyVerifiedVnpayResult(
   }
 
   if (order.paymentMethod !== "vnpay") {
-    return {
-      orderId,
-      isSuccess: false,
-      message: "Đơn không thanh toán qua VNPAY",
-    };
+    return { orderId, isSuccess: false, message: "Đơn không thanh toán qua VNPAY" };
   }
 
   const expected = Number(order.totalAfterDiscountAndShipping);
@@ -56,118 +49,106 @@ async function applyVerifiedVnpayResult(
   const isGatewaySuccess = isVnpayGatewaySuccess(query);
 
   if (order.paymentStatus === "paid" && isGatewaySuccess) {
-    return {
-      orderId,
-      isSuccess: true,
-      message: "Đơn đã được xác nhận trước đó",
-    };
+    return { orderId, isSuccess: true, message: "Đơn đã được xác nhận trước đó" };
   }
   if (order.paymentStatus === "paid" && !isGatewaySuccess) {
     return { orderId, isSuccess: true, message: "Đơn đã thanh toán" };
   }
-  if (
-    order.paymentStatus === "failed" &&
-    !isGatewaySuccess &&
-    order.status === "cancelled"
-  ) {
+  if (order.paymentStatus === "failed" && !isGatewaySuccess && order.status === "cancelled") {
     return { orderId, isSuccess: false, message: "Giao dịch đã được ghi nhận" };
   }
 
-  await orderRepository.runTransaction(async (tx) => {
-    const fresh = await tx.order.findUnique({ where: { id: orderId } });
+  await orderRepository.runTransaction(async (tx: PoolClient) => {
+    const freshRes = await tx.query<{
+      paymentStatus: string; status: string; totalAfterDiscountAndShipping: number; confirmedAt: Date | null;
+    }>(
+      `SELECT payment_status AS "paymentStatus", status,
+              total_after_discount_and_shipping AS "totalAfterDiscountAndShipping",
+              confirmed_at AS "confirmedAt"
+       FROM "order" WHERE order_id = $1 LIMIT 1`,
+      [orderId],
+    );
+    const fresh = freshRes.rows[0];
     if (!fresh) return;
     if (isGatewaySuccess && fresh.paymentStatus === "paid") return;
     if (!isGatewaySuccess && fresh.paymentStatus === "failed") return;
 
-    let pendingTx = txnRef
-      ? await tx.paymentTransaction.findFirst({
-          where: { gatewayTxnRef: txnRef, orderId },
-        })
-      : null;
+    let pendingTxId: string | null = null;
 
-    if (!pendingTx) {
-      pendingTx = await tx.paymentTransaction.findFirst({
-        where: { orderId, gateway: "vnpay", status: "pending" },
-        orderBy: { createdAt: "desc" },
-      });
+    if (txnRef) {
+      const res = await tx.query<{ id: string }>(
+        `SELECT payment_transaction_id AS "id" FROM payment_transaction
+         WHERE gateway_txn_ref = $1 AND order_id = $2 LIMIT 1`,
+        [txnRef, orderId],
+      );
+      pendingTxId = res.rows[0]?.id ?? null;
+    }
+
+    if (!pendingTxId) {
+      const res = await tx.query<{ id: string }>(
+        `SELECT payment_transaction_id AS "id" FROM payment_transaction
+         WHERE order_id = $1 AND gateway = 'vnpay' AND status = 'pending'
+         ORDER BY created_at DESC LIMIT 1`,
+        [orderId],
+      );
+      pendingTxId = res.rows[0]?.id ?? null;
     }
 
     const txStatus = isGatewaySuccess ? "succeeded" : "failed";
     const payStatus: PaymentStatus = isGatewaySuccess ? "paid" : "failed";
     const ordStatus: OrderStatus = isGatewaySuccess ? "confirmed" : "cancelled";
 
-    if (pendingTx) {
-      await tx.paymentTransaction.update({
-        where: { id: pendingTx.id },
-        data: {
-          status: txStatus,
-          transactionNo,
-          responseCode: responseCode ?? null,
-          rawResponse: query as unknown as Prisma.InputJsonValue,
-        },
-      });
+    if (pendingTxId) {
+      await tx.query(
+        `UPDATE payment_transaction
+         SET status = $1, transaction_no = $2, response_code = $3, raw_response = $4
+         WHERE payment_transaction_id = $5`,
+        [txStatus, transactionNo, responseCode ?? null, JSON.stringify(query), pendingTxId],
+      );
     } else {
-      await tx.paymentTransaction.create({
-        data: {
-          orderId,
-          gateway: "vnpay",
-          gatewayTxnRef: txnRef ?? null,
-          amount: fresh.totalAfterDiscountAndShipping,
-          status: txStatus,
-          transactionNo,
-          responseCode: responseCode ?? null,
-          rawResponse: query as unknown as Prisma.InputJsonValue,
-        },
-      });
+      await tx.query(
+        `INSERT INTO payment_transaction
+           (order_id, gateway, gateway_txn_ref, amount, status, transaction_no, response_code, raw_response)
+         VALUES ($1, 'vnpay', $2, $3, $4, $5, $6, $7)`,
+        [orderId, txnRef ?? null, fresh.totalAfterDiscountAndShipping, txStatus, transactionNo, responseCode ?? null, JSON.stringify(query)],
+      );
     }
 
     if (isGatewaySuccess) {
-      assertPaymentStatusTransition(fresh.paymentStatus, "paid");
-      assertOrderStatusTransition(fresh.status, "confirmed");
-      await tx.order.update({
-        where: { id: orderId },
-        data: {
-          paymentStatus: "paid",
-          status: "confirmed",
-          paymentTransactionId: transactionNo,
-          paidAt: new Date(),
-          confirmedAt: fresh.confirmedAt ?? new Date(),
-        },
-      });
+      assertPaymentStatusTransition(fresh.paymentStatus as PaymentStatus, "paid");
+      assertOrderStatusTransition(fresh.status as OrderStatus, "confirmed");
+      await tx.query(
+        `UPDATE "order" SET payment_status = 'paid', status = 'confirmed',
+                            payment_transaction_id = $1, paid_at = NOW(),
+                            confirmed_at = COALESCE(confirmed_at, NOW()), updated_at = NOW()
+         WHERE order_id = $2`,
+        [transactionNo, orderId],
+      );
     } else {
-      assertPaymentStatusTransition(fresh.paymentStatus, "failed");
-      assertOrderStatusTransition(fresh.status, "cancelled");
-      await tx.order.update({
-        where: { id: orderId },
-        data: {
-          paymentStatus: "failed",
-          status: "cancelled",
-          paymentTransactionId: transactionNo,
-          cancelledAt: new Date(),
-        },
-      });
+      assertPaymentStatusTransition(fresh.paymentStatus as PaymentStatus, "failed");
+      assertOrderStatusTransition(fresh.status as OrderStatus, "cancelled");
+      await tx.query(
+        `UPDATE "order" SET payment_status = 'failed', status = 'cancelled',
+                            payment_transaction_id = $1, cancelled_at = NOW(), updated_at = NOW()
+         WHERE order_id = $2`,
+        [transactionNo, orderId],
+      );
     }
 
-    await tx.orderPaymentHistory.create({
-      data: {
-        orderId,
-        status: payStatus,
-        transactionId: transactionNo,
-        amount,
-        method: "vnpay",
-        responseData: query as unknown as Prisma.InputJsonValue,
-      },
-    });
+    await tx.query(
+      `INSERT INTO order_payment_history (order_id, status, transaction_id, amount, method, response_data)
+       VALUES ($1, $2, $3, $4, 'vnpay', $5)`,
+      [orderId, payStatus, transactionNo, amount, JSON.stringify(query)],
+    );
 
-    await tx.orderStatusHistory.create({
-      data: {
-        orderId,
-        status: ordStatus,
-        note: isGatewaySuccess
-          ? "VNPAY payment succeeded"
-          : `VNPAY failed: ${responseCode}`,
-      },
-    });
+    await tx.query(
+      `INSERT INTO order_status_history (order_id, status, note)
+       VALUES ($1, $2, $3)`,
+      [
+        orderId, ordStatus,
+        isGatewaySuccess ? "VNPAY payment succeeded" : `VNPAY failed: ${responseCode}`,
+      ],
+    );
   });
 
   return {
@@ -185,16 +166,11 @@ const isVnpayGatewaySuccess = (query: Record<string, string>): boolean => {
 
 const mapPaymentStatusLabel = (status: PaymentStatus): string => {
   switch (status) {
-    case "paid":
-      return "PAID";
-    case "failed":
-      return "FAILED";
-    case "pending":
-      return "PENDING";
-    case "unpaid":
-      return "UNPAID";
-    default:
-      return status.toUpperCase();
+    case "paid": return "PAID";
+    case "failed": return "FAILED";
+    case "pending": return "PENDING";
+    case "unpaid": return "UNPAID";
+    default: return status.toUpperCase();
   }
 };
 
@@ -211,9 +187,9 @@ export const paymentService = {
   },
 
   async createPendingVnpayTransactionInTx(
-    tx: Prisma.TransactionClient,
+    tx: PoolClient,
     orderId: string,
-    amount: number | Prisma.Decimal,
+    amount: number,
   ): Promise<string> {
     const txnRef = generateGatewayTxnRef(orderId);
     await orderRepository.createPaymentTransaction(tx, {
@@ -226,17 +202,12 @@ export const paymentService = {
     return txnRef;
   },
 
-  async verifyVnpayQuery(
-    query: Record<string, string>,
-  ): Promise<VnpayVerifyResult> {
+  async verifyVnpayQuery(query: Record<string, string>): Promise<VnpayVerifyResult> {
     const validSignature = verifyVnpaySecureHash(query);
     if (!validSignature) {
       return {
-        success: false,
-        validSignature: false,
-        paymentStatus: "INVALID",
-        message: "Chữ ký thanh toán không hợp lệ",
-        gatewaySuccess: false,
+        success: false, validSignature: false,
+        paymentStatus: "INVALID", message: "Chữ ký thanh toán không hợp lệ", gatewaySuccess: false,
       };
     }
 
@@ -249,88 +220,59 @@ export const paymentService = {
 
     if (!orderId) {
       return {
-        success: false,
-        validSignature: true,
-        paymentStatus: "INVALID",
-        message: "Mã tham chiếu giao dịch không hợp lệ",
-        gatewaySuccess,
+        success: false, validSignature: true,
+        paymentStatus: "INVALID", message: "Mã tham chiếu giao dịch không hợp lệ", gatewaySuccess,
       };
     }
 
     let order = await orderRepository.findOrderById(orderId);
     if (!order) {
       return {
-        success: false,
-        validSignature: true,
-        paymentStatus: "NOT_FOUND",
-        orderId,
-        message: "Không tìm thấy đơn hàng",
-        gatewaySuccess,
+        success: false, validSignature: true,
+        paymentStatus: "NOT_FOUND", orderId, message: "Không tìm thấy đơn hàng", gatewaySuccess,
       };
     }
 
-    const unsettled =
-      order.paymentStatus === "pending" || order.paymentStatus === "unpaid";
+    const unsettled = order.paymentStatus === "pending" || order.paymentStatus === "unpaid";
     if (unsettled) {
       await applyVerifiedVnpayResult(query);
       order = (await orderRepository.findOrderById(orderId)) ?? order;
     }
 
-    const dbStatus = mapPaymentStatusLabel(order.paymentStatus);
+    const dbStatus = mapPaymentStatusLabel(order.paymentStatus as PaymentStatus);
     const amount = amountCents / 100;
 
     if (gatewaySuccess && order.paymentStatus === "paid") {
       return {
-        success: true,
-        validSignature: true,
-        paymentStatus: "PAID",
-        orderId,
+        success: true, validSignature: true, paymentStatus: "PAID", orderId,
         orderCode: order.code,
         transactionId: transactionId ?? order.paymentTransactionId ?? undefined,
-        amount,
-        message: "Thanh toán đã xác nhận",
-        gatewaySuccess: true,
+        amount, message: "Thanh toán đã xác nhận", gatewaySuccess: true,
       };
     }
 
     if (gatewaySuccess && order.paymentStatus === "pending") {
       return {
-        success: true,
-        validSignature: true,
-        paymentStatus: "PENDING",
-        orderId,
-        orderCode: order.code,
-        transactionId,
-        amount,
-        message: "Đã nhận thanh toán, chờ xác nhận",
-        gatewaySuccess: true,
+        success: true, validSignature: true, paymentStatus: "PENDING", orderId,
+        orderCode: order.code, transactionId, amount,
+        message: "Đã nhận thanh toán, chờ xác nhận", gatewaySuccess: true,
       };
     }
 
     if (!gatewaySuccess) {
       return {
-        success: false,
-        validSignature: true,
+        success: false, validSignature: true,
         paymentStatus: order.paymentStatus === "paid" ? "PAID" : "FAILED",
-        orderId,
-        orderCode: order.code,
-        transactionId,
-        amount,
+        orderId, orderCode: order.code, transactionId, amount,
         message: `Thanh toán thất bại (mã: ${responseCode ?? "không xác định"})`,
         gatewaySuccess: false,
       };
     }
 
     return {
-      success: gatewaySuccess,
-      validSignature: true,
-      paymentStatus: dbStatus,
-      orderId,
-      orderCode: order.code,
-      transactionId,
-      amount,
-      message: "Đã xác minh thanh toán",
-      gatewaySuccess,
+      success: gatewaySuccess, validSignature: true, paymentStatus: dbStatus,
+      orderId, orderCode: order.code, transactionId, amount,
+      message: "Đã xác minh thanh toán", gatewaySuccess,
     };
   },
 
@@ -349,13 +291,8 @@ export const paymentService = {
     }
 
     const result = await applyVerifiedVnpayResult(query);
-    if (!result.orderId) {
-      return { rspCode: "01", message: result.message };
-    }
-    if (result.message === "Số tiền không khớp") {
-      return { rspCode: "04", message: "Số tiền không khớp" };
-    }
-
+    if (!result.orderId) return { rspCode: "01", message: result.message };
+    if (result.message === "Số tiền không khớp") return { rspCode: "04", message: "Số tiền không khớp" };
     return { rspCode: "00", message: "Xác nhận thành công" };
   },
 

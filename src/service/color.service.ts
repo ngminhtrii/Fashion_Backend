@@ -57,7 +57,7 @@ export const colorService = {
       throw new AppError(ErrorMessages.COLOR_NOT_FOUND, 404);
     }
     return {
-      data: toColorDto(color),
+      data: toColorDto(color!),
       message: SuccessMessages.COLOR_RETRIEVED_SUCCESSFULLY,
       statusCode: 200,
     };
@@ -79,7 +79,7 @@ export const colorService = {
 
     const color = await colorRepository.create(buildColorCreateInput(payload));
     return {
-      data: toColorDto(color),
+      data: toColorDto(color!),
       message: SuccessMessages.COLOR_CREATED_SUCCESSFULLY,
       statusCode: 201,
     };
@@ -110,7 +110,7 @@ export const colorService = {
       buildColorUpdateInput(color, payload),
     );
     return {
-      data: toColorDto(updatedColor),
+      data: toColorDto(updatedColor!),
       message: SuccessMessages.COLOR_UPDATED_SUCCESSFULLY,
       statusCode: 200,
     };
@@ -147,7 +147,7 @@ export const colorService = {
     }
     const restoredColor = await colorRepository.restore(id);
     return {
-      data: toColorDto(restoredColor),
+      data: toColorDto(restoredColor!),
       message: SuccessMessages.COLOR_RESTORED_SUCCESSFULLY,
       statusCode: 200,
     };

@@ -1,124 +1,63 @@
-import type { Prisma } from "@prisma/client";
-import prisma from "../config/database";
+import { selectOne, selectList } from "../config/sql-mapper";
+import type { ColorEntity } from "../types/entities";
 
 export const colorRepository = {
-  /**
-   * Lấy danh sách màu sắc hoạt động
-   * @param skip Skip
-   * @param limit Limit
-   * @returns Danh sách màu sắc hoạt động
-   */
-  listActive(skip: number, limit: number) {
-    const where: Prisma.ColorWhereInput = { deletedAt: null };
-    return Promise.all([
-      prisma.color.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { name: "asc" },
-      }),
-      prisma.color.count({ where }),
+  async listActive(skip: number, limit: number): Promise<[ColorEntity[], number]> {
+    const [data, countRow] = await Promise.all([
+      selectList<ColorEntity>("ColorMapper", "listActive", { limit, offset: skip }),
+      selectOne<{ count: string }>("ColorMapper", "countActive", {}),
     ]);
+    return [data, parseInt(countRow?.count ?? "0", 10)];
   },
 
-  /**
-   * Lấy danh sách màu sắc đã xóa
-   * @param skip Skip
-   * @param limit Limit
-   * @returns Danh sách màu sắc đã xóa
-   */
-  listDeleted(skip: number, limit: number) {
-    const where: Prisma.ColorWhereInput = { deletedAt: { not: null } };
-    return Promise.all([
-      prisma.color.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { deletedAt: "desc" },
-      }),
-      prisma.color.count({ where }),
+  async listDeleted(skip: number, limit: number): Promise<[ColorEntity[], number]> {
+    const [data, countRow] = await Promise.all([
+      selectList<ColorEntity>("ColorMapper", "listDeleted", { limit, offset: skip }),
+      selectOne<{ count: string }>("ColorMapper", "countDeleted", {}),
     ]);
+    return [data, parseInt(countRow?.count ?? "0", 10)];
   },
 
-  /**
-   * Tìm màu sắc hoạt động theo ID
-   * @param id ID màu sắc
-   * @returns Màu sắc hoạt động
-   */
   findActiveById(id: string) {
-    return prisma.color.findFirst({ where: { id, deletedAt: null } });
+    return selectOne<ColorEntity>("ColorMapper", "findActiveById", { id });
   },
 
-  /**
-   * Tìm màu sắc hoạt động theo tên
-   * @param name Tên màu sắc
-   * @returns Màu sắc hoạt động
-   */
   findActiveByName(name: string) {
-    return prisma.color.findFirst({ where: { name, deletedAt: null } });
+    return selectOne<ColorEntity>("ColorMapper", "findActiveByName", { name });
   },
 
-  /**
-   * Tạo màu sắc
-   * @param data Thông tin màu sắc
-   * @returns Màu sắc đã cập nhật
-   */
-  create(data: Prisma.ColorCreateInput) {
-    return prisma.color.create({ data });
+  create(data: { name: string; code?: string | null; colors?: string[]; type: string }) {
+    return selectOne<ColorEntity>("ColorMapper", "create", {
+      name: data.name,
+      code: data.code ?? null,
+      colors: data.colors ?? [],
+      type: data.type,
+    });
   },
 
-  /**
-   * Cập nhật màu sắc
-   * @param id ID màu sắc
-   * @param data Thông tin màu sắc
-   * @returns Màu sắc đã cập nhật
-   */
-  update(id: string, data: Prisma.ColorUpdateInput) {
-    return prisma.color.update({ where: { id }, data });
+  update(id: string, data: { name?: string; code?: string | null; colors?: string[]; type?: string }) {
+    return selectOne<ColorEntity>("ColorMapper", "update", {
+      id,
+      name: data.name ?? null,
+      code: data.code ?? null,
+      colors: data.colors ?? null,
+      type: data.type ?? null,
+    });
   },
 
-  /**
-   * Xóa mềm màu sắc
-   * @param id ID màu sắc
-   * @param deletedById ID người xóa
-   * @returns Màu sắc đã xóa mềm
-   */
   softDelete(id: string, deletedById: string) {
-    return prisma.color.update({
-      where: { id },
-      data: { deletedAt: new Date(), deletedById },
-    });
+    return selectOne<ColorEntity>("ColorMapper", "softDelete", { id, deletedById });
   },
 
-  /**
-   * Tìm màu sắc đã xóa theo ID
-   * @param id ID màu sắc
-   * @returns Màu sắc đã xóa
-   */
   findTrashedById(id: string) {
-    return prisma.color.findFirst({ where: { id, deletedAt: { not: null } } });
+    return selectOne<ColorEntity>("ColorMapper", "findTrashedById", { id });
   },
 
-  /**
-   * Tìm màu sắc đã xóa theo tên
-   * @param name Tên màu sắc
-   * @returns Màu sắc đã xóa
-   */
   findTrashedByName(name: string) {
-    return prisma.color.findFirst({
-      where: { name, deletedAt: { not: null } },
-    });
+    return selectOne<ColorEntity>("ColorMapper", "findTrashedByName", { name });
   },
 
-  /**
-   * Khôi phục màu sắc
-   * @param id ID màu sắc
-   * @returns Màu sắc đã khôi phục
-   */
   restore(id: string) {
-    return prisma.color.update({
-      where: { id },
-      data: { deletedAt: null, deletedById: null },
-    });
+    return selectOne<ColorEntity>("ColorMapper", "restore", { id });
   },
 };

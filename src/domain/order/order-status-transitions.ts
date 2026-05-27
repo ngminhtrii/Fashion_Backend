@@ -3,7 +3,7 @@ import type {
   PaymentMethod,
   PaymentStatus,
   ShippingStatus,
-} from "@prisma/client";
+} from "../../common/constants/domain-values";
 import { AppError } from "../../exceptions/app-error";
 
 /**

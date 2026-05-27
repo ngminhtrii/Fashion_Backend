@@ -1,168 +1,139 @@
-import type { Prisma } from "@prisma/client";
-import prisma from "../config/database";
+import type { PoolClient } from "pg";
+import { selectOne, selectList } from "../config/sql-mapper";
+import type { CouponEntity, UserCouponEntity } from "../types/entities";
 
-/**
- * Điều kiện coupon công khai và hoạt động
- * @param now - Thời gian hiện tại
- * @returns Điều kiện coupon công khai và hoạt động
- */
-export const activePublicCouponWhere = (
-  now = new Date(),
-): Prisma.CouponWhereInput => ({
+export type UserCouponWithCoupon = UserCouponEntity & {
+  couponCode: string;
+  couponDescription: string;
+  couponType: string;
+  couponValue: number;
+  couponMaxDiscount: number | null;
+  couponMinOrderValue: number;
+  couponStartDate: Date;
+  couponEndDate: Date;
+  couponMaxUses: number | null;
+  couponCurrentUses: number;
+  couponStatus: string;
+  couponIsPublic: boolean;
+};
+
+export const activePublicCouponWhere = {
   status: "active",
   isPublic: true,
-  startDate: { lte: now },
-  endDate: { gte: now },
-});
+} as const;
 
 export const couponRepository = {
-  /**
-   * Lấy danh sách coupon
-   * @param where - Điều kiện
-   * @param skip - Số lượng bỏ qua
-   * @param limit - Số lượng lấy
-   * @returns Danh sách coupon
-   */
-  list(where: Prisma.CouponWhereInput, skip: number, limit: number) {
-    return Promise.all([
-      prisma.coupon.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.coupon.count({ where }),
+  async list(
+    filters: { status?: string; isPublic?: boolean },
+    skip: number,
+    limit: number,
+  ): Promise<[CouponEntity[], number]> {
+    const param = {
+      status: filters.status ?? null,
+      isPublic: filters.isPublic ?? null,
+      limit,
+      offset: skip,
+    };
+    const [data, countRow] = await Promise.all([
+      selectList<CouponEntity>("CouponMapper", "list", param),
+      selectOne<{ count: string }>("CouponMapper", "count", param),
     ]);
+    return [data, parseInt(countRow?.count ?? "0", 10)];
   },
 
-  /**
-   * Tìm coupon theo ID
-   * @param id - ID coupon
-   * @returns Coupon theo ID
-   */
   findById(id: string) {
-    return prisma.coupon.findUnique({ where: { id } });
+    return selectOne<CouponEntity>("CouponMapper", "findById", { id });
   },
 
-  /**
-   * Tìm coupon theo mã
-   * @param code - Mã coupon
-   * @returns Coupon theo mã
-   */
   findByCode(code: string) {
-    return prisma.coupon.findUnique({ where: { code } });
+    return selectOne<CouponEntity>("CouponMapper", "findByCode", { code });
   },
 
-  /**
-   * Tìm coupon có thể thu thập theo mã
-   * @param code - Mã coupon
-   * @param now - Thời gian hiện tại
-   * @returns Coupon có thể thu thập theo mã
-   */
-  findCollectibleByCode(code: string, now = new Date()) {
-    return prisma.coupon.findFirst({
-      where: {
-        code: code.toUpperCase(),
-        ...activePublicCouponWhere(now),
-      },
+  findCollectibleByCode(code: string) {
+    return selectOne<CouponEntity>("CouponMapper", "findCollectibleByCode", { code });
+  },
+
+  findActiveByCode(code: string) {
+    return selectOne<CouponEntity>("CouponMapper", "findActiveByCode", { code });
+  },
+
+  create(data: {
+    code: string;
+    description: string;
+    type: string;
+    value: number;
+    maxDiscount?: number | null;
+    minOrderValue: number;
+    startDate: Date;
+    endDate: Date;
+    maxUses?: number | null;
+    status: string;
+    isPublic: boolean;
+  }) {
+    return selectOne<CouponEntity>("CouponMapper", "create", {
+      code: data.code,
+      description: data.description,
+      type: data.type,
+      value: data.value,
+      maxDiscount: data.maxDiscount ?? null,
+      minOrderValue: data.minOrderValue,
+      startDate: data.startDate,
+      endDate: data.endDate,
+      maxUses: data.maxUses ?? null,
+      status: data.status,
+      isPublic: data.isPublic,
     });
   },
 
-  /**
-   * Tìm coupon hoạt động theo mã
-   * @param code - Mã coupon
-   * @param now - Thời gian hiện tại
-   * @returns Coupon hoạt động theo mã
-   */
-  findActiveByCode(code: string, now = new Date()) {
-    return prisma.coupon.findFirst({
-      where: {
-        code: code.toUpperCase(),
-        status: "active",
-        startDate: { lte: now },
-        endDate: { gte: now },
-      },
+  update(id: string, data: {
+    description?: string;
+    type?: string;
+    value?: number;
+    maxDiscount?: number | null;
+    minOrderValue?: number;
+    startDate?: Date;
+    endDate?: Date;
+    maxUses?: number | null;
+    status?: string;
+    isPublic?: boolean;
+    code?: string;
+  }) {
+    return selectOne<CouponEntity>("CouponMapper", "update", {
+      id,
+      description: data.description ?? null,
+      type: data.type ?? null,
+      value: data.value ?? null,
+      maxDiscount: data.maxDiscount ?? null,
+      minOrderValue: data.minOrderValue ?? null,
+      startDate: data.startDate ?? null,
+      endDate: data.endDate ?? null,
+      maxUses: data.maxUses ?? null,
+      status: data.status ?? null,
+      isPublic: data.isPublic ?? null,
+      code: data.code ?? null,
     });
   },
 
-  /**
-   * Tạo coupon
-   * @param data - Dữ liệu coupon
-   * @returns Coupon đã tạo
-   */
-  create(data: Prisma.CouponCreateInput) {
-    return prisma.coupon.create({ data });
-  },
-
-  /**
-   * Cập nhật coupon
-   * @param id - ID coupon
-   * @param data - Dữ liệu coupon
-   * @returns Coupon đã cập nhật
-   */
-  update(id: string, data: Prisma.CouponUpdateInput) {
-    return prisma.coupon.update({ where: { id }, data });
-  },
-
-  /**
-   * Tìm coupon của người dùng
-   * @param userId - ID người dùng
-   * @param couponId - ID coupon
-   * @returns User coupon đã tìm thấy
-   */
   findUserCoupon(userId: string, couponId: string) {
-    return prisma.userCoupon.findUnique({
-      where: { userId_couponId: { userId, couponId } },
-    });
+    return selectOne<UserCouponEntity>("CouponMapper", "findUserCoupon", { userId, couponId });
   },
 
-  /**
-   * Tìm coupon của người dùng trong transaction
-   * @param tx Transaction
-   * @param userId - ID người dùng
-   * @param couponId - ID coupon
-   * @returns User coupon đã tìm thấy trong transaction
-   */
-  findUserCouponTx(
-    tx: Prisma.TransactionClient,
-    userId: string,
-    couponId: string,
-  ) {
-    return tx.userCoupon.findUnique({
-      where: { userId_couponId: { userId, couponId } },
-    });
+  findUserCouponTx(client: PoolClient, userId: string, couponId: string) {
+    return selectOne<UserCouponEntity>("CouponMapper", "findUserCoupon", { userId, couponId }, client);
   },
 
-  /**
-   * Tạo coupon của người dùng
-   * @param userId - ID người dùng
-   * @param couponId - ID coupon
-   * @returns User coupon đã tạo
-   */
-  createUserCoupon(userId: string, couponId: string) {
-    return prisma.userCoupon.create({
-      data: { userId, couponId },
-      include: { coupon: true },
-    });
+  async createUserCoupon(userId: string, couponId: string) {
+    const userCoupon = await selectOne<UserCouponEntity>("CouponMapper", "createUserCoupon", { userId, couponId });
+    if (!userCoupon) throw new Error("Failed to create user coupon");
+    const coupon = await selectOne<CouponEntity>("CouponMapper", "findById", { id: couponId });
+    return { ...userCoupon, coupon };
   },
 
-  /**
-   * Lấy danh sách coupon của người dùng
-   * @param userId - ID người dùng
-   * @param skip - Số lượng bỏ qua
-   * @param limit - Số lượng lấy
-   * @returns Danh sách user coupon
-   */
-  listUserCoupons(userId: string, skip: number, limit: number) {
-    return Promise.all([
-      prisma.userCoupon.findMany({
-        where: { userId },
-        skip,
-        take: limit,
-        include: { coupon: true },
-        orderBy: { collectedAt: "desc" },
-      }),
-      prisma.userCoupon.count({ where: { userId } }),
+  async listUserCoupons(userId: string, skip: number, limit: number): Promise<[UserCouponWithCoupon[], number]> {
+    const [data, countRow] = await Promise.all([
+      selectList<UserCouponWithCoupon>("CouponMapper", "listUserCoupons", { userId, limit, offset: skip }),
+      selectOne<{ count: string }>("CouponMapper", "countUserCoupons", { userId }),
     ]);
+    return [data, parseInt(countRow?.count ?? "0", 10)];
   },
 };

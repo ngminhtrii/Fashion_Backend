@@ -1,4 +1,4 @@
-/** Mirror of Prisma `ArticleStatus` — use instead of `@prisma/client` import. */
+/** Article status values used by blog module. */
 export const ArticleStatus = {
   draft: 'draft',
   published: 'published',
@@ -7,7 +7,7 @@ export const ArticleStatus = {
 
 export type ArticleStatus = (typeof ArticleStatus)[keyof typeof ArticleStatus];
 
-/** Mirror of Prisma `BlogContentType`. */
+/** Blog content type values used by blog module. */
 export const BlogContentType = {
   seo_article: 'seo_article',
   fashion_blog: 'fashion_blog',

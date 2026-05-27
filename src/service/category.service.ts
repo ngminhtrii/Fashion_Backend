@@ -60,7 +60,7 @@ export const categoryService = {
     const category = await categoryRepository.findActiveById(id);
     if (!category) throw new AppError(ErrorMessages.CATEGORY_NOT_FOUND, 404);
     return {
-      data: toCategoryDto(category),
+      data: toCategoryDto(category!),
       message: "Đã lấy danh mục thành công",
     };
   },
@@ -74,7 +74,7 @@ export const categoryService = {
     const category = await categoryRepository.findActiveBySlug(slug);
     if (!category) throw new AppError(ErrorMessages.CATEGORY_NOT_FOUND, 404);
     return {
-      data: toCategoryDto(category),
+      data: toCategoryDto(category!),
       message: "Đã lấy danh mục thành công",
     };
   },
@@ -93,7 +93,7 @@ export const categoryService = {
       type: data.type.trim(),
     });
     return {
-      data: toCategoryDto(category),
+      data: toCategoryDto(category!),
       message: "Đã tạo danh mục thành công",
       statusCode: 201,
     };
@@ -123,7 +123,7 @@ export const categoryService = {
       }),
     });
     return {
-      data: toCategoryDto(category),
+      data: toCategoryDto(category!),
       message: "Đã cập nhật danh mục thành công",
     };
   },
@@ -151,7 +151,7 @@ export const categoryService = {
     if (!existing) throw new AppError(ErrorMessages.CATEGORY_NOT_FOUND_TRASH, 404);
     const category = await categoryRepository.restore(id);
     return {
-      data: toCategoryDto(category),
+      data: toCategoryDto(category!),
       message: "Đã khôi phục danh mục thành công",
     };
   },
@@ -168,7 +168,7 @@ export const categoryService = {
     if (!existing) throw new AppError(ErrorMessages.CATEGORY_NOT_FOUND, 404);
     const category = await categoryRepository.update(id, { isActive });
     return {
-      data: toCategoryDto(category),
+      data: toCategoryDto(category!),
       message: `Danh mục ${isActive ? "đã bật" : "đã tắt"}`,
     };
   },

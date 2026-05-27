@@ -1,11 +1,10 @@
-import type { Prisma } from "@prisma/client";
 import { AppError } from "../exceptions/app-error";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
 import { reviewRepository } from "../repository/review.repository";
 
-const buildAdminListWhere = (isActive?: string): Prisma.ReviewWhereInput => {
-  const where: Prisma.ReviewWhereInput = { deletedAt: null };
+const buildAdminListWhere = (isActive?: string): { deletedAt: null; isActive?: boolean } => {
+  const where: { deletedAt: null; isActive?: boolean } = { deletedAt: null };
   if (isActive !== undefined) {
     where.isActive = isActive === "true";
   }

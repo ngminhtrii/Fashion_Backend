@@ -1,165 +1,135 @@
-import prisma from "../config/database";
-import {
-  DASHBOARD_ACTIVE_ORDER_FILTER,
-  DASHBOARD_REVENUE_ORDER_FILTER,
-  DASHBOARD_USER_FILTER,
-} from "../common/constants/dashboard.constants";
+import { pool } from "../config/database";
+import { selectOne } from "../config/sql-mapper";
 
 export const dashboardRepository = {
-  /**
-   * Đếm số lượng sản phẩm
-   * @returns Số lượng sản phẩm
-   */
   countProducts() {
-    return prisma.product.count({ where: { deletedAt: null } });
+    return selectOne<{ count: string }>("DashboardMapper", "countProducts", {})
+      .then((r) => Number(r?.count ?? 0));
   },
 
-  /**
-   * Đếm số lượng người dùng
-   * @returns Số lượng người dùng
-   */
   countUsers() {
-    return prisma.user.count({ where: DASHBOARD_USER_FILTER });
+    return selectOne<{ count: string }>("DashboardMapper", "countUsers", {})
+      .then((r) => Number(r?.count ?? 0));
   },
 
-  /**
-   * Đếm số lượng đơn hàng hoạt động
-   * @returns Số lượng đơn hàng hoạt động
-   */
   countActiveOrders() {
-    return prisma.order.count({ where: DASHBOARD_ACTIVE_ORDER_FILTER });
+    return selectOne<{ count: string }>("DashboardMapper", "countActiveOrders", {})
+      .then((r) => Number(r?.count ?? 0));
   },
 
-  /**
-   * Tính tổng doanh thu
-   * @returns Tổng doanh thu
-   */
   aggregateRevenue() {
-    return prisma.order.aggregate({
-      where: DASHBOARD_REVENUE_ORDER_FILTER,
-      _sum: { totalAfterDiscountAndShipping: true },
-    });
+    return selectOne<{ sum: string }>("DashboardMapper", "aggregateRevenue", {})
+      .then((r) => ({ _sum: { totalAfterDiscountAndShipping: Number(r?.sum ?? 0) } }));
   },
 
-  /**
-   * Tính tổng chi phí đơn hàng hoàn thành
-   * @returns Tổng chi phí đơn hàng hoàn thành
-   */
   aggregateCompletedOrderCost() {
-    return prisma.$queryRaw<{ total: bigint }[]>`
-      SELECT COALESCE(SUM(oi.quantity * v.cost_price), 0) AS total
-      FROM "order_item" oi
-      JOIN "variant" v ON oi.variant_id = v.variant_id
-      JOIN "order" o ON oi.order_id = o.order_id
-      WHERE o.status = 'completed'
-    `;
+    return pool.query<{ total: string }>(
+      `SELECT COALESCE(SUM(oi.quantity * v.cost_price), 0) AS total
+       FROM order_item oi
+       JOIN variant v ON oi.variant_id = v.variant_id
+       JOIN "order" o ON oi.order_id = o.order_id
+       WHERE o.status = 'completed'`,
+    ).then((r) => [{ total: BigInt(Math.round(Number(r.rows[0]?.total ?? 0))) }]);
   },
 
-  /**
-   * Lấy dữ liệu doanh thu hàng ngày
-   * @param start Ngày bắt đầu
-   * @param end Ngày kết thúc
-   * @returns Danh sách dữ liệu doanh thu hàng ngày
-   */
   fetchDailyRevenueRows(start: Date, end: Date) {
-    return prisma.$queryRaw<
-      {
-        report_date: Date;
-        revenue: bigint;
-        cost: bigint;
-        order_count: bigint;
-      }[]
-    >`
-      SELECT
+    return pool.query<{
+      report_date: Date;
+      revenue: string;
+      cost: string;
+      order_count: string;
+    }>(
+      `SELECT
         d.report_date,
         d.revenue,
         COALESCE(c.cost, 0) AS cost,
         d.order_count
-      FROM (
-        SELECT
-          DATE(created_at) AS report_date,
-          COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
-          COUNT(*)::bigint AS order_count
-        FROM "order"
-        WHERE status = 'completed'
-          AND created_at >= ${start}
-          AND created_at <= ${end}
-        GROUP BY DATE(created_at)
-      ) d
-      LEFT JOIN (
-        SELECT
-          DATE(o.created_at) AS report_date,
-          COALESCE(SUM(oi.quantity * v.cost_price), 0) AS cost
-        FROM "order_item" oi
-        JOIN "variant" v ON oi.variant_id = v.variant_id
-        JOIN "order" o ON oi.order_id = o.order_id
-        WHERE o.status = 'completed'
-          AND o.created_at >= ${start}
-          AND o.created_at <= ${end}
-        GROUP BY DATE(o.created_at)
-      ) c ON d.report_date = c.report_date
-      ORDER BY d.report_date ASC
-    `;
+       FROM (
+         SELECT
+           DATE(created_at) AS report_date,
+           COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
+           COUNT(*)::bigint AS order_count
+         FROM "order"
+         WHERE status = 'completed'
+           AND created_at >= $1
+           AND created_at <= $2
+         GROUP BY DATE(created_at)
+       ) d
+       LEFT JOIN (
+         SELECT
+           DATE(o.created_at) AS report_date,
+           COALESCE(SUM(oi.quantity * v.cost_price), 0) AS cost
+         FROM order_item oi
+         JOIN variant v ON oi.variant_id = v.variant_id
+         JOIN "order" o ON oi.order_id = o.order_id
+         WHERE o.status = 'completed'
+           AND o.created_at >= $1
+           AND o.created_at <= $2
+         GROUP BY DATE(o.created_at)
+       ) c ON d.report_date = c.report_date
+       ORDER BY d.report_date ASC`,
+      [start, end],
+    ).then((r) => r.rows.map((row) => ({
+      report_date: row.report_date,
+      revenue: BigInt(Math.round(Number(row.revenue))),
+      cost: BigInt(Math.round(Number(row.cost))),
+      order_count: BigInt(Number(row.order_count)),
+    })));
   },
 
-  /**
-   * Lấy dữ liệu doanh thu hàng tháng
-   * @param year Năm
-   * @returns Danh sách dữ liệu doanh thu hàng tháng
-   */
   fetchMonthlyRevenueRows(year: number) {
-    return prisma.$queryRaw<
-      { month: number; revenue: bigint; cost: bigint; order_count: bigint }[]
-    >`
-      SELECT
+    return pool.query<{
+      month: number;
+      revenue: string;
+      cost: string;
+      order_count: string;
+    }>(
+      `SELECT
         m.month,
         m.revenue,
         COALESCE(c.cost, 0) AS cost,
         m.order_count
-      FROM (
-        SELECT
-          EXTRACT(MONTH FROM created_at)::int AS month,
-          COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
-          COUNT(*)::bigint AS order_count
-        FROM "order"
-        WHERE status = 'completed'
-          AND EXTRACT(YEAR FROM created_at) = ${year}
-        GROUP BY EXTRACT(MONTH FROM created_at)
-      ) m
-      LEFT JOIN (
-        SELECT
-          EXTRACT(MONTH FROM o.created_at)::int AS month,
-          COALESCE(SUM(oi.quantity * v.cost_price), 0) AS cost
-        FROM "order_item" oi
-        JOIN "variant" v ON oi.variant_id = v.variant_id
-        JOIN "order" o ON oi.order_id = o.order_id
-        WHERE o.status = 'completed'
-          AND EXTRACT(YEAR FROM o.created_at) = ${year}
-        GROUP BY EXTRACT(MONTH FROM o.created_at)
-      ) c ON m.month = c.month
-      ORDER BY m.month ASC
-    `;
+       FROM (
+         SELECT
+           EXTRACT(MONTH FROM created_at)::int AS month,
+           COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
+           COUNT(*)::bigint AS order_count
+         FROM "order"
+         WHERE status = 'completed'
+           AND EXTRACT(YEAR FROM created_at) = $1
+         GROUP BY EXTRACT(MONTH FROM created_at)
+       ) m
+       LEFT JOIN (
+         SELECT
+           EXTRACT(MONTH FROM o.created_at)::int AS month,
+           COALESCE(SUM(oi.quantity * v.cost_price), 0) AS cost
+         FROM order_item oi
+         JOIN variant v ON oi.variant_id = v.variant_id
+         JOIN "order" o ON oi.order_id = o.order_id
+         WHERE o.status = 'completed'
+           AND EXTRACT(YEAR FROM o.created_at) = $1
+         GROUP BY EXTRACT(MONTH FROM o.created_at)
+       ) c ON m.month = c.month
+       ORDER BY m.month ASC`,
+      [year],
+    ).then((r) => r.rows.map((row) => ({
+      month: row.month,
+      revenue: BigInt(Math.round(Number(row.revenue))),
+      cost: BigInt(Math.round(Number(row.cost))),
+      order_count: BigInt(Number(row.order_count)),
+    })));
   },
 
-  /**
-   * Lấy dữ liệu sản phẩm bán chạy nhất
-   * @param start Ngày bắt đầu
-   * @param end Ngày kết thúc
-   * @param limit Số lượng lấy
-   * @returns Danh sách dữ liệu sản phẩm bán chạy nhất
-   */
   fetchTopSellingProductRows(start: Date, end: Date, limit: number) {
-    return prisma.$queryRaw<
-      {
-        productId: string;
-        productName: string;
-        totalQty: bigint;
-        totalRevenue: bigint;
-        totalCost: bigint;
-        productImageUrl: string | null;
-      }[]
-    >`
-      SELECT
+    return pool.query<{
+      productId: string;
+      productName: string;
+      totalQty: string;
+      totalRevenue: string;
+      totalCost: string;
+      productImageUrl: string | null;
+    }>(
+      `SELECT
         p.product_id AS "productId",
         p.name AS "productName",
         SUM(oi.quantity) AS "totalQty",
@@ -167,21 +137,29 @@ export const dashboardRepository = {
         SUM(oi.quantity * v.cost_price) AS "totalCost",
         (
           SELECT pi.url
-          FROM "product_image" pi
+          FROM product_image pi
           WHERE pi.product_id = p.product_id
           ORDER BY pi.is_main DESC, pi.display_order ASC
           LIMIT 1
         ) AS "productImageUrl"
-      FROM "order_item" oi
-      JOIN "variant" v ON oi.variant_id = v.variant_id
-      JOIN "product" p ON v.product_id = p.product_id
-      JOIN "order" o ON oi.order_id = o.order_id
-      WHERE o.status = 'completed'
-        AND o.created_at >= ${start}
-        AND o.created_at <= ${end}
-      GROUP BY p.product_id, p.name
-      ORDER BY "totalQty" DESC
-      LIMIT ${limit}
-    `;
+       FROM order_item oi
+       JOIN variant v ON oi.variant_id = v.variant_id
+       JOIN product p ON v.product_id = p.product_id
+       JOIN "order" o ON oi.order_id = o.order_id
+       WHERE o.status = 'completed'
+         AND o.created_at >= $1
+         AND o.created_at <= $2
+       GROUP BY p.product_id, p.name
+       ORDER BY "totalQty" DESC
+       LIMIT $3`,
+      [start, end, limit],
+    ).then((r) => r.rows.map((row) => ({
+      productId: row.productId,
+      productName: row.productName,
+      totalQty: BigInt(Number(row.totalQty)),
+      totalRevenue: BigInt(Math.round(Number(row.totalRevenue))),
+      totalCost: BigInt(Math.round(Number(row.totalCost))),
+      productImageUrl: row.productImageUrl,
+    })));
   },
 };

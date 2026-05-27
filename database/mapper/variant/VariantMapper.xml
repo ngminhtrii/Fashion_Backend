@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="VariantMapper">
+
+  <sql id="variantCols">
+    v.variant_id AS "id", v.product_id AS "productId", v.color_id AS "colorId",
+    v.price, v.cost_price AS "costPrice", v.percent_discount AS "percentDiscount",
+    v.is_active AS "isActive", v.deleted_at AS "deletedAt", v.deleted_by_id AS "deletedById",
+    v.created_at AS "createdAt", v.updated_at AS "updatedAt"
+  </sql>
+
+  <select id="findActiveById">
+    SELECT <include refid="variantCols"/>
+    FROM variant v
+    WHERE v.variant_id = #{id} AND v.deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findActiveByIdPlain">
+    SELECT variant_id AS "id", product_id AS "productId", color_id AS "colorId",
+           price, cost_price AS "costPrice", percent_discount AS "percentDiscount",
+           is_active AS "isActive", deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM variant
+    WHERE variant_id = #{id} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findTrashedById">
+    SELECT <include refid="variantCols"/>
+    FROM variant v
+    WHERE v.variant_id = #{id} AND v.deleted_at IS NOT NULL
+    LIMIT 1
+  </select>
+
+  <select id="findByProductId">
+    SELECT <include refid="variantCols"/>
+    FROM variant v
+    WHERE v.product_id = #{productId} AND v.deleted_at IS NULL
+    ORDER BY v.created_at ASC
+  </select>
+
+  <select id="listActive">
+    SELECT <include refid="variantCols"/>
+    FROM variant v
+    WHERE v.deleted_at IS NULL
+    ORDER BY v.created_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countActive">
+    SELECT COUNT(*) FROM variant WHERE deleted_at IS NULL
+  </select>
+
+  <select id="listDeleted">
+    SELECT <include refid="variantCols"/>
+    FROM variant v
+    WHERE v.deleted_at IS NOT NULL
+    ORDER BY v.deleted_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countDeleted">
+    SELECT COUNT(*) FROM variant WHERE deleted_at IS NOT NULL
+  </select>
+
+  <insert id="create">
+    INSERT INTO variant (product_id, color_id, price, cost_price, percent_discount, is_active, updated_at)
+    VALUES (#{productId}, #{colorId}, #{price}, #{costPrice}, #{percentDiscount}, #{isActive}, NOW())
+    RETURNING variant_id AS "id", product_id AS "productId", color_id AS "colorId",
+              price, cost_price AS "costPrice", percent_discount AS "percentDiscount",
+              is_active AS "isActive", deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+              created_at AS "createdAt", updated_at AS "updatedAt"
+  </insert>
+
+  <update id="update">
+    UPDATE variant
+    SET updated_at = NOW()
+      <if test="colorId != null">, color_id = #{colorId}</if>
+      <if test="price != null">, price = #{price}</if>
+      <if test="costPrice != null">, cost_price = #{costPrice}</if>
+      <if test="percentDiscount != null">, percent_discount = #{percentDiscount}</if>
+      <if test="isActive != null">, is_active = #{isActive}</if>
+    WHERE variant_id = #{id}
+    RETURNING variant_id AS "id", product_id AS "productId", color_id AS "colorId",
+              price, cost_price AS "costPrice", percent_discount AS "percentDiscount",
+              is_active AS "isActive", deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+              created_at AS "createdAt", updated_at AS "updatedAt"
+  </update>
+
+  <update id="updateStatus">
+    UPDATE variant SET is_active = #{isActive}, updated_at = NOW() WHERE variant_id = #{id}
+  </update>
+
+  <update id="softDelete">
+    UPDATE variant
+    SET deleted_at = NOW(), deleted_by_id = #{deletedById}, updated_at = NOW()
+    WHERE variant_id = #{id}
+  </update>
+
+  <update id="restore">
+    UPDATE variant
+    SET deleted_at = NULL, deleted_by_id = NULL, updated_at = NOW()
+    WHERE variant_id = #{id}
+  </update>
+
+  <!-- Variant images -->
+  <select id="listImages">
+    SELECT variant_image_id AS "id", variant_id AS "variantId",
+           url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"
+    FROM variant_image
+    WHERE variant_id = #{variantId}
+    ORDER BY display_order ASC
+  </select>
+
+  <select id="findImage">
+    SELECT variant_image_id AS "id", variant_id AS "variantId",
+           url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"
+    FROM variant_image
+    WHERE variant_image_id = #{imageId} AND variant_id = #{variantId}
+    LIMIT 1
+  </select>
+
+  <select id="findFirstImage">
+    SELECT variant_image_id AS "id", variant_id AS "variantId",
+           url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"
+    FROM variant_image
+    WHERE variant_id = #{variantId}
+    ORDER BY display_order ASC
+    LIMIT 1
+  </select>
+
+  <select id="findMainImage">
+    SELECT variant_image_id AS "id", variant_id AS "variantId",
+           url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"
+    FROM variant_image
+    WHERE variant_id = #{variantId} AND is_main = true
+    LIMIT 1
+  </select>
+
+  <select id="findMaxImageDisplayOrder">
+    SELECT variant_image_id AS "id", variant_id AS "variantId",
+           url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"
+    FROM variant_image
+    WHERE variant_id = #{variantId}
+    ORDER BY display_order DESC
+    LIMIT 1
+  </select>
+
+  <delete id="deleteImage">
+    DELETE FROM variant_image WHERE variant_image_id = #{imageId}
+  </delete>
+
+  <update id="setImageMain">
+    UPDATE variant_image SET is_main = true WHERE variant_image_id = #{imageId}
+  </update>
+
+  <update id="clearMainImages">
+    UPDATE variant_image SET is_main = false
+    WHERE variant_id = #{variantId} AND is_main = true
+  </update>
+
+  <!-- Variant sizes -->
+  <select id="findVariantSizes">
+    SELECT vs.variant_size_id AS "id", vs.variant_id AS "variantId", vs.size_id AS "sizeId",
+           vs.quantity, vs.sku, vs.is_size_available AS "isSizeAvailable",
+           s.value AS "sizeValue", s.description AS "sizeDescription", s.type AS "sizeType"
+    FROM variant_size vs
+    JOIN size s ON vs.size_id = s.size_id
+    WHERE vs.variant_id = #{variantId}
+    ORDER BY s.value ASC
+  </select>
+
+  <select id="findVariantSize">
+    SELECT variant_size_id AS "id", variant_id AS "variantId", size_id AS "sizeId",
+           quantity, sku, is_size_available AS "isSizeAvailable"
+    FROM variant_size
+    WHERE variant_id = #{variantId} AND size_id = #{sizeId}
+    LIMIT 1
+  </select>
+
+  <delete id="deleteVariantSizes">
+    DELETE FROM variant_size WHERE variant_id = #{variantId}
+  </delete>
+
+  <update id="incrementVariantSize">
+    UPDATE variant_size
+    SET quantity = quantity + #{quantity}
+    WHERE variant_id = #{variantId} AND size_id = #{sizeId}
+  </update>
+
+  <update id="decrementVariantSize">
+    UPDATE variant_size
+    SET quantity = quantity - #{quantity}
+    WHERE variant_id = #{variantId} AND size_id = #{sizeId}
+  </update>
+
+  <!-- Batch queries for multiple products/variants -->
+  <select id="findByProductIds">
+    SELECT <include refid="variantCols"/>
+    FROM variant v
+    WHERE v.product_id = ANY(#{productIds}::text[]) AND v.deleted_at IS NULL
+    ORDER BY v.created_at ASC
+  </select>
+
+  <select id="findImagesByVariantIds">
+    SELECT variant_image_id AS "id", variant_id AS "variantId",
+           url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"
+    FROM variant_image
+    WHERE variant_id = ANY(#{variantIds}::text[])
+    ORDER BY variant_id, display_order ASC
+  </select>
+
+  <select id="findSizesByVariantIds">
+    SELECT vs.variant_size_id AS "id", vs.variant_id AS "variantId", vs.size_id AS "sizeId",
+           vs.quantity, vs.sku, vs.is_size_available AS "isSizeAvailable",
+           s.value AS "sizeValue", s.description AS "sizeDescription", s.type AS "sizeType"
+    FROM variant_size vs
+    JOIN size s ON vs.size_id = s.size_id
+    WHERE vs.variant_id = ANY(#{variantIds}::text[])
+    ORDER BY s.value ASC
+  </select>
+
+  <insert id="createVariantSize">
+    INSERT INTO variant_size (variant_id, size_id, quantity, sku, is_size_available)
+    VALUES (#{variantId}, #{sizeId}, #{quantity}, #{sku}, #{isSizeAvailable})
+  </insert>
+
+  <!-- Color/Product lookups -->
+  <select id="findActiveColor">
+    SELECT color_id AS "id", name, code, colors, type,
+           deleted_at AS "deletedAt"
+    FROM color
+    WHERE color_id = #{id} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findActiveProduct">
+    SELECT product_id AS "id", name, slug, deleted_at AS "deletedAt"
+    FROM product
+    WHERE product_id = #{id} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+</mapper>

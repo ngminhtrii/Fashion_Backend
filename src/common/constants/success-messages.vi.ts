@@ -2,6 +2,7 @@
  * Thông báo thành công API
  */
 export const SuccessMessages = {
+  LIST_RETRIEVED: "Lấy danh sách thành công",
   LIST_RETRIEVED_SUCCESSFULLY: "Lấy danh sách thành công",
   REVIEW_RETRIEVED_SUCCESSFULLY: "Lấy thông tin đánh giá thành công",
   SIZE_CREATED_SUCCESSFULLY: "Tạo kích thước thành công",

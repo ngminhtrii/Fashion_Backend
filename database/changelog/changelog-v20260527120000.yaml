@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: fashion.backend
+      changes:
+        - tagDatabase:
+            tag: v1.0
+        - sqlFile:
+            path: sql/create_table_20260527120000.sql
+            relativeToChangelogFile: true
+            splitStatements: true

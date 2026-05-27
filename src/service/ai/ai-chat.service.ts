@@ -1,4 +1,4 @@
-import { ChatMessageRole, Prisma } from "@prisma/client";
+import { CHAT_MESSAGE_ROLE } from "../../common/constants/chat.constants";
 import { v4 as uuidv4 } from "uuid";
 import { aiRepository } from "../../repository/ai.repository";
 import { AI_STORE_FAQ } from "../../common/constants/ai-faq";
@@ -78,7 +78,7 @@ export const aiChatService = {
     });
     await aiRepository.createChatMessage({
       sessionId: session.id,
-      role: ChatMessageRole.system,
+      role: CHAT_MESSAGE_ROLE.SYSTEM,
       content: "Fashion store assistant session started.",
     });
     return { sessionId: session.id, guestId: resolvedGuestId };
@@ -101,7 +101,7 @@ export const aiChatService = {
 
     await aiRepository.createChatMessage({
       sessionId: session.id,
-      role: ChatMessageRole.user,
+      role: CHAT_MESSAGE_ROLE.USER,
       content: message,
     });
 
@@ -111,7 +111,7 @@ export const aiChatService = {
     );
     const historyText = history
       .reverse()
-      .filter((m) => m.role !== ChatMessageRole.system)
+      .filter((m) => m.role !== CHAT_MESSAGE_ROLE.SYSTEM)
       .map((m) => `${m.role}: ${m.content}`)
       .join("\n");
 
@@ -129,14 +129,14 @@ export const aiChatService = {
 
     await aiRepository.createChatMessage({
       sessionId: session.id,
-      role: ChatMessageRole.assistant,
+      role: CHAT_MESSAGE_ROLE.ASSISTANT,
       content: reply.text,
       metadata: {
         intent: intent.intent,
         intentSource,
         search: toolContext.searchMeta,
         ...toolContext.metadata,
-      } as Prisma.InputJsonValue,
+      },
     });
     await aiRepository.touchChatSession(session.id);
 
@@ -159,7 +159,7 @@ export const aiChatService = {
       sessionId: session.id,
       messages: messages
         .reverse()
-        .filter((m) => m.role !== ChatMessageRole.system)
+        .filter((m) => m.role !== CHAT_MESSAGE_ROLE.SYSTEM)
         .map((m) => ({
           id: m.id,
           role: m.role,

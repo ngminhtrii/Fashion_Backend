@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="ReviewMapper">
+
+  <sql id="reviewCols">
+    r.review_id AS "id", r.user_id AS "userId", r.product_id AS "productId",
+    r.order_item_id AS "orderItemId", r.rating, r.content,
+    r.number_of_likes AS "numberOfLikes", r.is_active AS "isActive",
+    r.deleted_at AS "deletedAt", r.deleted_by_id AS "deletedById",
+    r.created_at AS "createdAt", r.updated_at AS "updatedAt"
+  </sql>
+
+  <select id="findActiveById">
+    SELECT <include refid="reviewCols"/>
+    FROM review r
+    WHERE r.review_id = #{id} AND r.deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findDetailById">
+    SELECT <include refid="reviewCols"/>,
+           u.name AS "userName", u.email AS "userEmail", u.avatar_url AS "userAvatarUrl",
+           p.product_id AS "productId2", p.name AS "productName", p.slug AS "productSlug",
+           oi.product_name AS "orderItemProductName", oi.image AS "orderItemImage"
+    FROM review r
+    LEFT JOIN "user" u ON r.user_id = u.user_id
+    LEFT JOIN product p ON r.product_id = p.product_id
+    LEFT JOIN order_item oi ON r.order_item_id = oi.order_item_id
+    WHERE r.review_id = #{id} AND r.deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="listAdmin">
+    SELECT <include refid="reviewCols"/>,
+           u.name AS "userName", u.email AS "userEmail", u.avatar_url AS "userAvatarUrl",
+           p.product_id AS "prodId", p.name AS "productName", p.slug AS "productSlug",
+           oi.product_name AS "orderItemProductName", oi.image AS "orderItemImage"
+    FROM review r
+    LEFT JOIN "user" u ON r.user_id = u.user_id
+    LEFT JOIN product p ON r.product_id = p.product_id
+    LEFT JOIN order_item oi ON r.order_item_id = oi.order_item_id
+    WHERE 1=1
+      <if test="productId != null"> AND r.product_id = #{productId}</if>
+      <if test="userId != null"> AND r.user_id = #{userId}</if>
+      <if test="isActive != null"> AND r.is_active = #{isActive}</if>
+      <if test="deletedAtNull == true"> AND r.deleted_at IS NULL</if>
+    ORDER BY r.created_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countAdmin">
+    SELECT COUNT(*) FROM review r
+    WHERE 1=1
+      <if test="productId != null"> AND r.product_id = #{productId}</if>
+      <if test="userId != null"> AND r.user_id = #{userId}</if>
+      <if test="isActive != null"> AND r.is_active = #{isActive}</if>
+      <if test="deletedAtNull == true"> AND r.deleted_at IS NULL</if>
+  </select>
+
+  <update id="updateStatus">
+    UPDATE review SET is_active = #{isActive}, updated_at = NOW()
+    WHERE review_id = #{id}
+  </update>
+
+  <insert id="create">
+    INSERT INTO review (user_id, product_id, order_item_id, rating, content, updated_at)
+    VALUES (#{userId}, #{productId}, #{orderItemId}, #{rating}, #{content}, NOW())
+    RETURNING review_id AS "id", user_id AS "userId", product_id AS "productId",
+              order_item_id AS "orderItemId", rating, content,
+              number_of_likes AS "numberOfLikes", is_active AS "isActive",
+              deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+              created_at AS "createdAt", updated_at AS "updatedAt"
+  </insert>
+
+  <update id="update">
+    UPDATE review
+    SET updated_at = NOW()
+      <if test="rating != null">, rating = #{rating}</if>
+      <if test="content != null">, content = #{content}</if>
+      <if test="isActive != null">, is_active = #{isActive}</if>
+    WHERE review_id = #{id}
+    RETURNING review_id AS "id", user_id AS "userId", product_id AS "productId",
+              order_item_id AS "orderItemId", rating, content,
+              number_of_likes AS "numberOfLikes", is_active AS "isActive",
+              deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+              created_at AS "createdAt", updated_at AS "updatedAt"
+  </update>
+
+  <update id="softDelete">
+    UPDATE review
+    SET deleted_at = NOW(), deleted_by_id = #{deletedById}, updated_at = NOW()
+    WHERE review_id = #{id}
+  </update>
+
+</mapper>

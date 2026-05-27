@@ -1,600 +1,545 @@
-import type { OrderStatus, Prisma } from "@prisma/client";
-import prisma from "../config/database";
+import type { PoolClient } from "pg";
+import { pool } from "../config/database";
+import { selectOne, selectList, execute, withTransaction } from "../config/sql-mapper";
+import type {
+  OrderEntity,
+  OrderItemEntity,
+  OrderStatusHistoryEntity,
+  OrderPaymentHistoryEntity,
+  PaymentTransactionEntity,
+  CancelRequestEntity,
+  AddressEntity,
+  VariantSizeEntity,
+} from "../types/entities";
+import type { OrderStatus } from "../common/constants/domain-values";
 
-export const orderListItemsInclude = {
-  take: 3,
-  include: {
-    variant: {
-      select: {
-        id: true,
-        color: { select: { id: true, name: true, code: true, type: true } },
-        product: { select: { id: true, name: true, slug: true } },
-      },
-    },
-    size: { select: { id: true, value: true, description: true } },
-  },
+const NS = "OrderMapper";
+
+export type OrderListFilter = {
+  id?: string;
+  userId?: string;
+  status?: string;
+  paymentStatus?: string;
+  shippingStatus?: string;
+  code?: string;
 };
 
+export type OrderWithItems = OrderEntity & {
+  items: (OrderItemEntity & { variant?: unknown; size?: unknown; review?: unknown })[];
+  user?: { id: string; name: string; email: string; phone?: string | null } | null;
+  statusHistory?: OrderStatusHistoryEntity[];
+  paymentHistory?: OrderPaymentHistoryEntity[];
+  paymentTransactions?: PaymentTransactionEntity[];
+  cancelRequest?: CancelRequestEntity | null;
+};
+
+async function assembleOrderFull(order: OrderEntity, isAdmin: boolean): Promise<OrderWithItems> {
+  const [items, statusHistory, paymentHistory, paymentTransactions, cancelRequest, user] = await Promise.all([
+    pool.query<OrderItemEntity>(
+      `SELECT order_item_id AS "id", order_id AS "orderId", variant_id AS "variantId",
+              size_id AS "sizeId", product_name AS "productName", quantity, price, image
+       FROM order_item WHERE order_id = $1`,
+      [order.id]
+    ).then(async (r) => {
+      const rawItems = r.rows;
+      if (!rawItems.length) return rawItems as unknown[];
+
+      const variantIds = rawItems.map((i) => i.variantId);
+      const sizeIds = rawItems.map((i) => i.sizeId);
+      const [variants, sizes, reviews] = await Promise.all([
+        pool.query(
+          `SELECT v.variant_id AS "id", c.color_id AS "colorId", c.name AS "colorName", c.code AS "colorCode", c.type AS "colorType",
+                  p.product_id AS "productId", p.name AS "productName2", p.slug AS "productSlug"
+           FROM variant v
+           JOIN color c ON v.color_id = c.color_id
+           JOIN product p ON v.product_id = p.product_id
+           WHERE v.variant_id = ANY($1)`,
+          [variantIds]
+        ).then((r2) => r2.rows),
+        pool.query(
+          `SELECT size_id AS "id", value, description FROM size WHERE size_id = ANY($1)`,
+          [sizeIds]
+        ).then((r2) => r2.rows),
+        pool.query(
+          `SELECT order_item_id AS "orderItemId", review_id AS "id", rating
+           FROM review WHERE order_item_id = ANY($1) AND deleted_at IS NULL`,
+          [rawItems.map((i) => i.id)]
+        ).then((r2) => r2.rows),
+      ]);
+      type VRow = { id: string; colorId: string; colorName: string; colorCode: string; colorType: string; productId: string; productName2: string; productSlug: string };
+      const varMap = new Map((variants as VRow[]).map((v) => [v.id, v]));
+      const sizeMap = new Map(sizes.map((s: { id: string }) => [s.id, s]));
+      const reviewMap = new Map(reviews.map((rev: { orderItemId: string }) => [rev.orderItemId, rev]));
+      return rawItems.map((item) => ({
+        ...item,
+        variant: varMap.get(item.variantId) ? {
+          id: item.variantId,
+          color: { id: varMap.get(item.variantId)!.colorId, name: varMap.get(item.variantId)!.colorName, code: varMap.get(item.variantId)!.colorCode, type: varMap.get(item.variantId)!.colorType },
+          product: { id: varMap.get(item.variantId)!.productId, name: varMap.get(item.variantId)!.productName2, slug: varMap.get(item.variantId)!.productSlug },
+        } : null,
+        size: sizeMap.get(item.sizeId) ?? null,
+        review: reviewMap.get(item.id) ?? null,
+      }));
+    }),
+    pool.query<OrderStatusHistoryEntity>(
+      `SELECT order_status_history_id AS "id", order_id AS "orderId", status, note,
+              updated_by_id AS "updatedById", updated_at AS "updatedAt"
+       FROM order_status_history WHERE order_id = $1 ORDER BY updated_at ASC`,
+      [order.id]
+    ).then((r) => r.rows),
+    pool.query<OrderPaymentHistoryEntity>(
+      `SELECT order_payment_history_id AS "id", order_id AS "orderId", status,
+              transaction_id AS "transactionId", amount, method,
+              response_data AS "responseData", updated_at AS "updatedAt"
+       FROM order_payment_history WHERE order_id = $1 ORDER BY updated_at ASC`,
+      [order.id]
+    ).then((r) => r.rows),
+    pool.query<PaymentTransactionEntity>(
+      `SELECT payment_transaction_id AS "id", order_id AS "orderId", gateway,
+              gateway_txn_ref AS "gatewayTxnRef", transaction_no AS "transactionNo",
+              amount, status, response_code AS "responseCode",
+              raw_response AS "rawResponse", created_at AS "createdAt"
+       FROM payment_transaction WHERE order_id = $1 ORDER BY created_at DESC`,
+      [order.id]
+    ).then((r) => r.rows),
+    pool.query<CancelRequestEntity>(
+      `SELECT cancel_request_id AS "id", order_id AS "orderId", user_id AS "userId",
+              reason, status, admin_response AS "adminResponse",
+              resolved_at AS "resolvedAt", created_at AS "createdAt", updated_at AS "updatedAt"
+       FROM cancel_request WHERE order_id = $1 LIMIT 1`,
+      [order.id]
+    ).then((r) => r.rows[0] ?? null),
+    isAdmin
+      ? pool.query<{ id: string; name: string; email: string; phone?: string }>(
+          `SELECT user_id AS "id", name, email, phone FROM "user" WHERE user_id = $1 LIMIT 1`,
+          [order.userId]
+        ).then((r) => r.rows[0] ?? null)
+      : Promise.resolve(null),
+  ]);
+
+  return {
+    ...order,
+    items: items as (OrderItemEntity & { variant?: unknown; size?: unknown; review?: unknown })[],
+    statusHistory,
+    paymentHistory,
+    paymentTransactions,
+    cancelRequest,
+    user,
+  };
+}
+
 export const orderRepository = {
-  /**
-   * Tìm kiếm các đơn hàng
-   * @param where - Điều kiện
-   * @param skip - Số lượng
-   * @param limit - Số lượng
-   * @param isAdmin - Có phải là admin không
-   * @returns Danh sách đơn hàng
-   */
-  findManyOrders(
-    where: Prisma.OrderWhereInput,
-    skip: number,
-    limit: number,
-    isAdmin: boolean,
-  ) {
-    return prisma.order.findMany({
-      where,
-      skip,
-      take: limit,
-      include: {
-        items: orderListItemsInclude,
-        user: isAdmin
-          ? { select: { id: true, name: true, email: true } }
-          : false,
-      },
-      orderBy: { createdAt: "desc" },
+  findManyOrders(filter: OrderListFilter, skip: number, limit: number, isAdmin: boolean) {
+    return selectList<OrderEntity>(NS, "findMany", {
+      userId: filter.userId ?? null,
+      status: filter.status ?? null,
+      paymentStatus: filter.paymentStatus ?? null,
+      shippingStatus: filter.shippingStatus ?? null,
+      code: filter.code ?? null,
+      limit,
+      offset: skip,
+    }).then(async (orders) => {
+      if (!orders.length) return orders as OrderWithItems[];
+      const userIds = isAdmin ? [...new Set(orders.map((o) => o.userId))] : [];
+      const [orderItems, users] = await Promise.all([
+        pool.query<OrderItemEntity>(
+          `SELECT order_item_id AS "id", order_id AS "orderId", variant_id AS "variantId",
+                  size_id AS "sizeId", product_name AS "productName", quantity, price, image
+           FROM order_item WHERE order_id = ANY($1) LIMIT ${orders.length * 3}`,
+          [orders.map((o) => o.id)]
+        ).then((r) => r.rows),
+        userIds.length
+          ? pool.query<{ id: string; name: string; email: string }>(
+              `SELECT user_id AS "id", name, email FROM "user" WHERE user_id = ANY($1)`, [userIds]
+            ).then((r) => r.rows)
+          : Promise.resolve([] as { id: string; name: string; email: string }[]),
+      ]);
+      const itemsByOrder = new Map<string, OrderItemEntity[]>();
+      for (const item of orderItems) {
+        if (!itemsByOrder.has(item.orderId)) itemsByOrder.set(item.orderId, []);
+        itemsByOrder.get(item.orderId)!.push(item);
+      }
+      const userMap = new Map(users.map((u) => [u.id, u]));
+      return orders.map((o) => ({
+        ...o,
+        items: itemsByOrder.get(o.id) ?? [],
+        user: isAdmin ? (userMap.get(o.userId) ?? null) : undefined,
+      })) as OrderWithItems[];
     });
   },
 
-  /**
-   * Đếm số lượng đơn hàng
-   * @param where - Điều kiện
-   * @returns number
-   */
-  countOrders(where: Prisma.OrderWhereInput) {
-    return prisma.order.count({ where });
+  countOrders(filter: OrderListFilter) {
+    return selectOne<{ count: string }>(NS, "countMany", {
+      userId: filter.userId ?? null,
+      status: filter.status ?? null,
+      paymentStatus: filter.paymentStatus ?? null,
+      shippingStatus: filter.shippingStatus ?? null,
+      code: filter.code ?? null,
+    }).then((r) => Number(r?.count ?? 0));
   },
 
-  /**
-   * Tìm địa chỉ của người dùng
-   * @param addressId - ID địa chỉ
-   * @param userId - ID người dùng
-   * @returns Địa chỉ của người dùng
-   */
   findAddressForUser(addressId: string, userId: string) {
-    return prisma.address.findFirst({ where: { id: addressId, userId } });
+    return selectOne<AddressEntity>(NS, "findAddressForUser", { addressId, userId });
   },
 
-  /**
-   * Tìm giỏ hàng của người dùng
-   * @param userId - ID người dùng
-   * @returns Giỏ hàng của người dùng
-   */
-  findCartWithSelectedItems(userId: string) {
-    return prisma.cart.findUnique({
-      where: { userId },
-      include: {
-        items: {
-          where: { isSelected: true },
-          include: {
-            variant: {
-              include: {
-                product: { select: { name: true } },
-                images: { where: { isMain: true }, take: 1 },
-                sizes: { where: { sizeId: { not: undefined } } },
-              },
-            },
-            size: true,
-          },
-        },
-      },
+  async findCartWithSelectedItems(userId: string) {
+    const cart = await pool.query<{ id: string; userId: string }>(
+      `SELECT cart_id AS "id", user_id AS "userId" FROM cart WHERE user_id = $1`, [userId]
+    ).then((r) => r.rows[0] ?? null);
+    if (!cart) return null;
+
+    const items = await pool.query(
+      `SELECT ci.cart_item_id AS "id", ci.variant_id AS "variantId", ci.size_id AS "sizeId",
+              ci.quantity, ci.price, ci.product_name AS "productName",
+              v.product_id AS "vProductId",
+              p.name AS "productNameStr",
+              vi.url AS "variantMainImageUrl",
+              s.size_id AS "sId", s.value AS "sValue", s.type AS "sType",
+              vs.quantity AS "vsQty"
+       FROM cart_item ci
+       JOIN variant v ON ci.variant_id = v.variant_id
+       JOIN product p ON v.product_id = p.product_id
+       LEFT JOIN variant_image vi ON v.variant_id = vi.variant_id AND vi.is_main = true
+       JOIN size s ON ci.size_id = s.size_id
+       LEFT JOIN variant_size vs ON v.variant_id = vs.variant_id AND ci.size_id = vs.size_id
+       WHERE ci.cart_id = $1 AND ci.is_selected = true`,
+      [cart.id]
+    ).then((r) => r.rows);
+
+    return { ...cart, items };
+  },
+
+  findOrderFirst(where: OrderListFilter) {
+    return selectOne<OrderEntity>(NS, "findFirst", {
+      id: where.id ?? null,
+      userId: where.userId ?? null,
+      code: where.code ?? null,
     });
   },
 
-  /**
-   * Tìm đơn hàng đầu tiên
-   * @param where - Điều kiện
-   * @returns Đơn hàng đầu tiên
-   */
-  findOrderFirst(where: Prisma.OrderWhereInput) {
-    return prisma.order.findFirst({ where });
-  },
-
-  /**
-   * Tìm đơn hàng theo ID
-   * @param where - Điều kiện
-   * @param isAdmin - Có phải là admin không
-   * @returns Đơn hàng đầy đủ
-   */
-  findOrderByIdForDetail(where: Prisma.OrderWhereInput, isAdmin: boolean) {
-    return prisma.order.findFirst({
-      where,
-      include: {
-        items: {
-          include: {
-            variant: {
-              include: {
-                color: true,
-                product: { select: { id: true, name: true, slug: true } },
-              },
-            },
-            size: true,
-            review: { select: { id: true, rating: true } },
-          },
-        },
-        statusHistory: { orderBy: { updatedAt: "asc" } },
-        paymentHistory: { orderBy: { updatedAt: "asc" } },
-        paymentTransactions: { orderBy: { createdAt: "desc" } },
-        cancelRequest: true,
-        user: isAdmin
-          ? { select: { id: true, name: true, email: true, phone: true } }
-          : false,
-      },
+  async findOrderByIdForDetail(where: { id?: string; userId?: string }, isAdmin: boolean) {
+    const order = await selectOne<OrderEntity>(NS, "findFirst", {
+      id: where.id ?? null,
+      userId: where.userId ?? null,
+      code: null,
     });
+    if (!order) return null;
+    return assembleOrderFull(order, isAdmin);
   },
 
-  /**
-   * Tìm yêu cầu hủy đơn hàng
-   * @param orderId - ID đơn hàng
-   * @returns Yêu cầu hủy đơn hàng
-   */
   findCancelRequestByOrderId(orderId: string) {
-    return prisma.cancelRequest.findUnique({ where: { orderId } });
+    return selectOne<CancelRequestEntity>(NS, "findCancelRequestByOrderId", { orderId });
   },
 
-  /**
-   * Tìm yêu cầu hủy đơn hàng của người dùng
-   * @param userId - ID người dùng
-   * @returns Danh sách yêu cầu hủy đơn hàng
-   */
-  findUserCancelRequests(userId: string) {
-    return prisma.cancelRequest.findMany({
-      where: { userId },
-      include: {
-        order: {
-          select: {
-            id: true,
-            code: true,
-            status: true,
-            totalAfterDiscountAndShipping: true,
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+  async findUserCancelRequests(userId: string) {
+    const rows = await selectList<CancelRequestEntity & {
+      orderCode: string; orderStatus: string; orderTotal: number;
+    }>(NS, "findUserCancelRequests", { userId });
+    return rows.map((r) => ({
+      ...r,
+      order: { id: r.orderId, code: r.orderCode, status: r.orderStatus, totalAfterDiscountAndShipping: r.orderTotal },
+    }));
   },
 
-  /**
-   * Tìm đơn hàng theo ID
-   * @param id - ID đơn hàng
-   * @returns Đơn hàng theo ID
-   */
   findOrderById(id: string) {
-    return prisma.order.findUnique({ where: { id } });
+    return selectOne<OrderEntity>(NS, "findById", { id });
   },
 
-  /**
-   * Tìm nhiều yêu cầu hủy đơn hàng
-   * @param where - Điều kiện
-   * @param skip - Số lượng
-   * @param limit - Số lượng
-   * @returns Danh sách yêu cầu hủy đơn hàng
-   */
-  findManyCancelRequests(
-    where: Prisma.CancelRequestWhereInput,
-    skip: number,
-    limit: number,
-  ) {
-    return prisma.cancelRequest.findMany({
-      where,
-      skip,
-      take: limit,
-      include: {
-        order: {
-          select: {
-            id: true,
-            code: true,
-            status: true,
-            totalAfterDiscountAndShipping: true,
-            paymentMethod: true,
-            paymentStatus: true,
-            createdAt: true,
-            user: { select: { name: true, email: true } },
-          },
-        },
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-            avatarUrl: true,
-          },
-        },
+  async findManyCancelRequests(where: { status?: string }, skip: number, limit: number) {
+    const param = { status: where.status ?? null, limit, offset: skip };
+    const [rows, cnt] = await Promise.all([
+      selectList<CancelRequestEntity & Record<string, unknown>>(NS, "findManyCancelRequests", param),
+      selectOne<{ count: string }>(NS, "countCancelRequests", param),
+    ]);
+    const items = rows.map((r) => ({
+      id: r.id, orderId: r.orderId, userId: r.userId, reason: r.reason,
+      status: r.status, adminResponse: r.adminResponse, resolvedAt: r.resolvedAt,
+      createdAt: r.createdAt, updatedAt: r.updatedAt,
+      order: {
+        id: r.orderId, code: r.orderCode, status: r.orderStatus,
+        totalAfterDiscountAndShipping: r.orderTotal,
+        paymentMethod: r.orderPaymentMethod, paymentStatus: r.orderPaymentStatus,
+        createdAt: r.orderCreatedAt,
+        user: { name: r.userName, email: r.userEmail },
       },
-      orderBy: { createdAt: "desc" },
-    });
+      user: { id: r.userId, name: r.userName, email: r.userEmail, phone: r.userPhone, avatarUrl: r.userAvatarUrl },
+    }));
+    return [items, Number(cnt?.count ?? 0)] as [typeof items, number];
   },
 
-  /**
-   * Đếm số lượng yêu cầu hủy đơn hàng
-   * @param where - Điều kiện
-   * @returns number
-   */
-  countCancelRequests(where: Prisma.CancelRequestWhereInput) {
-    return prisma.cancelRequest.count({ where });
+  countCancelRequests(where: { status?: string }) {
+    return selectOne<{ count: string }>(NS, "countCancelRequests", { status: where.status ?? null })
+      .then((r) => Number(r?.count ?? 0));
   },
 
-  /**
-   * Tìm yêu cầu hủy đơn hàng theo ID
-   * @param id - ID yêu cầu hủy đơn hàng
-   * @returns Yêu cầu hủy đơn hàng theo ID
-   */
   findCancelRequestById(id: string) {
-    return prisma.cancelRequest.findUnique({ where: { id } });
+    return selectOne<CancelRequestEntity>(NS, "findCancelRequestById", { id });
   },
 
-  /**
-   * Tìm đơn hàng có thể hoàn trả
-   * @param id - ID đơn hàng
-   * @param userId - ID người dùng
-   * @returns Đơn hàng có thể hoàn trả
-   */
   findOrderEligibleForRepay(id: string, userId: string) {
-    return prisma.order.findFirst({
-      where: {
-        id,
-        userId,
-        paymentMethod: "vnpay",
-        OR: [
-          { paymentStatus: "failed", status: "cancelled" },
-          { paymentStatus: "pending", status: "pending" },
-        ],
-      },
-    });
+    return selectOne<OrderEntity>(NS, "findOrderEligibleForRepay", { id, userId });
   },
 
-  /**
-   * Tìm kích thước biến thể
-   * @param tx - Transaction
-   * @param variantId - ID biến thể
-   * @param sizeId - ID kích thước
-   * @returns Kích thước biến thể
-   */
-  findVariantSize(
-    tx: Prisma.TransactionClient,
-    variantId: string,
-    sizeId: string,
-  ) {
-    return tx.variantSize.findUnique({
-      where: { variantId_sizeId: { variantId, sizeId } },
-    });
+  findVariantSize(tx: PoolClient, variantId: string, sizeId: string) {
+    return tx.query<VariantSizeEntity>(
+      `SELECT variant_size_id AS "id", variant_id AS "variantId", size_id AS "sizeId",
+              quantity, sku, is_size_available AS "isSizeAvailable"
+       FROM variant_size WHERE variant_id = $1 AND size_id = $2 LIMIT 1`,
+      [variantId, sizeId],
+    ).then((r) => r.rows[0] ?? null);
   },
 
-  /**
-   * Tạo đơn hàng trong transaction
-   * @param tx - Transaction
-   * @param data - Dữ liệu đơn hàng
-   * @returns Đơn hàng đã tạo
-   */
-  createOrderInTransaction(
-    tx: Prisma.TransactionClient,
-    data: Prisma.OrderUncheckedCreateInput,
-  ) {
-    return tx.order.create({
-      data,
-      include: { items: true },
-    });
+  async createOrderInTransaction(tx: PoolClient, data: Partial<OrderEntity> & { items?: Partial<OrderItemEntity>[] }) {
+    const res = await tx.query<{ id: string }>(
+      `INSERT INTO "order" (
+        code, user_id, shipping_name, shipping_phone,
+        shipping_province, shipping_district, shipping_ward, shipping_detail,
+        note, sub_total, shipping_fee, discount, total_after_discount_and_shipping,
+        status, shipping_status, coupon_id, coupon_code, coupon_type, coupon_value,
+        coupon_max_discount, payment_method, payment_status, updated_at
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
+        $14, $15, $16, $17, $18, $19, $20, $21, $22, NOW()
+      ) RETURNING order_id AS "id"`,
+      [
+        data.code, data.userId, data.shippingName, data.shippingPhone,
+        data.shippingProvince, data.shippingDistrict, data.shippingWard, data.shippingDetail,
+        data.note ?? null, data.subTotal, data.shippingFee ?? 30000, data.discount ?? 0,
+        data.totalAfterDiscountAndShipping, data.status ?? 'pending',
+        data.shippingStatus ?? 'pending', data.couponId ?? null, data.couponCode ?? null,
+        data.couponType ?? null, data.couponValue ?? null, data.couponMaxDiscount ?? null,
+        data.paymentMethod, data.paymentStatus ?? 'unpaid',
+      ],
+    );
+    const orderId = res.rows[0].id;
+
+    const orderItems: OrderItemEntity[] = [];
+    if (data.items) {
+      for (const item of data.items) {
+        const iRes = await tx.query<OrderItemEntity>(
+          `INSERT INTO order_item (order_id, variant_id, size_id, product_name, quantity, price, image)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING order_item_id AS "id", order_id AS "orderId", variant_id AS "variantId",
+                     size_id AS "sizeId", product_name AS "productName", quantity, price, image`,
+          [orderId, item.variantId, item.sizeId, item.productName, item.quantity, item.price, item.image],
+        );
+        orderItems.push(iRes.rows[0]);
+      }
+    }
+    return { id: orderId, items: orderItems };
   },
 
-  /**
-   * Giảm số lượng kích thước biến thể
-   * @param tx - Transaction
-   * @param variantId - ID biến thể
-   * @param sizeId - ID kích thước
-   * @param quantity - Số lượng
-   * @returns Kích thước biến thể
-   */
-  decrementVariantSize(
-    tx: Prisma.TransactionClient,
-    variantId: string,
-    sizeId: string,
-    quantity: number,
-  ) {
-    return tx.variantSize.update({
-      where: { variantId_sizeId: { variantId, sizeId } },
-      data: { quantity: { decrement: quantity } },
-    });
+  decrementVariantSize(tx: PoolClient, variantId: string, sizeId: string, quantity: number) {
+    return tx.query(
+      `UPDATE variant_size SET quantity = quantity - $1 WHERE variant_id = $2 AND size_id = $3`,
+      [quantity, variantId, sizeId],
+    );
   },
 
-  /**
-   * Tăng số lượng sử dụng coupon
-   * @param tx - Transaction
-   * @param couponId - ID coupon
-   * @returns Coupon đã tăng số lượng sử dụng
-   */
-  incrementCouponUses(tx: Prisma.TransactionClient, couponId: string) {
-    return tx.coupon.update({
-      where: { id: couponId },
-      data: { currentUses: { increment: 1 } },
-    });
+  incrementCouponUses(tx: PoolClient, couponId: string) {
+    return tx.query(`UPDATE coupon SET current_uses = current_uses + 1, updated_at = NOW() WHERE coupon_id = $1`, [couponId]);
   },
 
-  /**
-   * Đánh dấu coupon đã sử dụng
-   * @param tx - Transaction
-   * @param userId - ID người dùng
-   * @param couponId - ID coupon
-   * @returns User coupon đã đánh dấu sử dụng
-   */
-  markUserCouponUsed(
-    tx: Prisma.TransactionClient,
-    userId: string,
-    couponId: string,
-  ) {
-    return tx.userCoupon.update({
-      where: { userId_couponId: { userId, couponId } },
-      data: { isUsed: true, usedAt: new Date() },
-    });
+  markUserCouponUsed(tx: PoolClient, userId: string, couponId: string) {
+    return tx.query(
+      `UPDATE user_coupon SET is_used = true, used_at = NOW() WHERE user_id = $1 AND coupon_id = $2`,
+      [userId, couponId],
+    );
   },
 
-  /**
-   * Xóa các sản phẩm đã chọn trong giỏ hàng
-   * @param tx - Transaction
-   * @param cartId - ID giỏ hàng
-   * @returns Số lượng sản phẩm đã xóa
-   */
-  deleteSelectedCartItems(tx: Prisma.TransactionClient, cartId: string) {
-    return tx.cartItem.deleteMany({ where: { cartId, isSelected: true } });
+  deleteSelectedCartItems(tx: PoolClient, cartId: string) {
+    return tx.query(`DELETE FROM cart_item WHERE cart_id = $1 AND is_selected = true`, [cartId]);
   },
 
-  /**
-   * Đánh dấu đã trừ tồn kho
-   * @param tx - Transaction
-   * @param orderId - ID đơn hàng
-   * @returns Đơn hàng đã đánh dấu đã trừ tồn kho
-   */
-  setOrderInventoryDeducted(tx: Prisma.TransactionClient, orderId: string) {
-    return tx.order.update({
-      where: { id: orderId },
-      data: { inventoryDeducted: true },
-    });
+  setOrderInventoryDeducted(tx: PoolClient, orderId: string) {
+    return tx.query(`UPDATE "order" SET inventory_deducted = true, updated_at = NOW() WHERE order_id = $1`, [orderId]);
   },
 
-  /**
-   * Tìm đơn hàng đầy đủ sau khi tạo
-   * @param orderId - ID đơn hàng
-   * @returns Đơn hàng đầy đủ sau khi tạo
-   */
-  findOrderFullAfterCreate(orderId: string) {
-    return prisma.order.findUnique({
-      where: { id: orderId },
-      include: {
-        items: {
-          include: {
-            variant: {
-              include: {
-                color: true,
-                product: { select: { id: true, name: true, slug: true } },
-              },
-            },
-            size: true,
-          },
-        },
-        statusHistory: true,
-        paymentTransactions: { orderBy: { createdAt: "desc" } },
-      },
-    });
-  },
-
-  /**
-   * Tìm các sản phẩm trong đơn hàng
-   * @param tx - Transaction
-   * @param orderId - ID đơn hàng
-   * @returns Danh sách sản phẩm trong đơn hàng
-   */
-  findOrderItems(tx: Prisma.TransactionClient, orderId: string) {
-    return tx.orderItem.findMany({ where: { orderId } });
-  },
-
-  /**
-   * Tăng số lượng kích thước biến thể
-   * @param tx - Transaction
-   * @param variantId - ID biến thể
-   * @param sizeId - ID kích thước
-   * @param quantity - Số lượng
-   * @returns Kích thước biến thể đã tăng số lượng
-   */
-  incrementVariantSize(
-    tx: Prisma.TransactionClient,
-    variantId: string,
-    sizeId: string,
-    quantity: number,
-  ) {
-    return tx.variantSize.update({
-      where: { variantId_sizeId: { variantId, sizeId } },
-      data: { quantity: { increment: quantity } },
-    });
-  },
-
-  /**
-   * Giảm số lượng sử dụng coupon
-   * @param tx - Transaction
-   * @param couponId - ID coupon
-   * @returns Coupon đã giảm số lượng sử dụng
-   */
-  decrementCouponUses(tx: Prisma.TransactionClient, couponId: string) {
-    return tx.coupon.update({
-      where: { id: couponId },
-      data: { currentUses: { decrement: 1 } },
-    });
-  },
-
-  /**
-   * Reset coupon cho đơn hàng
-   * @param tx - Transaction
-   * @param userId - ID người dùng
-   * @param couponId - ID coupon
-   * @returns Số lượng user coupon đã đặt lại
-   */
-  resetUserCouponsForOrder(
-    tx: Prisma.TransactionClient,
-    userId: string,
-    couponId: string,
-  ) {
-    return tx.userCoupon.updateMany({
-      where: { userId, couponId },
-      data: { isUsed: false, usedAt: null },
-    });
-  },
-
-  /**
-   * Cập nhật đơn hàng
-   * @param tx - Transaction
-   * @param id - ID đơn hàng
-   * @param data - Dữ liệu đơn hàng
-   * @returns Đơn hàng đã cập nhật
-   */
-  updateOrder(
-    tx: Prisma.TransactionClient,
-    id: string,
-    data: Prisma.OrderUpdateInput,
-  ) {
-    return tx.order.update({ where: { id }, data });
-  },
-
-  /**
-   * Cập nhật trạng thái đơn hàng và lưu lịch sử
-   * @param orderId - ID đơn hàng
-   * @param orderUpdate - Dữ liệu đơn hàng
-   * @param history - Lịch sử trạng thái
-   * @returns Đơn hàng và lịch sử trạng thái đã cập nhật
-   */
-  updateOrderStatusWithHistory(
-    orderId: string,
-    orderUpdate: Prisma.OrderUpdateInput,
-    history: {
-      status: OrderStatus;
-      note?: string | null;
-      updatedById: string;
-    },
-  ) {
-    return prisma.$transaction([
-      prisma.order.update({ where: { id: orderId }, data: orderUpdate }),
-      prisma.orderStatusHistory.create({
-        data: {
-          orderId,
-          status: history.status,
-          note: history.note,
-          updatedById: history.updatedById,
-        },
-      }),
+  async findOrderFullAfterCreate(orderId: string) {
+    const order = await selectOne<OrderEntity>(NS, "findById", { id: orderId });
+    if (!order) return null;
+    const [items, statusHistory, paymentTransactions] = await Promise.all([
+      pool.query<OrderItemEntity & Record<string, unknown>>(
+        `SELECT oi.order_item_id AS "id", oi.order_id AS "orderId",
+                oi.variant_id AS "variantId", oi.size_id AS "sizeId",
+                oi.product_name AS "productName", oi.quantity, oi.price, oi.image,
+                c.color_id AS "colorId", c.name AS "colorName", c.code AS "colorCode", c.type AS "colorType",
+                p.product_id AS "productId2", p.name AS "productName2", p.slug AS "productSlug",
+                s.size_id AS "sId", s.value AS "sValue", s.description AS "sDesc"
+         FROM order_item oi
+         JOIN variant v ON oi.variant_id = v.variant_id
+         JOIN color c ON v.color_id = c.color_id
+         JOIN product p ON v.product_id = p.product_id
+         JOIN size s ON oi.size_id = s.size_id
+         WHERE oi.order_id = $1`,
+        [orderId]
+      ).then((r) => r.rows.map((row) => ({
+        ...row,
+        variant: { id: row.variantId, color: { id: row.colorId, name: row.colorName, code: row.colorCode, type: row.colorType }, product: { id: row.productId2, name: row.productName2, slug: row.productSlug } },
+        size: { id: row.sId, value: row.sValue, description: row.sDesc },
+      }))),
+      pool.query<OrderStatusHistoryEntity>(
+        `SELECT order_status_history_id AS "id", order_id AS "orderId", status, note, updated_by_id AS "updatedById", updated_at AS "updatedAt"
+         FROM order_status_history WHERE order_id = $1`, [orderId]
+      ).then((r) => r.rows),
+      pool.query<PaymentTransactionEntity>(
+        `SELECT payment_transaction_id AS "id", order_id AS "orderId", gateway,
+                gateway_txn_ref AS "gatewayTxnRef", transaction_no AS "transactionNo",
+                amount, status, created_at AS "createdAt"
+         FROM payment_transaction WHERE order_id = $1 ORDER BY created_at DESC`, [orderId]
+      ).then((r) => r.rows),
     ]);
+    return { ...order, items, statusHistory, paymentTransactions };
   },
 
-  /**
-   * Tạo lịch sử trạng thái đơn hàng
-   * @param tx - Transaction
-   * @param data - Dữ liệu lịch sử trạng thái
-   * @returns Lịch sử trạng thái đơn hàng đã tạo
-   */
-  createOrderStatusHistory(
-    tx: Prisma.TransactionClient,
-    data: Prisma.OrderStatusHistoryUncheckedCreateInput,
-  ) {
-    return tx.orderStatusHistory.create({ data });
+  findOrderItems(tx: PoolClient, orderId: string) {
+    return tx.query<OrderItemEntity>(
+      `SELECT order_item_id AS "id", order_id AS "orderId", variant_id AS "variantId",
+              size_id AS "sizeId", product_name AS "productName", quantity, price, image
+       FROM order_item WHERE order_id = $1`,
+      [orderId],
+    ).then((r) => r.rows);
   },
 
-  /**
-   * Tạo yêu cầu hủy đơn hàng
-   * @param tx - Transaction
-   * @param data - Dữ liệu yêu cầu hủy đơn hàng
-   * @returns Yêu cầu hủy đơn hàng đã tạo
-   */
-  createCancelRequest(
-    tx: Prisma.TransactionClient,
-    data: Prisma.CancelRequestUncheckedCreateInput,
-  ) {
-    return tx.cancelRequest.create({ data });
+  incrementVariantSize(tx: PoolClient, variantId: string, sizeId: string, quantity: number) {
+    return tx.query(
+      `UPDATE variant_size SET quantity = quantity + $1 WHERE variant_id = $2 AND size_id = $3`,
+      [quantity, variantId, sizeId],
+    );
   },
 
-  /**
-   * Cập nhật yêu cầu hủy đơn hàng
-   * @param tx - Transaction
-   * @param id - ID yêu cầu hủy đơn hàng
-   * @param data - Dữ liệu yêu cầu hủy đơn hàng
-   * @returns Yêu cầu hủy đơn hàng đã cập nhật
-   */
-  updateCancelRequest(
-    tx: Prisma.TransactionClient,
-    id: string,
-    data: Prisma.CancelRequestUpdateInput,
-  ) {
-    return tx.cancelRequest.update({ where: { id }, data });
+  decrementCouponUses(tx: PoolClient, couponId: string) {
+    return tx.query(`UPDATE coupon SET current_uses = current_uses - 1, updated_at = NOW() WHERE coupon_id = $1`, [couponId]);
   },
 
-  /**
-   * Cập nhật thanh toán và lưch sử thanh toán
-   * @param orderId - ID đơn hàng
-   * @param paymentUpdate - Dữ liệu thanh toán
-   * @param historyData - Dữ liệu lưch sử thanh toán
-   * @returns Đơn hàng và lưch sử thanh toán đã cập nhật
-   */
-  updateOrderPaymentAndHistory(
+  resetUserCouponsForOrder(tx: PoolClient, userId: string, couponId: string) {
+    return tx.query(
+      `UPDATE user_coupon SET is_used = false, used_at = NULL WHERE user_id = $1 AND coupon_id = $2`,
+      [userId, couponId],
+    );
+  },
+
+  updateOrder(tx: PoolClient, id: string, data: Record<string, unknown>) {
+    const setClauses: string[] = ["updated_at = NOW()"];
+    const values: unknown[] = [];
+    let idx = 1;
+    const colMap: Record<string, string> = {
+      status: "status", shippingStatus: "shipping_status", paymentStatus: "payment_status",
+      paymentTransactionId: "payment_transaction_id", paidAt: "paid_at",
+      deliveredAt: "delivered_at", confirmedAt: "confirmed_at", shippingAt: "shipping_at",
+      cancelledAt: "cancelled_at", cancelReason: "cancel_reason",
+      hasCancelRequest: "has_cancel_request", inventoryDeducted: "inventory_deducted",
+    };
+    for (const [key, val] of Object.entries(data)) {
+      if (val === undefined) continue;
+      const col = colMap[key];
+      if (col) { setClauses.push(`${col} = $${idx++}`); values.push(val); }
+    }
+    values.push(id);
+    return tx.query(`UPDATE "order" SET ${setClauses.join(", ")} WHERE order_id = $${idx}`, values);
+  },
+
+  async updateOrderStatusWithHistory(
     orderId: string,
-    paymentUpdate: Prisma.OrderUpdateInput,
-    historyData: Prisma.OrderPaymentHistoryUncheckedCreateInput,
+    orderUpdate: Record<string, unknown>,
+    history: { status: OrderStatus; note?: string | null; updatedById: string },
   ) {
-    return prisma.$transaction([
-      prisma.order.update({ where: { id: orderId }, data: paymentUpdate }),
-      prisma.orderPaymentHistory.create({ data: historyData }),
-    ]);
+    return withTransaction(async (tx: PoolClient) => {
+      await pool.query(
+        `UPDATE "order" SET status = $1, updated_at = NOW() WHERE order_id = $2`,
+        [orderUpdate.status ?? history.status, orderId],
+      );
+      await tx.query(
+        `INSERT INTO order_status_history (order_id, status, note, updated_by_id)
+         VALUES ($1, $2, $3, $4)`,
+        [orderId, history.status, history.note ?? null, history.updatedById],
+      );
+    });
   },
 
-  /**
-   * Tạo giao dịch thanh toán
-   * @param tx - Transaction
-   * @param data - Dữ liệu giao dịch thanh toán
-   * @returns Giao dịch thanh toán đã tạo
-   */
-  createPaymentTransaction(
-    tx: Prisma.TransactionClient,
-    data: Prisma.PaymentTransactionUncheckedCreateInput,
-  ) {
-    return tx.paymentTransaction.create({ data });
+  createOrderStatusHistory(tx: PoolClient, data: { orderId: string; status: string; note?: string | null; updatedById?: string | null }) {
+    return tx.query(
+      `INSERT INTO order_status_history (order_id, status, note, updated_by_id) VALUES ($1, $2, $3, $4)`,
+      [data.orderId, data.status, data.note ?? null, data.updatedById ?? null],
+    );
   },
 
-  /**
-   * Cập nhật giao dịch thanh toán
-   * @param tx - Transaction
-   * @param id - ID giao dịch thanh toán
-   * @param data - Dữ liệu giao dịch thanh toán
-   * @returns Giao dịch thanh toán đã cập nhật
-   */
-  updatePaymentTransaction(
-    tx: Prisma.TransactionClient,
-    id: string,
-    data: Prisma.PaymentTransactionUpdateInput,
-  ) {
-    return tx.paymentTransaction.update({ where: { id }, data });
+  createCancelRequest(tx: PoolClient, data: { orderId: string; userId: string; reason: string }) {
+    return tx.query<CancelRequestEntity>(
+      `INSERT INTO cancel_request (order_id, user_id, reason, status, updated_at)
+       VALUES ($1, $2, $3, 'pending', NOW())
+       RETURNING cancel_request_id AS "id", order_id AS "orderId", user_id AS "userId",
+                 reason, status, admin_response AS "adminResponse",
+                 resolved_at AS "resolvedAt", created_at AS "createdAt", updated_at AS "updatedAt"`,
+      [data.orderId, data.userId, data.reason],
+    ).then((r) => r.rows[0]);
   },
 
-  /**
-   * Tìm giao dịch thanh toán VNPay gần nhất
-   * @param orderId - ID đơn hàng
-   * @returns Giao dịch thanh toán VNPay gần nhất
-   */
+  updateCancelRequest(tx: PoolClient, id: string, data: Record<string, unknown>) {
+    const setClauses: string[] = ["updated_at = NOW()"];
+    const values: unknown[] = [];
+    let idx = 1;
+    if (data.status) { setClauses.push(`status = $${idx++}`); values.push(data.status); }
+    if (data.adminResponse !== undefined) { setClauses.push(`admin_response = $${idx++}`); values.push(data.adminResponse); }
+    if (data.resolvedAt !== undefined) { setClauses.push(`resolved_at = $${idx++}`); values.push(data.resolvedAt); }
+    values.push(id);
+    return tx.query(`UPDATE cancel_request SET ${setClauses.join(", ")} WHERE cancel_request_id = $${idx}`, values);
+  },
+
+  async updateOrderPaymentAndHistory(
+    orderId: string,
+    paymentUpdate: Record<string, unknown>,
+    historyData: { orderId: string; status: string; transactionId?: string | null; amount?: number | null; method?: string | null; responseData?: unknown },
+  ) {
+    const setClauses: string[] = ["updated_at = NOW()"];
+    const values: unknown[] = [];
+    let idx = 1;
+    const colMap: Record<string, string> = { paymentStatus: "payment_status", paymentTransactionId: "payment_transaction_id", paidAt: "paid_at", status: "status" };
+    for (const [key, val] of Object.entries(paymentUpdate)) {
+      const col = colMap[key];
+      if (col && val !== undefined) { setClauses.push(`${col} = $${idx++}`); values.push(val); }
+    }
+    values.push(orderId);
+
+    await pool.query(`UPDATE "order" SET ${setClauses.join(", ")} WHERE order_id = $${idx}`, values);
+    await pool.query(
+      `INSERT INTO order_payment_history (order_id, status, transaction_id, amount, method, response_data)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [historyData.orderId, historyData.status, historyData.transactionId ?? null, historyData.amount ?? null, historyData.method ?? null, historyData.responseData ? JSON.stringify(historyData.responseData) : null],
+    );
+  },
+
+  async createPaymentTransaction(tx: PoolClient, data: Partial<PaymentTransactionEntity>) {
+    const res = await tx.query<PaymentTransactionEntity>(
+      `INSERT INTO payment_transaction (order_id, gateway, gateway_txn_ref, transaction_no, amount, status, response_code, raw_response)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING payment_transaction_id AS "id", order_id AS "orderId", gateway,
+                 gateway_txn_ref AS "gatewayTxnRef", transaction_no AS "transactionNo",
+                 amount, status, response_code AS "responseCode",
+                 raw_response AS "rawResponse", created_at AS "createdAt"`,
+      [data.orderId, data.gateway, data.gatewayTxnRef ?? null, data.transactionNo ?? null, data.amount, data.status ?? 'pending', data.responseCode ?? null, data.rawResponse ? JSON.stringify(data.rawResponse) : null],
+    );
+    return res.rows[0];
+  },
+
+  updatePaymentTransaction(tx: PoolClient, id: string, data: Partial<PaymentTransactionEntity>) {
+    const setClauses: string[] = [];
+    const values: unknown[] = [];
+    let idx = 1;
+    if (data.status) { setClauses.push(`status = $${idx++}`); values.push(data.status); }
+    if (data.transactionNo) { setClauses.push(`transaction_no = $${idx++}`); values.push(data.transactionNo); }
+    if (data.responseCode) { setClauses.push(`response_code = $${idx++}`); values.push(data.responseCode); }
+    if (data.rawResponse) { setClauses.push(`raw_response = $${idx++}`); values.push(JSON.stringify(data.rawResponse)); }
+    if (!setClauses.length) return Promise.resolve();
+    values.push(id);
+    return tx.query(`UPDATE payment_transaction SET ${setClauses.join(", ")} WHERE payment_transaction_id = $${idx}`, values);
+  },
+
   findLatestPendingVnpayTransaction(orderId: string) {
-    return prisma.paymentTransaction.findFirst({
-      where: { orderId, gateway: "vnpay", status: "pending" },
-      orderBy: { createdAt: "desc" },
-    });
+    return selectOne<PaymentTransactionEntity>(NS, "findLatestPendingVnpayTransaction", { orderId });
   },
 
-  /**
-   * Chạy transaction
-   * @param fn Function
-   * @returns Kết quả của transaction
-   */
-  runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
-    return prisma.$transaction(fn);
+  runTransaction<T>(fn: (tx: PoolClient) => Promise<T>) {
+    return withTransaction(fn);
   },
 };

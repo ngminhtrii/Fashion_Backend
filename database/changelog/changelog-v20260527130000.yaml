@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: fashion.backend
+      changes:
+        - sqlFile:
+            path: sql/alter_table_20260527130000.sql
+            relativeToChangelogFile: true
+            splitStatements: true

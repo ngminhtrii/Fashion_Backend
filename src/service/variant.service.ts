@@ -1,5 +1,4 @@
 import path from "path";
-import type { Prisma } from "@prisma/client";
 import {
   deleteLocalUploadFile,
   finalizeLocalUploads,
@@ -34,7 +33,7 @@ const parseImageOrdersFromBody = (
 
 const buildVariantUpdateData = (
   input: VariantUpdateInput,
-): Prisma.VariantUncheckedUpdateInput => ({
+): Record<string, unknown> => ({
   ...(input.colorId !== undefined && { colorId: input.colorId }),
   ...(input.price !== undefined && { price: input.price }),
   ...(input.costPrice !== undefined && { costPrice: input.costPrice }),
@@ -110,13 +109,11 @@ export const variantService = {
       price: input.price,
       costPrice: input.costPrice,
       percentDiscount: input.percentDiscount,
-      sizes: {
-        create: input.sizes.map((s) => ({
-          sizeId: s.sizeId,
-          quantity: s.quantity,
-          sku: s.sku,
-        })),
-      },
+      sizes: input.sizes.map((s) => ({
+        sizeId: s.sizeId,
+        quantity: s.quantity,
+        sku: s.sku,
+      })),
     });
 
     return {
@@ -277,16 +274,8 @@ export const variantService = {
     const image = await variantRepository.findImage(variantId, imageId);
     if (!image) throw new AppError(ErrorMessages.IMAGE_NOT_FOUND, 404);
 
-    await variantRepository.runTransaction(async (tx) => {
-      await tx.variantImage.updateMany({
-        where: { variantId, isMain: true },
-        data: { isMain: false },
-      });
-      await tx.variantImage.update({
-        where: { id: imageId },
-        data: { isMain: true },
-      });
-    });
+    await variantRepository.clearMainImages(variantId);
+    await variantRepository.setImageMain(imageId);
 
     const updatedImages = await variantRepository.listImages(variantId);
     return {

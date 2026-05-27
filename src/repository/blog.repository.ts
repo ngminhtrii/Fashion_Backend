@@ -1,32 +1,19 @@
-import type { Prisma } from "@prisma/client";
+import { pool } from "../config/database";
+import { selectOne, selectList, execute } from "../config/sql-mapper";
 import { ArticleStatus } from "../common/constants/blog.enums";
-import prisma from "../config/database";
+import type {
+  BlogArticleEntity,
+  BlogSeoEntity,
+  FeaturedArticleEntity,
+  BlogTagEntity,
+  BlogCategoryEntity,
+  BlogProductRefEntity,
+  AiContentGenEntity,
+  TrendingKeywordEntity,
+} from "../types/entities";
 import type { BlogArticleListQuery } from "../types/blog.types";
 
-const articleInclude = {
-  category: true,
-  seo: true,
-  productRefs: {
-    orderBy: { sortOrder: "asc" as const },
-    include: {
-      product: {
-        include: {
-          images: { where: { isMain: true }, take: 1 },
-          brand: true,
-          category: true,
-        },
-      },
-    },
-  },
-  tags: { include: { tag: true } },
-  featured: true,
-} satisfies Prisma.BlogArticleInclude;
-
-const listCardInclude = {
-  category: true,
-  seo: true,
-  featured: true,
-} satisfies Prisma.BlogArticleInclude;
+const NS = "BlogMapper";
 
 function slugFromTagName(name: string): string {
   const slug = name
@@ -38,308 +25,259 @@ function slugFromTagName(name: string): string {
   return slug || `tag-${Date.now().toString(36)}`;
 }
 
-export const blogRepository = {
-  /**
-   * Lấy danh sách bài viết đã đăng
-   * @param limit Số lượng bài viết
-   * @returns Danh sách bài viết đã đăng
-   */
-  findPublishedList(limit: number) {
-    return prisma.blogArticle.findMany({
-      where: { status: ArticleStatus.published },
-      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-      take: limit,
-      include: listCardInclude,
-    });
-  },
+type ProductRefWithProduct = BlogProductRefEntity & {
+  product: {
+    id: string;
+    name: string;
+    slug: string;
+    brand: { id: string; name: string; slug: string; logoUrl: string | null } | null;
+    category: { id: string; name: string; slug: string } | null;
+    images: { url: string; isMain: boolean }[];
+  } | null;
+};
 
-  /**
-   * Lấy danh sách bài viết đã được đánh dấu là featured, với khoảng thời gian hoạt động tùy chọn
-   * @param limit Số lượng bài viết
-   * @returns Danh sách bài viết đã được đánh dấu là featured
-   */
-  findFeaturedHome(limit: number) {
-    const now = new Date();
-    return prisma.blogArticle.findMany({
-      where: {
-        status: ArticleStatus.published,
-        featured: {
-          is: {
-            AND: [
-              { OR: [{ activeFrom: null }, { activeFrom: { lte: now } }] },
-              { OR: [{ activeUntil: null }, { activeUntil: { gte: now } }] },
-            ],
-          },
-        },
+type ArticleWithRelations = BlogArticleEntity & {
+  category: BlogCategoryEntity | null;
+  seo: BlogSeoEntity | null;
+  featured: FeaturedArticleEntity | null;
+  tags?: BlogTagEntity[];
+  productRefs?: ProductRefWithProduct[];
+};
+
+async function enrichArticleLight(article: BlogArticleEntity): Promise<ArticleWithRelations> {
+  const [category, seo, featured] = await Promise.all([
+    article.categoryId
+      ? selectOne<BlogCategoryEntity>(NS, "findCategoryById", { id: article.categoryId }).catch(() => null)
+      : Promise.resolve(null),
+    selectOne<BlogSeoEntity>(NS, "findSeoByArticleId", { articleId: article.id }),
+    selectOne<FeaturedArticleEntity>(NS, "findFeaturedByArticleId", { articleId: article.id }),
+  ]);
+  return { ...article, category: category ?? null, seo: seo ?? null, featured: featured ?? null };
+}
+
+async function enrichArticleFull(article: BlogArticleEntity): Promise<ArticleWithRelations> {
+  const light = await enrichArticleLight(article);
+  const [tags, refs] = await Promise.all([
+    selectList<BlogTagEntity>(NS, "findTagsByArticleId", { articleId: article.id }),
+    selectList<BlogProductRefEntity>(NS, "findProductRefsByArticleId", { articleId: article.id }),
+  ]);
+
+  const productIds = refs.map((r) => r.productId);
+  let productMap = new Map<string, ProductRefWithProduct["product"]>();
+  if (productIds.length) {
+    const products = await pool.query<{
+      id: string; name: string; slug: string;
+      brandId: string; brandName: string; brandSlug: string; brandLogoUrl: string | null;
+      catId: string; catName: string; catSlug: string;
+    }>(
+      `SELECT p.product_id AS "id", p.name, p.slug,
+              b.brand_id AS "brandId", b.name AS "brandName", b.slug AS "brandSlug", b.logo_url AS "brandLogoUrl",
+              c.category_id AS "catId", c.name AS "catName", c.slug AS "catSlug"
+       FROM product p
+       LEFT JOIN brand b ON p.brand_id = b.brand_id
+       LEFT JOIN category c ON p.category_id = c.category_id
+       WHERE p.product_id = ANY($1) AND p.deleted_at IS NULL`,
+      [productIds],
+    ).then((r) => r.rows);
+
+    const mainImages = productIds.length
+      ? await pool.query<{ productId: string; url: string }>(
+          `SELECT product_id AS "productId", url FROM product_image WHERE product_id = ANY($1) AND is_main = true`,
+          [productIds],
+        ).then((r) => r.rows)
+      : [];
+    const imageMap = new Map(mainImages.map((img) => [img.productId, img.url]));
+
+    productMap = new Map(products.map((p) => [
+      p.id,
+      {
+        id: p.id, name: p.name, slug: p.slug,
+        brand: { id: p.brandId, name: p.brandName, slug: p.brandSlug, logoUrl: p.brandLogoUrl },
+        category: { id: p.catId, name: p.catName, slug: p.catSlug },
+        images: imageMap.has(p.id) ? [{ url: imageMap.get(p.id)!, isMain: true }] : [],
       },
-      orderBy: [{ featured: { sortOrder: "asc" } }, { publishedAt: "desc" }],
-      take: limit,
-      include: listCardInclude,
-    });
+    ]));
+  }
+
+  const productRefs: ProductRefWithProduct[] = refs.map((r) => ({
+    ...r,
+    product: productMap.get(r.productId) ?? null,
+  }));
+
+  return { ...light, tags, productRefs };
+}
+
+export const blogRepository = {
+  async findPublishedList(limit: number) {
+    const rows = await selectList<BlogArticleEntity>(NS, "findPublishedList", { limit });
+    return Promise.all(rows.map(enrichArticleLight));
   },
 
-  /**
-   * Tìm bài viết theo slug công khai
-   * @param slug Slug bài viết
-   * @returns Bài viết theo slug công khai
-   */
-  findBySlugPublic(slug: string) {
-    return prisma.blogArticle.findFirst({
-      where: { slug, status: ArticleStatus.published },
-      include: articleInclude,
-    });
+  async findFeaturedHome(limit: number) {
+    const rows = await selectList<BlogArticleEntity>(NS, "findFeaturedHome", { limit });
+    return Promise.all(rows.map(enrichArticleLight));
   },
 
-  /**
-   * Tìm bài viết theo ID
-   * @param id ID bài viết
-   * @returns Bài viết theo ID
-   */
-  findById(id: string) {
-    return prisma.blogArticle.findUnique({
-      where: { id },
-      include: articleInclude,
-    });
+  async findBySlugPublic(slug: string) {
+    const row = await selectOne<BlogArticleEntity>(NS, "findBySlugPublic", { slug });
+    if (!row) return null;
+    return enrichArticleFull(row);
   },
 
-  /**
-   * Lấy danh sách bài viết admin
-   * @param query Query
-   * @returns Danh sách bài viết admin
-   */
+  async findById(id: string) {
+    const row = await selectOne<BlogArticleEntity>(NS, "findById", { id });
+    if (!row) return null;
+    return enrichArticleFull(row);
+  },
+
   async listAdmin(query: BlogArticleListQuery) {
     const page = Math.max(query.page ?? 1, 1);
     const limit = Math.min(Math.max(query.limit ?? 20, 1), 50);
-    const skip = (page - 1) * limit;
-
-    const where: Prisma.BlogArticleWhereInput = {};
-    if (query.status) where.status = query.status;
-    if (query.categoryId) where.categoryId = query.categoryId;
-    if (query.search?.trim()) {
-      const q = query.search.trim();
-      where.OR = [
-        { title: { contains: q, mode: "insensitive" } },
-        { excerpt: { contains: q, mode: "insensitive" } },
-        { slug: { contains: q, mode: "insensitive" } },
-      ];
-    }
-
-    const [items, total] = await Promise.all([
-      prisma.blogArticle.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { updatedAt: "desc" },
-        include: {
-          ...listCardInclude,
-          _count: { select: { productRefs: true } },
-        },
-      }),
-      prisma.blogArticle.count({ where }),
+    const offset = (page - 1) * limit;
+    const param = {
+      status: query.status ?? null,
+      categoryId: query.categoryId ?? null,
+      search: query.search?.trim() ?? null,
+      limit,
+      offset,
+    };
+    const [rows, countRow] = await Promise.all([
+      selectList<BlogArticleEntity>(NS, "listAdmin", param),
+      selectOne<{ count: string }>(NS, "countAdmin", param),
     ]);
-
+    const total = parseInt(countRow?.count ?? "0", 10);
+    const items = await Promise.all(rows.map(enrichArticleLight));
     return { items, total, page, limit };
   },
 
-  /**
-   * Kiểm tra xem slug đã tồn tại chưa
-   * @param slug Slug
-   * @param excludeId ID bài viết loại trừ
-   * @returns Bài viết theo slug
-   */
   slugExists(slug: string, excludeId?: string) {
-    return prisma.blogArticle.findFirst({
-      where: {
-        slug,
-        ...(excludeId ? { NOT: { id: excludeId } } : {}),
-      },
-      select: { id: true },
-    });
+    return selectOne<{ id: string }>(NS, "slugExists", { slug, excludeId: excludeId ?? null });
   },
 
-  /**
-   * Tạo bài viết
-   * @param data Thông tin bài viết
-   * @returns Bài viết đã tạo
-   */
-  createArticle(data: Prisma.BlogArticleCreateInput) {
-    return prisma.blogArticle.create({
-      data,
-      include: articleInclude,
+  async createArticle(data: Partial<BlogArticleEntity> & { title: string; slug: string }) {
+    const row = await selectOne<BlogArticleEntity>(NS, "createArticle", {
+      title: data.title,
+      slug: data.slug,
+      excerpt: data.excerpt ?? "",
+      content: data.content ?? "",
+      coverImageUrl: data.coverImageUrl ?? null,
+      contentType: data.contentType ?? "fashion_blog",
+      tone: data.tone ?? null,
+      audience: data.audience ?? null,
+      language: data.language ?? "vi",
+      season: data.season ?? null,
+      gender: data.gender ?? null,
+      style: data.style ?? null,
+      status: data.status ?? ArticleStatus.draft,
+      publishedAt: data.publishedAt ?? null,
+      readTimeMinutes: data.readTimeMinutes ?? 5,
+      hashtags: data.hashtags ?? [],
+      ctaText: data.ctaText ?? null,
+      ctaLink: data.ctaLink ?? null,
+      generatedByAi: data.generatedByAi ?? false,
+      regenerateCount: data.regenerateCount ?? 0,
+      authorId: data.authorId ?? null,
+      categoryId: data.categoryId ?? null,
     });
+    if (!row) throw new Error("Article creation failed");
+    return enrichArticleFull(row);
   },
 
-  /**
-   * Cập nhật bài viết
-   * @param id ID bài viết
-   * @param data Thông tin bài viết
-   * @returns Bài viết đã cập nhật
-   */
-  updateArticle(id: string, data: Prisma.BlogArticleUpdateInput) {
-    return prisma.blogArticle.update({
-      where: { id },
-      data,
-      include: articleInclude,
-    });
+  async updateArticle(id: string, data: Partial<BlogArticleEntity>) {
+    const row = await selectOne<BlogArticleEntity>(NS, "updateArticle", { id, ...data });
+    if (!row) throw new Error("Article not found");
+    return this.findById(id);
   },
 
-  /**
-   * Xóa bài viết
-   * @param id ID bài viết
-   * @returns Bài viết đã xóa
-   */
   deleteArticle(id: string) {
-    return prisma.blogArticle.delete({ where: { id } });
+    return execute(NS, "deleteArticle", { id });
   },
 
-  /**
-   * Thay thế sản phẩm tham chiếu
-   * @param articleId ID bài viết
-   * @param productIds ID sản phẩm
-   * @returns Bài viết đã thay thế sản phẩm tham chiếu
-   */
-  replaceProductRefs(articleId: string, productIds: string[]) {
-    return prisma.$transaction([
-      prisma.blogProductReference.deleteMany({ where: { articleId } }),
-      ...(productIds.length
-        ? [
-            prisma.blogProductReference.createMany({
-              data: productIds.map((productId, index) => ({
-                articleId,
-                productId,
-                sortOrder: index,
-                label: index === 0 ? "Shop The Look" : null,
-              })),
-            }),
-          ]
-        : []),
-    ]);
-  },
-
-  /**
-   * Cập nhật SEO bài viết
-   * @param articleId ID bài viết
-   * @param data Thông tin SEO bài viết
-   * @returns SEO bài viết đã cập nhật
-   */
-  upsertSeo(
-    articleId: string,
-    data: Omit<Prisma.BlogSEOCreateInput, "article" | "articleId">,
-  ) {
-    return prisma.blogSEO.upsert({
-      where: { articleId },
-      create: { articleId, ...data },
-      update: data,
-    });
-  },
-
-  /**
-   * Cập nhật featured bài viết
-   * @param articleId ID bài viết
-   * @param sortOrder Thứ tự featured
-   * @returns Featured bài viết đã cập nhật
-   */
-  upsertFeatured(articleId: string, sortOrder: number) {
-    return prisma.featuredArticle.upsert({
-      where: { articleId },
-      create: { articleId, sortOrder },
-      update: { sortOrder },
-    });
-  },
-
-  /**
-   * Xóa featured bài viết
-   * @param articleId ID bài viết
-   * @returns Featured bài viết đã xóa
-   */
-  removeFeatured(articleId: string) {
-    return prisma.featuredArticle.deleteMany({ where: { articleId } });
-  },
-
-  /**
-   * Đồng bộ tags bài viết
-   * @param articleId ID bài viết
-   * @param tagNames Tên tags
-   * @returns Tags bài viết đã đồng bộ
-   */
-  syncTags(articleId: string, tagNames: string[]) {
-    return prisma.$transaction(async (tx) => {
-      await tx.blogArticleTag.deleteMany({ where: { articleId } });
-      if (!tagNames.length) return;
-
-      const tags: { id: string }[] = await Promise.all(
-        tagNames.map((name) => {
-          const slug = slugFromTagName(name);
-          return tx.blogTag.upsert({
-            where: { slug },
-            create: { name, slug },
-            update: { name },
-            select: { id: true },
-          });
-        }),
-      );
-
-      await tx.blogArticleTag.createMany({
-        data: tags.map((t) => ({ articleId, tagId: t.id })),
-        skipDuplicates: true,
+  async replaceProductRefs(articleId: string, productIds: string[]) {
+    await execute(NS, "deleteProductRefs", { articleId });
+    for (let i = 0; i < productIds.length; i++) {
+      await execute(NS, "createProductRef", {
+        articleId,
+        productId: productIds[i],
+        sortOrder: i,
+        label: i === 0 ? "Shop The Look" : null,
       });
+    }
+  },
+
+  upsertSeo(articleId: string, data: Partial<BlogSeoEntity>) {
+    return execute(NS, "upsertSeo", {
+      articleId,
+      metaTitle: data.metaTitle ?? "",
+      metaDescription: data.metaDescription ?? "",
+      ogImageUrl: data.ogImageUrl ?? null,
+      keywords: data.keywords ?? [],
+      canonicalUrl: data.canonicalUrl ?? null,
+      schemaJson: data.schemaJson ? JSON.stringify(data.schemaJson) : null,
+      seoScore: data.seoScore ?? null,
+      internalLinks: data.internalLinks ?? [],
     });
   },
 
-  /**
-   * Ghi nhận lịch sử tạo nội dung AI
-   * @param data Thông tin lịch sử tạo nội dung AI
-   * @returns Lịch sử tạo nội dung AI đã ghi nhận
-   */
-  logGeneration(data: Prisma.AIContentGenerationHistoryCreateInput) {
-    return prisma.aIContentGenerationHistory.create({ data });
+  upsertFeatured(articleId: string, sortOrder: number) {
+    return execute(NS, "upsertFeatured", { articleId, sortOrder });
   },
 
-  /**
-   * Lấy danh sách danh mục bài viết
-   * @returns Danh sách danh mục bài viết
-   */
-  listCategories() {
-    return prisma.blogCategory.findMany({
-      where: { isActive: true },
-      orderBy: { name: "asc" },
+  removeFeatured(articleId: string) {
+    return execute(NS, "removeFeatured", { articleId });
+  },
+
+  async syncTags(articleId: string, tagNames: string[]) {
+    await execute(NS, "deleteArticleTags", { articleId });
+    if (!tagNames.length) return;
+    for (const name of tagNames) {
+      const slug = slugFromTagName(name);
+      const tag = await selectOne<{ id: string }>(NS, "upsertTag", { name, slug });
+      if (tag?.id) {
+        await execute(NS, "createArticleTag", { articleId, tagId: tag.id });
+      }
+    }
+  },
+
+  async logGeneration(data: Partial<AiContentGenEntity> & { inputJson: Record<string, unknown>; status: string }) {
+    return execute(NS, "logGeneration", {
+      articleId: data.articleId ?? null,
+      adminUserId: data.adminUserId ?? null,
+      inputJson: JSON.stringify(data.inputJson),
+      outputJson: data.outputJson ? JSON.stringify(data.outputJson) : null,
+      model: data.model ?? null,
+      status: data.status,
+      errorMessage: data.errorMessage ?? null,
     });
   },
 
-  /**
-   * Lấy danh sách từ khóa trending
-   * @param limit Số lượng từ khóa trending
-   * @returns Danh sách từ khóa trending
-   */
-  listTrendingKeywords(limit = 20) {
-    return prisma.trendingKeyword.findMany({
-      where: { isActive: true },
-      orderBy: { searchCount: "desc" },
-      take: limit,
-    });
+  listCategories(): Promise<BlogCategoryEntity[]> {
+    return selectList<BlogCategoryEntity>(NS, "listCategories", {});
   },
 
-  /**
-   * Tìm sản phẩm cho AI
-   * @param limit Số lượng sản phẩm
-   * @returns Danh sách sản phẩm
-   */
+  listTrendingKeywords(limit = 20): Promise<TrendingKeywordEntity[]> {
+    return selectList<TrendingKeywordEntity>(NS, "listTrendingKeywords", { limit });
+  },
+
   findProductsForAi(limit = 30) {
-    return prisma.product.findMany({
-      where: { isActive: true, deletedAt: null },
-      take: limit,
-      orderBy: { rating: "desc" },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        description: true,
-        gender: true,
-        styles: true,
-        seasons: true,
-        category: { select: { name: true } },
-        brand: { select: { name: true } },
-      },
-    });
+    return pool.query<{
+      id: string; name: string; slug: string; description: string;
+      gender: string | null; styles: string[]; seasons: string[];
+      categoryName: string; brandName: string;
+    }>(
+      `SELECT p.product_id AS "id", p.name, p.slug, p.description,
+              p.gender, p.styles, p.seasons,
+              cat.name AS "categoryName", br.name AS "brandName"
+       FROM product p
+       JOIN category cat ON p.category_id = cat.category_id
+       JOIN brand br ON p.brand_id = br.brand_id
+       WHERE p.is_active = true AND p.deleted_at IS NULL
+       ORDER BY p.rating DESC
+       LIMIT $1`,
+      [limit],
+    ).then((r) => r.rows.map((row) => {
+      const { categoryName, brandName, ...rest } = row as typeof row & { categoryName: string; brandName: string };
+      return { ...rest, category: { name: categoryName }, brand: { name: brandName } };
+    }));
   },
 };

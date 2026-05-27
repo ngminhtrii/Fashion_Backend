@@ -57,7 +57,7 @@ const assertStockAvailable = (available: number, requested: number) => {
 export const cartService = {
   async getCart(userId: string) {
     const cart = await getOrCreateCartRecord(userId);
-    const data = await loadPopulatedCart(cart.id);
+    const data = await loadPopulatedCart(cart!.id);
     return { data, message: SuccessMessages.CART_RETRIEVED };
   },
 
@@ -79,10 +79,17 @@ export const cartService = {
         throw new AppError("Size không khả dụng cho biến thể này", 404);
       }
 
-      let cartRecord = await tx.cart.findUnique({ where: { userId } });
-      if (!cartRecord) {
-        cartRecord = await tx.cart.create({ data: { userId } });
+      let cartRow = await tx.query<{ id: string; userId: string }>(
+        `SELECT cart_id AS "id", user_id AS "userId" FROM cart WHERE user_id = $1 LIMIT 1`,
+        [userId],
+      ).then((r) => r.rows[0] ?? null);
+      if (!cartRow) {
+        cartRow = await tx.query<{ id: string; userId: string }>(
+          `INSERT INTO cart (user_id) VALUES ($1) RETURNING cart_id AS "id", user_id AS "userId"`,
+          [userId],
+        ).then((r) => r.rows[0]);
       }
+      const cartRecord = cartRow;
 
       const existing = await cartRepository.findCartItem(
         tx,
@@ -94,9 +101,9 @@ export const cartService = {
       const newQty = existing ? existing.quantity + quantity : quantity;
       assertStockAvailable(variantSize.quantity, newQty);
 
-      const productName = variant.product.name;
+      const productName = variant.product?.name ?? "";
       const image =
-        variant.images[0]?.url || variant.product.images[0]?.url || "";
+        variant.images[0]?.url || variant.product?.images?.[0]?.url || "";
 
       await cartRepository.upsertCartItem(tx, {
         existingId: existing?.id,
@@ -139,7 +146,10 @@ export const cartService = {
         throw new AppError("Size không khả dụng cho biến thể này", 404);
       }
       assertStockAvailable(variantSize.quantity, quantity);
-      await tx.cartItem.update({ where: { id: itemId }, data: { quantity } });
+      await tx.query(
+        `UPDATE cart_item SET quantity = $1, updated_at = NOW() WHERE cart_item_id = $2`,
+        [quantity, itemId],
+      );
     });
 
     const data = await loadPopulatedCart(cart.id);

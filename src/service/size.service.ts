@@ -13,7 +13,7 @@ export const sizeService = {
    * @returns Danh sách kích thước
    */
   async getSizes(
-    type: string,
+    type: string | undefined,
     pagination: {
       skip: number;
       limit: number;

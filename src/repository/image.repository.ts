@@ -1,41 +1,17 @@
-import prisma from "../config/database";
+import { selectOne, execute } from "../config/sql-mapper";
 
 export const imageRepository = {
-  /**
-   * Tìm thông tin ảnh đại diện của người dùng
-   * @param userId ID người dùng
-   * @returns Thông tin ảnh đại diện của người dùng
-   */
   findUserAvatarFields(userId: string) {
-    return prisma.user.findUnique({
-      where: { id: userId },
-      select: { id: true, avatarUrl: true, avatarPublicId: true },
-    });
+    return selectOne<{ id: string; avatarUrl: string | null; avatarPublicId: string | null }>(
+      "ImageMapper", "findUserAvatarFields", { userId }
+    );
   },
 
-  /**
-   * Cập nhật ảnh đại diện của người dùng
-   * @param userId ID người dùng
-   * @param avatarUrl URL ảnh đại diện
-   * @param avatarPublicId ID ảnh đại diện
-   * @returns Thông tin ảnh đại diện của người dùng
-   */
-  updateAvatar(userId: string, avatarUrl: string, avatarPublicId: string) {
-    return prisma.user.update({
-      where: { id: userId },
-      data: { avatarUrl, avatarPublicId },
-    });
+  async updateAvatar(userId: string, avatarUrl: string, avatarPublicId: string) {
+    await execute("ImageMapper", "updateAvatar", { userId, avatarUrl, avatarPublicId });
   },
 
-  /**
-   * Xóa ảnh đại diện của người dùng
-   * @param userId ID người dùng
-   * @returns Thông tin ảnh đại diện của người dùng
-   */
-  clearAvatar(userId: string) {
-    return prisma.user.update({
-      where: { id: userId },
-      data: { avatarUrl: null, avatarPublicId: null },
-    });
+  async clearAvatar(userId: string) {
+    await execute("ImageMapper", "clearAvatar", { userId });
   },
 };

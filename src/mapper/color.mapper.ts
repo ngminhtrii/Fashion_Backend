@@ -1,12 +1,4 @@
-interface ColorEntity {
-  id: string;
-  name: string;
-  code: string | null;
-  colors: string[];
-  type: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
+import type { ColorEntity } from "../types/entities";
 
 export const toColorDto = (color: ColorEntity) => ({
   id: color.id,

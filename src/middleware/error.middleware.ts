@@ -6,9 +6,9 @@ import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { env } from "../config/env";
 
 /**
- * Interface để xử lý lỗi Prisma
+ * Interface cho lỗi DB có mã/code và metadata.
  */
-interface PrismaError extends Error {
+interface DbError extends Error {
   code?: string;
   meta?: { target?: string[] };
 }
@@ -34,9 +34,9 @@ export const errorMiddleware = (
     return;
   }
 
-  const prismaErr = err as PrismaError;
-  if (prismaErr.code === "P2002") {
-    const fields = prismaErr.meta?.target || [];
+  const dbErr = err as DbError;
+  if (dbErr.code === "P2002") {
+    const fields = dbErr.meta?.target || [];
     res.status(409).json({
       success: false,
       message: `${fields.join(", ")} đã tồn tại`,
@@ -45,7 +45,7 @@ export const errorMiddleware = (
     return;
   }
 
-  if (prismaErr.code === "P2025") {
+  if (dbErr.code === "P2025") {
     res.status(404).json({
       success: false,
       message: "Không tìm thấy bản ghi",
@@ -54,7 +54,7 @@ export const errorMiddleware = (
     return;
   }
 
-  if (err.name === "PrismaClientValidationError") {
+  if (err.name === "DbValidationError") {
     res.status(400).json({
       success: false,
       message: "Dữ liệu cung cấp không hợp lệ",

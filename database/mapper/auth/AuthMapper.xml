@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="AuthMapper">
+
+  <select id="findUserByEmail">
+    SELECT user_id AS "id", user_code AS "userCode", name, email, password, phone, role,
+           is_verified AS "isVerified", is_active AS "isActive", blocked_at AS "blockedAt",
+           avatar_url AS "avatarUrl", avatar_public_id AS "avatarPublicId",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM "user"
+    WHERE email = #{email}
+  </select>
+
+  <select id="findUserById">
+    SELECT user_id AS "id", user_code AS "userCode", name, email, password, phone, role,
+           is_verified AS "isVerified", is_active AS "isActive", blocked_at AS "blockedAt",
+           avatar_url AS "avatarUrl", avatar_public_id AS "avatarPublicId",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM "user"
+    WHERE user_id = #{id}
+  </select>
+
+  <select id="findProfileById">
+    SELECT user_id AS "id", user_code AS "userCode", name, email, phone, role,
+           is_verified AS "isVerified", avatar_url AS "avatarUrl",
+           is_active AS "isActive", created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM "user"
+    WHERE user_id = #{id}
+  </select>
+
+  <select id="findUserForTokenRefresh">
+    SELECT user_id AS "id", email, role, is_active AS "isActive"
+    FROM "user"
+    WHERE user_id = #{id}
+  </select>
+
+  <select id="findUserIdByEmail">
+    SELECT user_id AS "id"
+    FROM "user"
+    WHERE email = #{email}
+  </select>
+
+  <select id="findLatestUserCode">
+    SELECT user_code AS "userCode"
+    FROM "user"
+    WHERE user_code IS NOT NULL
+    ORDER BY user_code DESC
+    LIMIT 1
+  </select>
+
+  <insert id="createUser">
+    INSERT INTO "user" (name, email, password, user_code, updated_at)
+    VALUES (#{name}, #{email}, #{password}, #{userCode}, NOW())
+    RETURNING user_id AS "id", user_code AS "userCode", name, email, role, avatar_url AS "avatarUrl"
+  </insert>
+
+  <update id="verifyUserByEmail">
+    UPDATE "user" SET is_verified = true, updated_at = NOW()
+    WHERE email = #{email}
+  </update>
+
+  <update id="updateUserPassword">
+    UPDATE "user" SET password = #{hashedPassword}, updated_at = NOW()
+    WHERE user_id = #{userId}
+  </update>
+
+  <update id="updateUserProfile">
+    UPDATE "user"
+    SET updated_at = NOW()
+      <if test="name != null">, name = #{name}</if>
+      <if test="phone != null">, phone = #{phone}</if>
+      <if test="avatarUrl != null">, avatar_url = #{avatarUrl}</if>
+    WHERE user_id = #{userId}
+    RETURNING user_id AS "id", user_code AS "userCode", name, email, phone, role,
+              is_verified AS "isVerified", avatar_url AS "avatarUrl", is_active AS "isActive"
+  </update>
+
+  <update id="deactivateUser">
+    UPDATE "user" SET is_active = false, blocked_at = NOW(), updated_at = NOW()
+    WHERE user_id = #{userId}
+  </update>
+
+  <insert id="createOtp">
+    INSERT INTO otp (email, code, type, expires_at)
+    VALUES (#{email}, #{code}, #{type}, #{expiresAt})
+    RETURNING otp_id AS "id", email, code, type, expires_at AS "expiresAt", is_used AS "isUsed", created_at AS "createdAt"
+  </insert>
+
+  <update id="markOtpUsed">
+    UPDATE otp SET is_used = true WHERE otp_id = #{otpId}
+  </update>
+
+  <select id="findValidEmailVerifyOtp">
+    SELECT otp_id AS "id", email, code, type, expires_at AS "expiresAt", is_used AS "isUsed", created_at AS "createdAt"
+    FROM otp
+    WHERE email = #{email}
+      AND code = #{code}
+      AND type = 'email_verify'
+      AND is_used = false
+      AND expires_at > NOW()
+    ORDER BY created_at DESC
+    LIMIT 1
+  </select>
+
+  <select id="findValidPasswordResetOtp">
+    SELECT otp_id AS "id", email, code, type, expires_at AS "expiresAt", is_used AS "isUsed", created_at AS "createdAt"
+    FROM otp
+    WHERE email = #{email}
+      AND code = #{code}
+      AND type = 'password_reset'
+      AND is_used = false
+      AND expires_at > NOW()
+    ORDER BY created_at DESC
+    LIMIT 1
+  </select>
+
+  <insert id="createSession">
+    INSERT INTO session (user_id, refresh_token, user_agent, ip, browser_name, os_name, expires_at)
+    VALUES (#{userId}, #{refreshToken}, #{userAgent}, #{ip}, #{browserName}, #{osName}, #{expiresAt})
+    RETURNING session_id AS "id", user_id AS "userId", refresh_token AS "refreshToken",
+              user_agent AS "userAgent", ip, browser_name AS "browserName", os_name AS "osName",
+              last_active AS "lastActive", is_active AS "isActive", expires_at AS "expiresAt",
+              created_at AS "createdAt"
+  </insert>
+
+  <update id="deactivateSessionsByRefreshToken">
+    UPDATE session SET is_active = false WHERE refresh_token = #{refreshToken}
+  </update>
+
+  <update id="deactivateSessionsByUserId">
+    UPDATE session SET is_active = false WHERE user_id = #{userId}
+  </update>
+
+  <update id="deactivateSession">
+    UPDATE session SET is_active = false WHERE session_id = #{sessionId}
+  </update>
+
+  <update id="touchSessionLastActive">
+    UPDATE session SET last_active = NOW() WHERE session_id = #{sessionId}
+  </update>
+
+  <select id="findActiveSessionByRefreshToken">
+    SELECT session_id AS "id", user_id AS "userId", refresh_token AS "refreshToken",
+           user_agent AS "userAgent", ip, browser_name AS "browserName", os_name AS "osName",
+           last_active AS "lastActive", is_active AS "isActive", expires_at AS "expiresAt",
+           created_at AS "createdAt"
+    FROM session
+    WHERE refresh_token = #{refreshToken}
+      AND is_active = true
+      AND expires_at > NOW()
+    LIMIT 1
+  </select>
+
+  <select id="findUserSession">
+    SELECT session_id AS "id", user_id AS "userId", refresh_token AS "refreshToken",
+           user_agent AS "userAgent", ip, browser_name AS "browserName", os_name AS "osName",
+           last_active AS "lastActive", is_active AS "isActive", expires_at AS "expiresAt",
+           created_at AS "createdAt"
+    FROM session
+    WHERE session_id = #{sessionId} AND user_id = #{userId}
+    LIMIT 1
+  </select>
+
+  <select id="listActiveSessions">
+    SELECT session_id AS "id", user_agent AS "userAgent", ip, browser_name AS "browserName",
+           os_name AS "osName", last_active AS "lastActive", created_at AS "createdAt",
+           expires_at AS "expiresAt"
+    FROM session
+    WHERE user_id = #{userId} AND is_active = true
+    ORDER BY last_active DESC
+  </select>
+
+</mapper>

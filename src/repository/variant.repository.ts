@@ -1,376 +1,234 @@
-import type { Prisma } from "@prisma/client";
-import prisma from "../config/database";
+import type { PoolClient } from "pg";
+import { pool } from "../config/database";
+import { selectOne, selectList, execute, withTransaction } from "../config/sql-mapper";
+import type {
+  VariantEntity,
+  VariantImageEntity,
+  VariantSizeEntity,
+  SizeEntity,
+  ColorEntity,
+  ProductEntity,
+} from "../types/entities";
 
-const listInclude = {
-  color: true,
-  product: { select: { id: true, name: true, slug: true } },
-  images: { orderBy: { displayOrder: "asc" as const } },
-  sizes: { include: { size: true } },
-} satisfies Prisma.VariantInclude;
+const NS = "VariantMapper";
 
-const deletedListInclude = {
-  color: true,
-  product: { select: { id: true, name: true } },
-} satisfies Prisma.VariantInclude;
+export type VariantWithRelations = VariantEntity & {
+  color: ColorEntity | null;
+  product?: Pick<ProductEntity, "id" | "name" | "slug"> | null;
+  images: VariantImageEntity[];
+  sizes: (VariantSizeEntity & { size: SizeEntity })[];
+};
 
-const detailInclude = {
-  color: true,
-  product: { select: { id: true, name: true, slug: true } },
-  images: { orderBy: { displayOrder: "asc" as const } },
-  sizes: {
-    include: { size: true },
-    orderBy: { size: { value: "asc" as const } },
-  },
-} satisfies Prisma.VariantInclude;
+async function fetchVariantFull(id: string): Promise<VariantWithRelations | null> {
+  const variant = await selectOne<VariantEntity>(NS, "findActiveById", { id });
+  if (!variant) return null;
+  return enrichVariant(variant);
+}
 
-const byProductInclude = {
-  color: true,
-  images: { orderBy: { displayOrder: "asc" as const } },
-  sizes: {
-    include: { size: true },
-    orderBy: { size: { value: "asc" as const } },
-  },
-} satisfies Prisma.VariantInclude;
-
-const createInclude = {
-  color: true,
-  images: true,
-  sizes: { include: { size: true } },
-} satisfies Prisma.VariantInclude;
+async function enrichVariant(v: VariantEntity): Promise<VariantWithRelations> {
+  const [color, product, images, sizes] = await Promise.all([
+    pool.query<ColorEntity>(`SELECT color_id AS "id", name, code, colors, type FROM color WHERE color_id = $1`, [(v as unknown as { colorId: string }).colorId]).then((r) => r.rows[0] ?? null),
+    pool.query<Pick<ProductEntity, "id" | "name" | "slug">>(`SELECT product_id AS "id", name, slug FROM product WHERE product_id = $1`, [(v as unknown as { productId: string }).productId]).then((r) => r.rows[0] ?? null),
+    pool.query<VariantImageEntity>(`SELECT variant_image_id AS "id", variant_id AS "variantId", url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder" FROM variant_image WHERE variant_id = $1 ORDER BY display_order ASC`, [v.id]).then((r) => r.rows),
+    pool.query<VariantSizeEntity & { sizeValue: number; sizeDescription: string | null; sizeType: string; sizeSizeId: string }>(
+      `SELECT vs.variant_size_id AS "id", vs.variant_id AS "variantId", vs.size_id AS "sizeId",
+              vs.quantity, vs.sku, vs.is_size_available AS "isSizeAvailable",
+              s.value AS "sizeValue", s.description AS "sizeDescription", s.type AS "sizeType"
+       FROM variant_size vs JOIN size s ON vs.size_id = s.size_id
+       WHERE vs.variant_id = $1 ORDER BY s.value ASC`,
+      [v.id]
+    ).then((r) => r.rows.map((row) => ({
+      id: row.id, variantId: row.variantId, sizeId: row.sizeId,
+      quantity: row.quantity, sku: row.sku, isSizeAvailable: row.isSizeAvailable,
+      size: { id: row.sizeId, value: row.sizeValue, description: row.sizeDescription, type: row.sizeType } as SizeEntity,
+    }))),
+  ]);
+  return { ...v, color, product, images, sizes };
+}
 
 export const variantRepository = {
-  /**
-   * Lấy danh sách biến thể hoạt động
-   * @param skip Skip
-   * @param limit Limit
-   * @returns Danh sách biến thể hoạt động
-   */
   listActive(skip: number, limit: number) {
-    const where: Prisma.VariantWhereInput = { deletedAt: null };
     return Promise.all([
-      prisma.variant.findMany({
-        where,
-        skip,
-        take: limit,
-        include: listInclude,
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.variant.count({ where }),
-    ]);
+      selectList<VariantEntity>(NS, "listActive", { limit, offset: skip }),
+      selectOne<{ count: string }>(NS, "countActive", {}),
+    ]).then(async ([rows, cnt]) => {
+      const enriched = await Promise.all(rows.map(enrichVariant));
+      return [enriched, Number(cnt?.count ?? 0)] as [VariantWithRelations[], number];
+    });
   },
 
-  /**
-   * Lấy danh sách biến thể đã xóa
-   * @param skip Skip
-   * @param limit Limit
-   * @returns Danh sách biến thể đã xóa
-   */
   listDeleted(skip: number, limit: number) {
-    const where: Prisma.VariantWhereInput = { deletedAt: { not: null } };
     return Promise.all([
-      prisma.variant.findMany({
-        where,
-        skip,
-        take: limit,
-        include: deletedListInclude,
-        orderBy: { deletedAt: "desc" },
-      }),
-      prisma.variant.count({ where }),
-    ]);
+      selectList<VariantEntity>(NS, "listDeleted", { limit, offset: skip }),
+      selectOne<{ count: string }>(NS, "countDeleted", {}),
+    ]).then(async ([rows, cnt]) => {
+      const enriched = await Promise.all(rows.map(enrichVariant));
+      return [enriched, Number(cnt?.count ?? 0)] as [VariantWithRelations[], number];
+    });
   },
 
-  /**
-   * Tìm biến thể hoạt động theo ID
-   * @param id ID biến thể
-   * @returns Biến thể hoạt động theo ID
-   */
   findActiveById(id: string) {
-    return prisma.variant.findFirst({
-      where: { id, deletedAt: null },
-      include: detailInclude,
-    });
+    return fetchVariantFull(id);
   },
 
-  /**
-   * Tìm biến thể hoạt động theo ID (không include)
-   * @param id ID biến thể
-   * @returns Biến thể hoạt động theo ID (không include)
-   */
   findActiveByIdPlain(id: string) {
-    return prisma.variant.findFirst({
-      where: { id, deletedAt: null },
-    });
+    return selectOne<VariantEntity>(NS, "findActiveByIdPlain", { id });
   },
 
-  /**
-   * Tìm biến thể đã xóa theo ID
-   * @param id ID biến thể
-   * @returns Biến thể đã xóa theo ID
-   */
   findTrashedById(id: string) {
-    return prisma.variant.findFirst({
-      where: { id, deletedAt: { not: null } },
-    });
+    return selectOne<VariantEntity>(NS, "findTrashedById", { id });
   },
 
-  /**
-   * Tìm biến thể theo ID sản phẩm
-   * @param productId ID sản phẩm
-   * @returns Biến thể theo ID sản phẩm
-   */
-  findByProductId(productId: string) {
-    return prisma.variant.findMany({
-      where: { productId, deletedAt: null },
-      include: byProductInclude,
-    });
+  async findByProductId(productId: string) {
+    const rows = await selectList<VariantEntity>(NS, "findByProductId", { productId });
+    return Promise.all(rows.map(enrichVariant));
   },
 
-  /**
-   * Tìm sản phẩm hoạt động theo ID
-   * @param id ID sản phẩm
-   * @returns Sản phẩm hoạt động theo ID
-   */
   findActiveProduct(id: string) {
-    return prisma.product.findFirst({
-      where: { id, deletedAt: null },
-    });
+    return selectOne<Pick<ProductEntity, "id" | "name" | "slug" | "deletedAt">>(NS, "findActiveProduct", { id });
   },
 
-  /**
-   * Tìm màu sắc hoạt động theo ID
-   * @param id ID màu sắc
-   * @returns Màu sắc hoạt động theo ID
-   */
   findActiveColor(id: string) {
-    return prisma.color.findFirst({
-      where: { id, deletedAt: null },
+    return selectOne<ColorEntity>(NS, "findActiveColor", { id });
+  },
+
+  async create(data: {
+    productId: string;
+    colorId: string;
+    price: number;
+    costPrice: number;
+    percentDiscount?: number;
+    isActive?: boolean;
+    sizes?: { sizeId: string; quantity: number; sku?: string; isSizeAvailable?: boolean }[];
+    images?: { url: string; publicId: string; isMain: boolean; displayOrder: number }[];
+  }) {
+    return withTransaction(async (tx: PoolClient) => {
+      const res = await tx.query<VariantEntity>(
+        `INSERT INTO variant (product_id, color_id, price, cost_price, percent_discount, is_active, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW())
+         RETURNING variant_id AS "id", product_id AS "productId", color_id AS "colorId",
+                   price, cost_price AS "costPrice", percent_discount AS "percentDiscount",
+                   is_active AS "isActive", deleted_at AS "deletedAt",
+                   created_at AS "createdAt", updated_at AS "updatedAt"`,
+        [data.productId, data.colorId, data.price, data.costPrice, data.percentDiscount ?? 0, data.isActive ?? true],
+      );
+      const variant = res.rows[0];
+
+      if (data.sizes?.length) {
+        for (const s of data.sizes) {
+          await tx.query(
+            `INSERT INTO variant_size (variant_id, size_id, quantity, sku, is_size_available) VALUES ($1, $2, $3, $4, $5)`,
+            [variant.id, s.sizeId, s.quantity, s.sku ?? null, s.isSizeAvailable ?? true],
+          );
+        }
+      }
+
+      if (data.images?.length) {
+        for (const img of data.images) {
+          await tx.query(
+            `INSERT INTO variant_image (variant_id, url, public_id, is_main, display_order) VALUES ($1, $2, $3, $4, $5)`,
+            [variant.id, img.url, img.publicId, img.isMain, img.displayOrder],
+          );
+        }
+      }
+
+      return fetchVariantFull(variant.id);
     });
   },
 
-  /**
-   * Tạo biến thể
-   * @param data Data
-   * @returns Biến thể đã tạo
-   */
-  create(data: Prisma.VariantUncheckedCreateInput) {
-    return prisma.variant.create({
-      data,
-      include: createInclude,
-    });
+  runTransaction<T>(fn: (client: PoolClient) => Promise<T>) {
+    return withTransaction(fn);
   },
 
-  /**
-   * Chạy transaction
-   * @param fn Function
-   * @returns Kết quả của transaction
-   */
-  runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
-    return prisma.$transaction(fn);
-  },
-
-  /**
-   * Cập nhật biến thể trong transaction
-   * @param tx Transaction client
-   * @param id ID biến thể
-   * @param variantData Data
-   * @param sizes Sizes
-   * @returns Biến thể đã cập nhật
-   */
-  updateInTransaction(
-    tx: Prisma.TransactionClient,
+  async updateInTransaction(
+    tx: PoolClient,
     id: string,
-    variantData: Prisma.VariantUncheckedUpdateInput,
-    sizes?: Array<{
-      sizeId: string;
-      quantity: number;
-      sku?: string;
-      isSizeAvailable?: boolean;
-    }>,
+    variantData: Record<string, unknown>,
+    sizes?: Array<{ sizeId: string; quantity: number; sku?: string; isSizeAvailable?: boolean }>,
   ) {
     if (sizes) {
-      return tx.variantSize.deleteMany({ where: { variantId: id } }).then(() =>
-        tx.variantSize
-          .createMany({
-            data: sizes.map((s) => ({
-              variantId: id,
-              sizeId: s.sizeId,
-              quantity: s.quantity,
-              sku: s.sku,
-              isSizeAvailable: s.isSizeAvailable ?? true,
-            })),
-          })
-          .then(() =>
-            tx.variant.update({
-              where: { id },
-              data: variantData,
-              include: createInclude,
-            }),
-          ),
+      await tx.query(`DELETE FROM variant_size WHERE variant_id = $1`, [id]);
+      for (const s of sizes) {
+        await tx.query(
+          `INSERT INTO variant_size (variant_id, size_id, quantity, sku, is_size_available) VALUES ($1, $2, $3, $4, $5)`,
+          [id, s.sizeId, s.quantity, s.sku ?? null, s.isSizeAvailable ?? true],
+        );
+      }
+    }
+
+    const setClauses: string[] = ["updated_at = NOW()"];
+    const values: unknown[] = [];
+    let idx = 1;
+    const colMap: Record<string, string> = { colorId: "color_id", price: "price", costPrice: "cost_price", percentDiscount: "percent_discount", isActive: "is_active" };
+    for (const [key, val] of Object.entries(variantData)) {
+      const col = colMap[key];
+      if (col && val !== undefined) { setClauses.push(`${col} = $${idx++}`); values.push(val); }
+    }
+    values.push(id);
+    await tx.query(`UPDATE variant SET ${setClauses.join(", ")} WHERE variant_id = $${idx}`, values);
+    return fetchVariantFull(id);
+  },
+
+  softDelete(id: string, deletedById: string) {
+    return execute(NS, "softDelete", { id, deletedById });
+  },
+
+  restore(id: string) {
+    return execute(NS, "restore", { id });
+  },
+
+  updateStatus(id: string, isActive: boolean) {
+    return execute(NS, "updateStatus", { id, isActive });
+  },
+
+  findMaxImageDisplayOrder(variantId: string) {
+    return selectOne<VariantImageEntity>(NS, "findMaxImageDisplayOrder", { variantId });
+  },
+
+  hasMainImage(variantId: string) {
+    return selectOne<VariantImageEntity>(NS, "findMainImage", { variantId });
+  },
+
+  async createManyImages(data: { variantId: string; url: string; publicId: string; isMain: boolean; displayOrder: number }[]) {
+    for (const img of data) {
+      await pool.query(
+        `INSERT INTO variant_image (variant_id, url, public_id, is_main, display_order) VALUES ($1, $2, $3, $4, $5)`,
+        [img.variantId, img.url, img.publicId, img.isMain, img.displayOrder],
       );
     }
-    return tx.variant.update({
-      where: { id },
-      data: variantData,
-      include: createInclude,
-    });
+    return { count: data.length };
   },
 
-  /**
-   * Xóa biến thể
-   * @param id ID biến thể
-   * @param deletedById ID người xóa
-   * @returns Biến thể đã xóa mềm
-   */
-  softDelete(id: string, deletedById: string) {
-    return prisma.variant.update({
-      where: { id },
-      data: { deletedAt: new Date(), deletedById },
-    });
-  },
-
-  /**
-   * Khôi phục biến thể
-   * @param id ID biến thể
-   * @returns Biến thể đã khôi phục
-   */
-  restore(id: string) {
-    return prisma.variant.update({
-      where: { id },
-      data: { deletedAt: null, deletedById: null },
-    });
-  },
-
-  /**
-   * Cập nhật trạng thái biến thể
-   * @param id ID biến thể
-   * @param isActive Trạng thái
-   * @returns Biến thể đã cập nhật trạng thái
-   */
-  updateStatus(id: string, isActive: boolean) {
-    return prisma.variant.update({
-      where: { id },
-      data: { isActive },
-    });
-  },
-
-  /**
-   * Tìm max display order ảnh biến thể
-   * @param variantId ID biến thể
-   * @returns Ảnh biến thể đầu tiên
-   */
-  findMaxImageDisplayOrder(variantId: string) {
-    return prisma.variantImage.findFirst({
-      where: { variantId },
-      orderBy: { displayOrder: "desc" },
-    });
-  },
-
-  /**
-   * Kiểm tra ảnh chính biến thể
-   * @param variantId ID biến thể
-   * @returns Ảnh chính biến thể
-   */
-  hasMainImage(variantId: string) {
-    return prisma.variantImage.findFirst({
-      where: { variantId, isMain: true },
-    });
-  },
-
-  /**
-   * Tạo nhiều ảnh biến thể
-   * @param data Data
-   * @returns Ảnh biến thể đã tạo
-   */
-  createManyImages(data: Prisma.VariantImageCreateManyInput[]) {
-    return prisma.variantImage.createMany({ data });
-  },
-
-  /**
-   * Lấy danh sách ảnh biến thể
-   * @param variantId ID biến thể
-   * @returns Danh sách ảnh biến thể
-   */
   listImages(variantId: string) {
-    return prisma.variantImage.findMany({
-      where: { variantId },
-      orderBy: { displayOrder: "asc" },
-    });
+    return selectList<VariantImageEntity>(NS, "listImages", { variantId });
   },
 
-  /**
-   * Tìm ảnh biến thể
-   * @param variantId ID biến thể
-   * @param imageId ID ảnh
-   * @returns Ảnh biến thể theo ID
-   */
   findImage(variantId: string, imageId: string) {
-    return prisma.variantImage.findFirst({
-      where: { id: imageId, variantId },
-    });
+    return selectOne<VariantImageEntity>(NS, "findImage", { variantId, imageId });
   },
 
-  /**
-   * Tìm ảnh biến thể đầu tiên
-   * @param variantId ID biến thể
-   * @returns Ảnh biến thể đầu tiên
-   */
   findFirstImage(variantId: string) {
-    return prisma.variantImage.findFirst({
-      where: { variantId },
-      orderBy: { displayOrder: "asc" },
-    });
+    return selectOne<VariantImageEntity>(NS, "findFirstImage", { variantId });
   },
 
-  /**
-   * Xóa ảnh biến thể
-   * @param imageId ID ảnh
-   * @returns Ảnh biến thể đã xóa
-   */
   deleteImage(imageId: string) {
-    return prisma.variantImage.delete({ where: { id: imageId } });
+    return execute(NS, "deleteImage", { imageId });
   },
 
-  /**
-   * Đặt ảnh chính biến thể
-   * @param imageId ID ảnh
-   * @returns Ảnh biến thể đã đặt chính
-   */
   setImageMain(imageId: string) {
-    return prisma.variantImage.update({
-      where: { id: imageId },
-      data: { isMain: true },
-    });
+    return execute(NS, "setImageMain", { imageId });
   },
 
-  /**
-   * Xóa tất cả ảnh chính biến thể
-   * @param variantId ID biến thể
-   * @returns Ảnh biến thể đã xóa tất cả chính
-   */
   clearMainImages(variantId: string) {
-    return prisma.variantImage.updateMany({
-      where: { variantId, isMain: true },
-      data: { isMain: false },
-    });
+    return execute(NS, "clearMainImages", { variantId });
   },
 
-  /**
-   * Sắp xếp lại ảnh biến thể
-   * @param variantId ID biến thể
-   * @param imageOrders Danh sách ảnh
-   * @returns Ảnh biến thể đã sắp xếp lại
-   */
-  reorderImages(
-    variantId: string,
-    imageOrders: Array<{ id: string; displayOrder: number }>,
-  ) {
-    return prisma.$transaction(
-      imageOrders.map((item) =>
-        prisma.variantImage.updateMany({
-          where: { id: item.id, variantId },
-          data: { displayOrder: item.displayOrder },
-        }),
-      ),
-    );
+  async reorderImages(variantId: string, imageOrders: Array<{ id: string; displayOrder: number }>) {
+    for (const item of imageOrders) {
+      await pool.query(
+        `UPDATE variant_image SET display_order = $1 WHERE variant_image_id = $2 AND variant_id = $3`,
+        [item.displayOrder, item.id, variantId],
+      );
+    }
   },
 };

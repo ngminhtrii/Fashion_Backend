@@ -1,6 +1,4 @@
-import { Prisma } from '@prisma/client';
-
-/** Filters passed to Prisma metadata query + FTS fallback. */
+/** Filters passed to metadata query + FTS fallback. */
 export type ProductSearchFilters = {
   categoryId?: string;
   gender?: 'male' | 'female' | 'unisex';
@@ -20,7 +18,7 @@ export type ProductSearchHit = {
   category: { name: string };
   brand: { name: string };
   variants: {
-    price: Prisma.Decimal;
+    price: number;
     percentDiscount: number;
   }[];
   metadataScore: number;
@@ -40,20 +38,13 @@ export type AIRecommendationResponse = {
   suggestions?: string[];
 };
 
-export const CHAT_PRODUCT_SELECT = {
-  id: true,
-  name: true,
-  slug: true,
-  rating: true,
-  category: { select: { name: true } },
-  brand: { select: { name: true } },
-  variants: {
-    where: { deletedAt: null, isActive: true },
-    take: 1,
-    select: { price: true, percentDiscount: true },
-  },
-} as const;
-
-export type ChatProductRow = Prisma.ProductGetPayload<{
-  select: typeof CHAT_PRODUCT_SELECT;
-}>;
+/** Shape of a chat product row from raw SQL. */
+export type ChatProductRow = {
+  id: string;
+  name: string;
+  slug: string;
+  rating: number;
+  category: { name: string };
+  brand: { name: string };
+  variants: { price: number; percentDiscount: number }[];
+};

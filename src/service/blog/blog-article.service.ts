@@ -54,20 +54,20 @@ const toAdminDetail = (
   hashtags: row.hashtags,
   ctaText: row.ctaText,
   ctaLink: row.ctaLink,
-  generatedByAI: row.generatedByAI,
+  generatedByAi: row.generatedByAi,
   regenerateCount: row.regenerateCount,
   categoryId: row.categoryId,
   category: row.category,
   seo: row.seo,
-  productIds: row.productRefs.map((r) => r.productId),
-  products: row.productRefs.map((r) => ({
-    id: r.product.id,
-    name: r.product.name,
-    slug: r.product.slug,
-    imageUrl: r.product.images[0]?.url ?? null,
+  productIds: (row.productRefs ?? []).map((r) => r.productId),
+  products: (row.productRefs ?? []).map((r) => ({
+    id: r.product?.id ?? "",
+    name: r.product?.name ?? "",
+    slug: r.product?.slug ?? "",
+    imageUrl: r.product?.images?.[0]?.url ?? null,
     label: r.label,
   })),
-  tags: row.tags.map((t) => t.tag),
+  tags: (row.tags ?? []).map((t) => t),
   isFeatured: Boolean(row.featured),
   featuredSortOrder: row.featured?.sortOrder ?? 0,
   createdAt: row.createdAt.toISOString(),
@@ -110,12 +110,12 @@ export const blogArticleService = {
         excerpt: r.excerpt.slice(0, 160),
         status: r.status,
         coverImageUrl: r.coverImageUrl,
-        generatedByAI: r.generatedByAI,
+        generatedByAi: r.generatedByAi,
         publishedAt: r.publishedAt?.toISOString() ?? null,
         updatedAt: r.updatedAt.toISOString(),
         category: r.category,
         seoScore: r.seo?.seoScore ?? null,
-        productCount: r._count.productRefs,
+        productCount: r.productRefs?.length ?? 0,
         isFeatured: Boolean(r.featured),
       })),
       pagination: buildPagination(page, limit, total),
@@ -163,11 +163,9 @@ export const blogArticleService = {
       hashtags: input.hashtags ?? [],
       ctaText: input.ctaText,
       ctaLink: input.ctaLink,
-      generatedByAI: false,
-      author: authorId ? { connect: { id: authorId } } : undefined,
-      category: input.categoryId
-        ? { connect: { id: input.categoryId } }
-        : undefined,
+      generatedByAi: false,
+      authorId: authorId ?? null,
+      categoryId: input.categoryId ?? null,
     });
 
     await this.applyRelations(row.id, input);
@@ -213,7 +211,7 @@ export const blogArticleService = {
       authorId,
     ).then(async (res) => {
       await blogRepository.updateArticle(res.data.id, {
-        generatedByAI: true,
+        generatedByAi: true,
       });
       const full = await blogRepository.findById(res.data.id);
       return {
@@ -260,11 +258,7 @@ export const blogArticleService = {
       hashtags: input.hashtags,
       ctaText: input.ctaText,
       ctaLink: input.ctaLink,
-      category: input.categoryId
-        ? { connect: { id: input.categoryId } }
-        : input.categoryId === null
-          ? { disconnect: true }
-          : undefined,
+      categoryId: input.categoryId !== undefined ? input.categoryId : undefined,
     });
 
     await this.applyRelations(id, input);
@@ -290,8 +284,8 @@ export const blogArticleService = {
       hashtags: generated.hashtags,
       ctaText: generated.ctaText,
       ctaLink: generated.ctaLink,
-      generatedByAI: true,
-      regenerateCount: { increment: 1 },
+      generatedByAi: true,
+      regenerateCount: (existing.regenerateCount ?? 0) + 1,
     });
 
     await blogRepository.upsertSeo(id, {

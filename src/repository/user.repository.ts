@@ -1,650 +1,434 @@
-import type { Prisma } from "@prisma/client";
-import prisma from "../config/database";
+import type { PoolClient } from "pg";
+import { pool } from "../config/database";
+import { selectOne, selectList, execute, withTransaction } from "../config/sql-mapper";
+import type {
+  UserEntity,
+  AddressEntity,
+  SessionEntity,
+  WishlistEntity,
+  ReviewEntity,
+  ReviewLikeEntity,
+  OrderItemEntity,
+} from "../types/entities";
 
-const profileSelect = {
-  id: true,
-  name: true,
-  email: true,
-  phone: true,
-  role: true,
-  isVerified: true,
-  isActive: true,
-  avatarUrl: true,
-  createdAt: true,
-  updatedAt: true,
-} satisfies Prisma.UserSelect;
-
-const profileUpdateSelect = {
-  id: true,
-  name: true,
-  email: true,
-  phone: true,
-  avatarUrl: true,
-  updatedAt: true,
-} satisfies Prisma.UserSelect;
-
-const adminUserSelect = {
-  id: true,
-  userCode: true,
-  name: true,
-  email: true,
-  phone: true,
-  role: true,
-  isActive: true,
-  isVerified: true,
-  blockedAt: true,
-  avatarUrl: true,
-} satisfies Prisma.UserSelect;
-
-const wishlistInclude = {
-  product: {
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      rating: true,
-      numReviews: true,
-      images: { where: { isMain: true }, take: 1 },
-      variants: {
-        where: { isActive: true, deletedAt: null },
-        select: {
-          id: true,
-          price: true,
-          percentDiscount: true,
-          color: {
-            select: {
-              id: true,
-              name: true,
-              code: true,
-              colors: true,
-              type: true,
-            },
-          },
-        },
-      },
-    },
-  },
-  variant: {
-    select: {
-      id: true,
-      price: true,
-      percentDiscount: true,
-      color: {
-        select: {
-          id: true,
-          name: true,
-          code: true,
-          colors: true,
-          type: true,
-        },
-      },
-      images: { where: { isMain: true }, take: 1 },
-    },
-  },
-} satisfies Prisma.WishlistInclude;
-
-const myReviewInclude = {
-  user: { select: { id: true, name: true, avatarUrl: true } },
-  product: {
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      images: {
-        orderBy: [
-          { isMain: "desc" as const },
-          { displayOrder: "asc" as const },
-        ],
-        take: 1,
-      },
-    },
-  },
-  orderItem: { select: { id: true, productName: true, image: true } },
-} satisfies Prisma.ReviewInclude;
+const NS = "UserMapper";
 
 export const userRepository = {
-  /**
-   * Tìm người dùng theo ID
-   * @param id ID người dùng
-   * @returns Người dùng theo ID
-   */
   findAuthContext(id: string) {
-    return prisma.user.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        email: true,
-        role: true,
-        isActive: true,
-        isVerified: true,
-      },
-    });
+    return selectOne<Pick<UserEntity, "id" | "email" | "role" | "isActive" | "isVerified">>(NS, "findAuthContext", { id });
   },
 
-  /**
-   * Tìm người dùng theo ID
-   * @param id ID người dùng
-   * @returns Người dùng theo ID
-   */
   findProfile(id: string) {
-    return prisma.user.findUnique({
-      where: { id },
-      select: profileSelect,
-    });
+    return selectOne<Pick<UserEntity, "id" | "name" | "email" | "phone" | "role" | "isVerified" | "isActive" | "avatarUrl" | "createdAt" | "updatedAt">>(NS, "findProfile", { id });
   },
 
-  /**
-   * Cập nhật người dùng
-   * @param id ID người dùng
-   * @param data Data
-   * @returns Người dùng đã cập nhật
-   */
-  updateProfile(id: string, data: Prisma.UserUpdateInput) {
-    return prisma.user.update({
-      where: { id },
-      data,
-      select: profileUpdateSelect,
-    });
+  async updateProfile(id: string, data: Partial<UserEntity & { avatarPublicId?: string }>) {
+    const setClauses: string[] = ["updated_at = NOW()"];
+    const values: unknown[] = [];
+    let idx = 1;
+    const colMap: Record<string, string> = {
+      name: "name", email: "email", phone: "phone",
+      avatarUrl: "avatar_url", avatarPublicId: "avatar_public_id",
+    };
+    for (const [key, val] of Object.entries(data)) {
+      if (val === undefined) continue;
+      const col = colMap[key];
+      if (col) { setClauses.push(`${col} = $${idx++}`); values.push(val); }
+    }
+    values.push(id);
+    return pool.query<Pick<UserEntity, "id" | "name" | "email" | "phone" | "avatarUrl" | "updatedAt">>(
+      `UPDATE "user" SET ${setClauses.join(", ")} WHERE user_id = $${idx}
+       RETURNING user_id AS "id", name, email, phone, avatar_url AS "avatarUrl", updated_at AS "updatedAt"`,
+      values,
+    ).then((r) => r.rows[0] ?? null);
   },
 
-  /**
-   * Lấy danh sách địa chỉ
-   * @param userId ID người dùng
-   * @returns Danh sách địa chỉ
-   */
   listAddresses(userId: string) {
-    return prisma.address.findMany({
-      where: { userId },
-      orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
-    });
+    return selectList<AddressEntity>(NS, "listAddresses", { userId });
   },
 
-  /**
-   * Xóa địa chỉ mặc định
-   * @param userId ID người dùng
-   * @returns Địa chỉ mặc định đã xóa
-   */
   clearDefaultAddresses(userId: string) {
-    return prisma.address.updateMany({
-      where: { userId },
-      data: { isDefault: false },
-    });
+    return execute(NS, "clearDefaultAddresses", { userId });
   },
 
-  /**
-   * Đếm số lượng địa chỉ
-   * @param userId ID người dùng
-   * @returns Số lượng địa chỉ
-   */
   countAddresses(userId: string) {
-    return prisma.address.count({ where: { userId } });
+    return selectOne<{ count: string }>(NS, "countAddresses", { userId }).then((r) => Number(r?.count ?? 0));
   },
 
-  /**
-   * Tìm địa chỉ theo ID
-   * @param id ID địa chỉ
-   * @param userId ID người dùng
-   * @returns Địa chỉ theo ID
-   */
   findAddressById(id: string, userId: string) {
-    return prisma.address.findFirst({ where: { id, userId } });
+    return selectOne<AddressEntity>(NS, "findAddressById", { id, userId });
   },
 
-  /**
-   * Tạo địa chỉ
-   * @param data Data
-   * @returns Địa chỉ đã tạo
-   */
-  createAddress(data: Prisma.AddressUncheckedCreateInput) {
-    return prisma.address.create({ data });
+  async createAddress(data: Omit<AddressEntity, "id" | "createdAt" | "updatedAt">) {
+    return pool.query<AddressEntity>(
+      `INSERT INTO address (user_id, name, phone, province, district, ward, detail, is_default, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+       RETURNING address_id AS "id", user_id AS "userId", name, phone, province, district, ward, detail,
+                 is_default AS "isDefault", created_at AS "createdAt", updated_at AS "updatedAt"`,
+      [data.userId, data.name, data.phone, data.province, data.district, data.ward, data.detail, data.isDefault ?? false],
+    ).then((r) => r.rows[0]);
   },
 
-  /**
-   * Cập nhật địa chỉ
-   * @param id ID địa chỉ
-   * @param data Data
-   * @returns Địa chỉ đã cập nhật
-   */
-  updateAddress(id: string, data: Prisma.AddressUpdateInput) {
-    return prisma.address.update({ where: { id }, data });
+  async updateAddress(id: string, data: Partial<AddressEntity>) {
+    const setClauses: string[] = ["updated_at = NOW()"];
+    const values: unknown[] = [];
+    let idx = 1;
+    const colMap: Record<string, string> = {
+      name: "name", phone: "phone", province: "province", district: "district",
+      ward: "ward", detail: "detail", isDefault: "is_default",
+    };
+    for (const [key, val] of Object.entries(data)) {
+      if (val === undefined) continue;
+      const col = colMap[key];
+      if (col) { setClauses.push(`${col} = $${idx++}`); values.push(val); }
+    }
+    values.push(id);
+    return pool.query<AddressEntity>(
+      `UPDATE address SET ${setClauses.join(", ")} WHERE address_id = $${idx}
+       RETURNING address_id AS "id", user_id AS "userId", name, phone, province, district, ward, detail,
+                 is_default AS "isDefault", created_at AS "createdAt", updated_at AS "updatedAt"`,
+      values,
+    ).then((r) => r.rows[0] ?? null);
   },
 
-  /**
-   * Xóa địa chỉ
-   * @param id ID địa chỉ
-   * @returns Địa chỉ đã xóa
-   */
   deleteAddress(id: string) {
-    return prisma.address.delete({ where: { id } });
+    return execute(NS, "deleteAddress", { id });
   },
 
-  /**
-   * Tìm địa chỉ mới nhất
-   * @param userId ID người dùng
-   * @returns Địa chỉ mới nhất
-   */
   findLatestAddress(userId: string) {
-    return prisma.address.findFirst({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-    });
+    return selectOne<AddressEntity>(NS, "findLatestAddress", { userId });
   },
 
-  /**
-   * Lấy danh sách yêu thích
-   * @param userId ID người dùng
-   * @returns Danh sách yêu thích
-   */
-  listWishlist(userId: string) {
-    return prisma.wishlist.findMany({
-      where: { userId },
-      include: wishlistInclude,
-      orderBy: { addedAt: "desc" },
-    });
-  },
+  async listWishlist(userId: string) {
+    const rows = await selectList<WishlistEntity & { productId: string; variantId: string | null }>(NS, "listWishlist", { userId });
+    if (!rows.length) return rows;
 
-  /**
-   * Tìm sản phẩm hoạt động
-   * @param id ID sản phẩm
-   * @returns Sản phẩm hoạt động theo ID
-   */
-  findActiveProduct(id: string) {
-    return prisma.product.findFirst({
-      where: { id, deletedAt: null },
-    });
-  },
+    const productIds = [...new Set(rows.map((r) => r.productId))];
+    const variantIds = [...new Set(rows.filter((r) => r.variantId).map((r) => r.variantId!))] ;
 
-  /**
-   * Tìm yêu thích theo người dùng và sản phẩm
-   * @param userId ID người dùng
-   * @param productId ID sản phẩm
-   * @returns Yêu thích theo người dùng và sản phẩm
-   */
-  findWishlistByUserProduct(userId: string, productId: string) {
-    return prisma.wishlist.findUnique({
-      where: { userId_productId: { userId, productId } },
-    });
-  },
-
-  /**
-   * Tạo yêu thích
-   * @param data Data
-   * @returns Yêu thích đã tạo
-   */
-  createWishlistItem(data: Prisma.WishlistUncheckedCreateInput) {
-    return prisma.wishlist.create({ data });
-  },
-
-  /**
-   * Tìm yêu thích theo ID
-   * @param id ID yêu thích
-   * @param userId ID người dùng
-   * @returns Yêu thích theo ID
-   */
-  findWishlistItem(id: string, userId: string) {
-    return prisma.wishlist.findFirst({ where: { id, userId } });
-  },
-
-  /**
-   * Xóa yêu thích
-   * @param id ID yêu thích
-   * @returns Yêu thích đã xóa
-   */
-  deleteWishlistItem(id: string) {
-    return prisma.wishlist.delete({ where: { id } });
-  },
-
-  /**
-   * Lấy danh sách đánh giá của tôi
-   * @param where Where
-   * @param skip Skip
-   * @param limit Limit
-   * @returns Danh sách đánh giá của tôi
-   */
-  listMyReviews(where: Prisma.ReviewWhereInput, skip: number, limit: number) {
-    return Promise.all([
-      prisma.review.findMany({
-        where,
-        include: myReviewInclude,
-        orderBy: { createdAt: "desc" },
-        skip,
-        take: limit,
-      }),
-      prisma.review.count({ where }),
+    const [products, productImages, variants, variantImages, colors] = await Promise.all([
+      pool.query(
+        `SELECT product_id AS "id", name, slug, rating, num_reviews AS "numReviews"
+         FROM product WHERE product_id = ANY($1) AND deleted_at IS NULL`, [productIds]
+      ).then((r) => r.rows),
+      pool.query(
+        `SELECT product_id AS "productId", url, is_main AS "isMain"
+         FROM product_image WHERE product_id = ANY($1) AND is_main = true LIMIT ${productIds.length}`, [productIds]
+      ).then((r) => r.rows),
+      variantIds.length ? pool.query(
+        `SELECT variant_id AS "id", price, percent_discount AS "percentDiscount", color_id AS "colorId"
+         FROM variant WHERE variant_id = ANY($1) AND deleted_at IS NULL AND is_active = true`, [variantIds]
+      ).then((r) => r.rows) : [],
+      variantIds.length ? pool.query(
+        `SELECT variant_id AS "variantId", url, is_main AS "isMain"
+         FROM variant_image WHERE variant_id = ANY($1) AND is_main = true LIMIT ${variantIds.length}`, [variantIds]
+      ).then((r) => r.rows) : [],
+      pool.query(
+        `SELECT c.color_id AS "id", c.name, c.code, c.colors, c.type, v.variant_id AS "variantId"
+         FROM color c JOIN variant v ON v.color_id = c.color_id
+         WHERE v.product_id = ANY($1) AND v.deleted_at IS NULL AND v.is_active = true`, [productIds]
+      ).then((r) => r.rows),
     ]);
-  },
 
-  /**
-   * Tìm đơn hàng hoàn thành
-   * @param orderItemId ID đơn hàng
-   * @param userId ID người dùng
-   * @returns Đơn hàng hoàn thành theo ID đơn hàng và ID người dùng
-   */
-  findCompletedOrderItem(orderItemId: string, userId: string) {
-    return prisma.orderItem.findFirst({
-      where: { id: orderItemId, order: { userId, status: "completed" } },
-      include: { variant: { select: { productId: true } } },
+    const productMap = new Map(products.map((p: { id: string }) => [p.id, p]));
+    const productImageMap = new Map(productImages.map((img: { productId: string }) => [img.productId, img]));
+    const variantMap = new Map(variants.map((v: { id: string }) => [v.id, v]));
+    const variantImageMap = new Map(variantImages.map((img: { variantId: string }) => [img.variantId, img]));
+    const colorByVariant = new Map(colors.map((c: { variantId: string }) => [c.variantId, c]));
+    const colorsByProduct = new Map<string, typeof colors>();
+    for (const c of colors) {
+      if (!colorsByProduct.has(c.variantId)) colorsByProduct.set(c.variantId, []);
+    }
+    const productVariants = new Map<string, typeof variants>();
+    for (const v of variants) {
+      if (!productVariants.has(v.variantId)) productVariants.set(v.variantId, v);
+    }
+
+    return rows.map((r) => {
+      const product = productMap.get(r.productId) ?? null;
+      const variant = r.variantId ? (variantMap.get(r.variantId) ?? null) : null;
+      const colorList = product ? colors.filter((c: { variantId: string; id: string }) => variants.some((v: { id: string; colorId: string }) => v.colorId === c.id)).slice(0, 5) : [];
+      return {
+        ...r,
+        product: product ? {
+          ...product,
+          images: productImageMap.has(r.productId) ? [productImageMap.get(r.productId)] : [],
+          variants: colorList.map((c: { variantId: string; id: string }) => {
+            const v = variantMap.get(c.variantId) ?? variants.find((vv: { colorId: string }) => vv.colorId === c.id);
+            return v ? { ...v, color: c } : null;
+          }).filter(Boolean),
+        } : null,
+        variant: variant ? {
+          ...variant,
+          color: colorByVariant.get(r.variantId!) ?? null,
+          images: variantImageMap.has(r.variantId!) ? [variantImageMap.get(r.variantId!)] : [],
+        } : null,
+      };
     });
   },
 
-  /**
-   * Tìm đánh giá theo ID đơn hàng
-   * @param orderItemId ID đơn hàng
-   * @returns Đánh giá theo ID đơn hàng
-   */
-  findReviewByOrderItemId(orderItemId: string) {
-    return prisma.review.findUnique({ where: { orderItemId } });
+  findActiveProduct(id: string) {
+    return selectOne<Pick<UserEntity, "id"> & { deletedAt: Date | null }>(NS, "findActiveProduct", { id });
   },
 
-  /**
-   * Tìm đánh giá theo ID và ID người dùng
-   * @param id ID đánh giá
-   * @param userId ID người dùng
-   * @returns Đánh giá theo ID và ID người dùng
-   */
-  findUserReview(id: string, userId: string) {
-    return prisma.review.findFirst({
-      where: { id, userId, deletedAt: null },
-    });
+  findWishlistByUserProduct(userId: string, productId: string) {
+    return selectOne<WishlistEntity>(NS, "findWishlistByUserProduct", { userId, productId });
   },
 
-  /**
-   * Tìm đánh giá hoạt động
-   * @param id ID đánh giá
-   * @returns Đánh giá hoạt động theo ID
-   */
-  findActiveReview(id: string) {
-    return prisma.review.findFirst({
-      where: { id, deletedAt: null, isActive: true },
-    });
+  createWishlistItem(data: { userId: string; productId: string; variantId?: string | null }) {
+    return pool.query<WishlistEntity>(
+      `INSERT INTO wishlist (user_id, product_id, variant_id)
+       VALUES ($1, $2, $3)
+       RETURNING wishlist_id AS "id", user_id AS "userId", product_id AS "productId",
+                 variant_id AS "variantId", added_at AS "addedAt"`,
+      [data.userId, data.productId, data.variantId ?? null],
+    ).then((r) => r.rows[0]);
   },
 
-  /**
-   * Tìm đánh giá thích theo ID đánh giá và ID người dùng
-   * @param reviewId ID đánh giá
-   * @param userId ID người dùng
-   * @returns Đánh giá thích theo ID đánh giá và ID người dùng
-   */
-  findReviewLike(reviewId: string, userId: string) {
-    return prisma.reviewLike.findUnique({
-      where: { reviewId_userId: { reviewId, userId } },
-    });
+  findWishlistItem(id: string, userId: string) {
+    return selectOne<WishlistEntity>(NS, "findWishlistItem", { id, userId });
   },
 
-  /**
-   * Lấy danh sách đơn hàng có thể đánh giá
-   * @param userId ID người dùng
-   * @returns Danh sách đơn hàng có thể đánh giá
-   */
-  listReviewableOrderItems(userId: string) {
-    return prisma.orderItem.findMany({
-      where: {
-        order: {
-          userId,
-          status: "completed",
-          paymentStatus: "paid",
-          deliveredAt: { not: null },
-        },
-        review: null,
-      },
-      include: {
-        order: { select: { id: true, code: true, deliveredAt: true } },
-        variant: {
-          include: {
-            product: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-                images: {
-                  orderBy: [
-                    { isMain: "desc" as const },
-                    { displayOrder: "asc" as const },
-                  ],
-                  take: 1,
-                },
-              },
-            },
-            color: { select: { id: true, name: true, code: true } },
-          },
-        },
-        size: { select: { id: true, value: true, description: true } },
-      },
-      orderBy: { order: { deliveredAt: "desc" } },
-    });
+  deleteWishlistItem(id: string) {
+    return execute(NS, "deleteWishlistItem", { id });
   },
 
-  /**
-   * Chạy transaction
-   * @param fn Function
-   * @returns Kết quả của transaction
-   */
-  runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
-    return prisma.$transaction(fn);
-  },
-
-  /**
-   * Tạo đánh giá và cập nhật thống kê sản phẩm
-   * @param tx Transaction client
-   * @param data Data
-   * @param productId ID sản phẩm
-   * @returns Đánh giá đã tạo
-   */
-  createReviewWithProductStats(
-    tx: Prisma.TransactionClient,
-    data: Prisma.ReviewUncheckedCreateInput,
-    productId: string,
+  async listMyReviews(
+    where: { userId: string; deletedAt?: null; isActive?: boolean },
+    skip: number,
+    limit: number,
   ) {
-    return tx.review.create({ data }).then(async (newReview) => {
-      const stats = await tx.review.aggregate({
-        where: { productId, deletedAt: null, isActive: true },
-        _avg: { rating: true },
-        _count: { rating: true },
-      });
-      await tx.product.update({
-        where: { id: productId },
-        data: {
-          rating: stats._avg.rating || 0,
-          numReviews: stats._count.rating,
-        },
-      });
-      return newReview;
+    const [rows, cnt] = await Promise.all([
+      pool.query<ReviewEntity & Record<string, unknown>>(
+        `SELECT r.review_id AS "id", r.user_id AS "userId", r.product_id AS "productId",
+                r.order_item_id AS "orderItemId", r.rating, r.content,
+                r.number_of_likes AS "numberOfLikes", r.is_active AS "isActive",
+                r.deleted_at AS "deletedAt", r.created_at AS "createdAt", r.updated_at AS "updatedAt",
+                u.name AS "userName", u.avatar_url AS "userAvatarUrl",
+                p.product_id AS "pId", p.name AS "productName", p.slug AS "productSlug",
+                pi.url AS "productImageUrl",
+                oi.order_item_id AS "oiId", oi.product_name AS "oiProductName", oi.image AS "oiImage"
+         FROM review r
+         JOIN "user" u ON r.user_id = u.user_id
+         JOIN product p ON r.product_id = p.product_id
+         LEFT JOIN product_image pi ON p.product_id = pi.product_id AND pi.is_main = true
+         LEFT JOIN order_item oi ON r.order_item_id = oi.order_item_id
+         WHERE r.user_id = $1
+           AND r.deleted_at IS NULL
+           ${where.isActive !== undefined ? `AND r.is_active = ${where.isActive}` : ""}
+         ORDER BY r.created_at DESC
+         LIMIT $2 OFFSET $3`,
+        [where.userId, limit, skip],
+      ).then((r) => r.rows.map((row) => ({
+        id: row.id, userId: row.userId, productId: row.productId,
+        orderItemId: row.orderItemId, rating: row.rating, content: row.content,
+        numberOfLikes: row.numberOfLikes, isActive: row.isActive, deletedAt: row.deletedAt,
+        createdAt: row.createdAt, updatedAt: row.updatedAt,
+        user: { id: row.userId, name: row.userName, avatarUrl: row.userAvatarUrl },
+        product: { id: row.pId, name: row.productName, slug: row.productSlug, images: row.productImageUrl ? [{ url: row.productImageUrl }] : [] },
+        orderItem: row.oiId ? { id: row.oiId, productName: row.oiProductName, image: row.oiImage } : null,
+      }))),
+      pool.query<{ count: string }>(
+        `SELECT COUNT(*) AS count FROM review WHERE user_id = $1 AND deleted_at IS NULL`,
+        [where.userId],
+      ).then((r) => Number(r.rows[0]?.count ?? 0)),
+    ]);
+    return [rows, cnt] as [typeof rows, number];
+  },
+
+  findCompletedOrderItem(orderItemId: string, userId: string) {
+    return pool.query<OrderItemEntity & { variantProductId: string }>(
+      `SELECT oi.order_item_id AS "id", oi.order_id AS "orderId", oi.variant_id AS "variantId",
+              oi.size_id AS "sizeId", oi.product_name AS "productName", oi.quantity, oi.price, oi.image,
+              v.product_id AS "variantProductId"
+       FROM order_item oi
+       JOIN "order" o ON oi.order_id = o.order_id
+       JOIN variant v ON oi.variant_id = v.variant_id
+       WHERE oi.order_item_id = $1 AND o.user_id = $2 AND o.status = 'completed'
+       LIMIT 1`,
+      [orderItemId, userId],
+    ).then((r) => {
+      const row = r.rows[0];
+      if (!row) return null;
+      return { ...row, variant: { productId: row.variantProductId } };
     });
   },
 
-  /**
-   * Cập nhật đánh giá và cập nhật thống kê sản phẩm
-   * @param tx Transaction client
-   * @param id ID đánh giá
-   * @param data Data
-   * @param productId ID sản phẩm
-   * @param recalcRating Cập nhật thống kê sản phẩm
-   * @returns Đánh giá đã cập nhật
-   */
-  updateReviewWithProductStats(
-    tx: Prisma.TransactionClient,
+  findReviewByOrderItemId(orderItemId: string) {
+    return selectOne<ReviewEntity>(NS, "findReviewByOrderItemId", { orderItemId });
+  },
+
+  findUserReview(id: string, userId: string) {
+    return selectOne<ReviewEntity>(NS, "findUserReview", { id, userId });
+  },
+
+  findActiveReview(id: string) {
+    return selectOne<ReviewEntity>(NS, "findActiveReview", { id });
+  },
+
+  findReviewLike(reviewId: string, userId: string) {
+    return selectOne<ReviewLikeEntity>(NS, "findReviewLike", { reviewId, userId });
+  },
+
+  async listReviewableOrderItems(userId: string) {
+    return pool.query<Record<string, unknown>>(
+      `SELECT oi.order_item_id AS "id", oi.order_id AS "orderId", oi.variant_id AS "variantId",
+              oi.size_id AS "sizeId", oi.product_name AS "productName", oi.quantity, oi.price, oi.image,
+              o.order_id AS "oId", o.code AS "oCode", o.delivered_at AS "oDeliveredAt",
+              v.product_id AS "vProductId", v.color_id AS "vColorId",
+              c.color_id AS "cId", c.name AS "cName", c.code AS "cCode",
+              p.product_id AS "pId", p.name AS "pName", p.slug AS "pSlug",
+              pi.url AS "piUrl",
+              s.size_id AS "sId", s.value AS "sValue", s.description AS "sDesc"
+       FROM order_item oi
+       JOIN "order" o ON oi.order_id = o.order_id
+       JOIN variant v ON oi.variant_id = v.variant_id
+       JOIN color c ON v.color_id = c.color_id
+       JOIN product p ON v.product_id = p.product_id
+       LEFT JOIN product_image pi ON p.product_id = pi.product_id AND pi.is_main = true
+       JOIN size s ON oi.size_id = s.size_id
+       WHERE o.user_id = $1
+         AND o.status = 'completed'
+         AND o.payment_status = 'paid'
+         AND o.delivered_at IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM review r WHERE r.order_item_id = oi.order_item_id AND r.deleted_at IS NULL)
+       ORDER BY o.delivered_at DESC`,
+      [userId],
+    ).then((r) => r.rows.map((row) => ({
+      id: row.id, orderId: row.orderId, variantId: row.variantId, sizeId: row.sizeId,
+      productName: row.productName, quantity: row.quantity, price: row.price, image: row.image,
+      order: { id: row.oId, code: row.oCode, deliveredAt: row.oDeliveredAt },
+      variant: {
+        id: row.variantId,
+        color: { id: row.cId, name: row.cName, code: row.cCode },
+        product: { id: row.pId, name: row.pName, slug: row.pSlug, images: row.piUrl ? [{ url: row.piUrl }] : [] },
+      },
+      size: { id: row.sId, value: row.sValue, description: row.sDesc },
+    })));
+  },
+
+  runTransaction<T>(fn: (tx: PoolClient) => Promise<T>) {
+    return withTransaction(fn);
+  },
+
+  async createReviewWithProductStats(tx: PoolClient, data: Partial<ReviewEntity>, productId: string) {
+    const res = await tx.query<ReviewEntity>(
+      `INSERT INTO review (user_id, product_id, order_item_id, rating, content, is_active, updated_at)
+       VALUES ($1, $2, $3, $4, $5, true, NOW())
+       RETURNING review_id AS "id", user_id AS "userId", product_id AS "productId",
+                 order_item_id AS "orderItemId", rating, content,
+                 number_of_likes AS "numberOfLikes", is_active AS "isActive",
+                 deleted_at AS "deletedAt", created_at AS "createdAt", updated_at AS "updatedAt"`,
+      [data.userId, data.productId, data.orderItemId, data.rating, data.content],
+    );
+    const newReview = res.rows[0];
+    const stats = await tx.query<{ avg: string; count: string }>(
+      `SELECT AVG(rating)::float8 AS avg, COUNT(*) AS count FROM review WHERE product_id = $1 AND deleted_at IS NULL AND is_active = true`,
+      [productId],
+    ).then((r) => r.rows[0]);
+    await tx.query(
+      `UPDATE product SET rating = $1, num_reviews = $2, updated_at = NOW() WHERE product_id = $3`,
+      [parseFloat(stats?.avg ?? "0"), Number(stats?.count ?? 0), productId],
+    );
+    return newReview;
+  },
+
+  async updateReviewWithProductStats(
+    tx: PoolClient,
     id: string,
-    data: Prisma.ReviewUpdateInput,
+    data: { rating?: number; content?: string; isActive?: boolean; deletedAt?: Date | null; deletedById?: string | null },
     productId: string,
     recalcRating: boolean,
   ) {
-    return tx.review.update({ where: { id }, data }).then(async (updated) => {
-      if (recalcRating) {
-        const stats = await tx.review.aggregate({
-          where: { productId, deletedAt: null, isActive: true },
-          _avg: { rating: true },
-          _count: { rating: true },
-        });
-        await tx.product.update({
-          where: { id: productId },
-          data: {
-            rating: stats._avg.rating || 0,
-            numReviews: stats._count.rating,
-          },
-        });
-      }
-      return updated;
-    });
+    const setClauses: string[] = ["updated_at = NOW()"];
+    const values: unknown[] = [];
+    let idx = 1;
+    if (data.rating !== undefined) { setClauses.push(`rating = $${idx++}`); values.push(data.rating); }
+    if (data.content !== undefined) { setClauses.push(`content = $${idx++}`); values.push(data.content); }
+    if (data.isActive !== undefined) { setClauses.push(`is_active = $${idx++}`); values.push(data.isActive); }
+    if (data.deletedAt !== undefined) { setClauses.push(`deleted_at = $${idx++}`); values.push(data.deletedAt); }
+    if (data.deletedById !== undefined) { setClauses.push(`deleted_by_id = $${idx++}`); values.push(data.deletedById); }
+    values.push(id);
+    const updated = await tx.query<ReviewEntity>(
+      `UPDATE review SET ${setClauses.join(", ")} WHERE review_id = $${idx}
+       RETURNING review_id AS "id", user_id AS "userId", product_id AS "productId",
+                 order_item_id AS "orderItemId", rating, content,
+                 number_of_likes AS "numberOfLikes", is_active AS "isActive",
+                 deleted_at AS "deletedAt", created_at AS "createdAt", updated_at AS "updatedAt"`,
+      values,
+    ).then((r) => r.rows[0]);
+
+    if (recalcRating) {
+      const stats = await tx.query<{ avg: string; count: string }>(
+        `SELECT AVG(rating)::float8 AS avg, COUNT(*) AS count FROM review WHERE product_id = $1 AND deleted_at IS NULL AND is_active = true`,
+        [productId],
+      ).then((r) => r.rows[0]);
+      await tx.query(
+        `UPDATE product SET rating = $1, num_reviews = $2, updated_at = NOW() WHERE product_id = $3`,
+        [parseFloat(stats?.avg ?? "0"), Number(stats?.count ?? 0), productId],
+      );
+    }
+    return updated;
   },
 
-  /**
-   * Xóa đánh giá và cập nhật thống kê sản phẩm
-   * @param tx Transaction client
-   * @param id ID đánh giá
-   * @param productId ID sản phẩm
-   * @param deletedById ID người xóa
-   * @returns Đánh giá đã xóa
-   */
-  softDeleteReviewWithProductStats(
-    tx: Prisma.TransactionClient,
-    id: string,
-    productId: string,
-    deletedById: string,
-  ) {
-    return tx.review
-      .update({
-        where: { id },
-        data: { deletedAt: new Date(), deletedById },
-      })
-      .then(async () => {
-        const stats = await tx.review.aggregate({
-          where: { productId, deletedAt: null, isActive: true },
-          _avg: { rating: true },
-          _count: { rating: true },
-        });
-        await tx.product.update({
-          where: { id: productId },
-          data: {
-            rating: stats._avg.rating || 0,
-            numReviews: stats._count.rating,
-          },
-        });
-      });
+  async softDeleteReviewWithProductStats(tx: PoolClient, id: string, productId: string, deletedById: string) {
+    await tx.query(
+      `UPDATE review SET deleted_at = NOW(), deleted_by_id = $1, updated_at = NOW() WHERE review_id = $2`,
+      [deletedById, id],
+    );
+    const stats = await tx.query<{ avg: string; count: string }>(
+      `SELECT AVG(rating)::float8 AS avg, COUNT(*) AS count FROM review WHERE product_id = $1 AND deleted_at IS NULL AND is_active = true`,
+      [productId],
+    ).then((r) => r.rows[0]);
+    await tx.query(
+      `UPDATE product SET rating = $1, num_reviews = $2, updated_at = NOW() WHERE product_id = $3`,
+      [parseFloat(stats?.avg ?? "0"), Number(stats?.count ?? 0), productId],
+    );
   },
 
-  /**
-   * Xóa đánh giá thích
-   * @param reviewId ID đánh giá
-   * @param userId ID người dùng
-   * @returns Đánh giá thích đã xóa
-   */
   removeReviewLike(reviewId: string, userId: string) {
-    return prisma.$transaction([
-      prisma.reviewLike.delete({
-        where: { reviewId_userId: { reviewId, userId } },
-      }),
-      prisma.review.update({
-        where: { id: reviewId },
-        data: { numberOfLikes: { decrement: 1 } },
-      }),
-    ]);
+    return withTransaction(async (tx: PoolClient) => {
+      await tx.query(`DELETE FROM review_like WHERE review_id = $1 AND user_id = $2`, [reviewId, userId]);
+      await tx.query(`UPDATE review SET number_of_likes = number_of_likes - 1 WHERE review_id = $1`, [reviewId]);
+    });
   },
 
-  /**
-   * Thêm đánh giá thích
-   * @param reviewId ID đánh giá
-   * @param userId ID người dùng
-   * @returns Đánh giá thích đã thêm
-   */
   addReviewLike(reviewId: string, userId: string) {
-    return prisma.$transaction([
-      prisma.reviewLike.create({ data: { reviewId, userId } }),
-      prisma.review.update({
-        where: { id: reviewId },
-        data: { numberOfLikes: { increment: 1 } },
-      }),
-    ]);
+    return withTransaction(async (tx: PoolClient) => {
+      await tx.query(`INSERT INTO review_like (review_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [reviewId, userId]);
+      await tx.query(`UPDATE review SET number_of_likes = number_of_likes + 1 WHERE review_id = $1`, [reviewId]);
+    });
   },
 
-  /**
-   * Lấy danh sách người dùng (admin)
-   * @returns Danh sách người dùng (admin)
-   */
   listAdminUsers() {
-    return prisma.user.findMany({
-      select: adminUserSelect,
-      orderBy: { createdAt: "desc" },
-    });
+    return selectList<Pick<UserEntity, "id" | "userCode" | "name" | "email" | "phone" | "role" | "isActive" | "isVerified" | "blockedAt" | "avatarUrl">>(NS, "listAdminUsers", {});
   },
 
-  /**
-   * Tìm người dùng (admin)
-   * @param id ID người dùng
-   * @returns Người dùng (admin) theo ID
-   */
   findAdminUser(id: string) {
-    return prisma.user.findUnique({
-      where: { id },
-      select: adminUserSelect,
-    });
+    return selectOne<Pick<UserEntity, "id" | "userCode" | "name" | "email" | "phone" | "role" | "isActive" | "isVerified" | "blockedAt" | "avatarUrl">>(NS, "findAdminUser", { id });
   },
 
-  /**
-   * Tìm vai trò người dùng
-   * @param id ID người dùng
-   * @returns Vai trò người dùng theo ID
-   */
   findUserRole(id: string) {
-    return prisma.user.findUnique({
-      where: { id },
-      select: { id: true, role: true },
-    });
+    return selectOne<Pick<UserEntity, "id" | "role">>(NS, "findUserRole", { id });
   },
 
-  /**
-   * Lấy danh sách phiên đăng nhập
-   * @returns Danh sách phiên đăng nhập
-   */
   listActiveSessions() {
-    return prisma.session.findMany({
-      where: { isActive: true },
-      select: {
-        id: true,
-        userId: true,
-        userAgent: true,
-        ip: true,
-        browserName: true,
-        createdAt: true,
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    return selectList<Pick<SessionEntity, "id" | "userId" | "userAgent" | "ip" | "browserName" | "createdAt">>(NS, "listActiveSessions", {});
   },
 
-  /**
-   * Khóa / mở khóa người dùng
-   * @param userId ID người dùng
-   * @param isBlock Khóa
-   * @returns Người dùng đã khóa / mở khóa
-   */
   blockUser(userId: string, isBlock: boolean) {
-    return prisma.$transaction([
-      prisma.user.update({
-        where: { id: userId },
-        data: {
-          isActive: !isBlock,
-          blockedAt: isBlock ? new Date() : null,
-        },
-      }),
-      ...(isBlock
-        ? [
-            prisma.session.updateMany({
-              where: { userId },
-              data: { isActive: false },
-            }),
-          ]
-        : []),
-    ]);
+    return withTransaction(async (tx: PoolClient) => {
+      await tx.query(
+        `UPDATE "user" SET is_active = $1, blocked_at = $2, updated_at = NOW() WHERE user_id = $3`,
+        [!isBlock, isBlock ? new Date() : null, userId],
+      );
+      if (isBlock) {
+        await tx.query(`UPDATE session SET is_active = false WHERE user_id = $1`, [userId]);
+      }
+    });
   },
 
-  /**
-   * Đăng xuất tất cả phiên của người dùng
-   * @param userId ID người dùng
-   * @returns Phiên đăng nhập đã đăng xuất
-   */
   logoutUserSessions(userId: string) {
-    return prisma.session.updateMany({
-      where: { userId, isActive: true },
-      data: { isActive: false },
-    });
+    return execute(NS, "logoutUserSessions", { userId });
   },
 };

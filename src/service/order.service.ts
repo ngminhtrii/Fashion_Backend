@@ -1,5 +1,6 @@
-import type { Prisma } from "@prisma/client";
+import type { PoolClient } from "pg";
 import { AppError } from "../exceptions/app-error";
+import type { OrderStatus, PaymentStatus, ShippingStatus, PaymentMethod } from "../common/constants/domain-values";
 import { orderRepository } from "../repository/order.repository";
 import { generateOrderCode } from "../common/utils/order-code";
 import { DEFAULT_SHIPPING_FEE } from "../common/constants/order.constants";
@@ -54,7 +55,7 @@ function mapPublicOrder<T extends { status: string; shippingStatus?: string }>(
  * @returns Promise<void>
  */
 async function restoreInventoryIfDeducted(
-  tx: Prisma.TransactionClient,
+  tx: PoolClient,
   orderId: string,
   inventoryDeducted: boolean,
 ) {
@@ -78,7 +79,7 @@ async function restoreInventoryIfDeducted(
  * @returns Promise<void>
  */
 async function releaseCouponOnCancel(
-  tx: Prisma.TransactionClient,
+  tx: PoolClient,
   couponId: string | null,
   options?: { userId?: string; resetUserCoupon?: boolean },
 ) {
@@ -96,7 +97,6 @@ async function releaseCouponOnCancel(
 /**
  * Dựng điều kiện lọc danh sách đơn
  * @param params Parameters
- * @returns Prisma.OrderWhereInput
  */
 function buildOrderListWhere(params: {
   userId: string;
@@ -105,17 +105,15 @@ function buildOrderListWhere(params: {
   paymentStatus?: string;
   shippingStatus?: string;
   search?: string;
-}): Prisma.OrderWhereInput {
-  const where: Prisma.OrderWhereInput = {};
+}) {
+  const where: { userId?: string; status?: string; paymentStatus?: string; shippingStatus?: string; code?: string } = {};
   if (!params.isAdmin) {
     where.userId = params.userId;
   }
   if (params.status) {
     where.status = params.status;
   }
-  if (params.paymentStatus === "not_paid") {
-    where.paymentStatus = { in: ["unpaid", "pending"] };
-  } else if (params.paymentStatus) {
+  if (params.paymentStatus && params.paymentStatus !== "not_paid") {
     where.paymentStatus = params.paymentStatus;
   }
   if (params.shippingStatus) {
@@ -124,12 +122,7 @@ function buildOrderListWhere(params: {
   if (params.search && params.isAdmin) {
     const search = params.search.trim();
     if (search) {
-      where.OR = [
-        { code: { contains: search, mode: "insensitive" } },
-        { user: { name: { contains: search, mode: "insensitive" } } },
-        { user: { email: { contains: search, mode: "insensitive" } } },
-        { shippingPhone: { contains: search, mode: "insensitive" } },
-      ];
+      where.code = search;
     }
   }
   return where;
@@ -148,7 +141,7 @@ interface CheckoutContext {
   discount: number;
   total: number;
   code: string;
-  paymentStatusOnCreate: string;
+  paymentStatusOnCreate: PaymentStatus;
   couponData: CouponData;
 }
 
@@ -195,7 +188,7 @@ async function loadCheckoutContext(
     couponData = resolved.coupon;
   }
 
-  const paymentStatusOnCreate: string =
+  const paymentStatusOnCreate: PaymentStatus =
     paymentMethod === "cod" ? "unpaid" : "pending";
 
   return {
@@ -221,7 +214,7 @@ async function loadCheckoutContext(
  * @returns Promise<{ order: { id: string }; vnpayTxnRef?: string }>
  */
 async function commitCheckout(
-  tx: Prisma.TransactionClient,
+  tx: PoolClient,
   ctx: CheckoutContext,
 ): Promise<{ order: { id: string }; vnpayTxnRef?: string }> {
   const {
@@ -275,26 +268,18 @@ async function commitCheckout(
     couponType: couponData?.type,
     couponValue: couponData?.value,
     couponMaxDiscount: couponData?.maxDiscount,
-    items: {
-      create: cart.items.map((item: CartItem) => ({
-        variantId: item.variantId,
-        sizeId: item.sizeId,
-        productName: item.productName,
-        quantity: item.quantity,
-        price: item.price,
-        image: item.image,
-      })),
-    },
-    statusHistory: {
-      create: {
-        status: "pending",
-        note: "Order placed",
-        updatedById: userId,
-      },
-    },
-    paymentHistory: {
-      create: { status: paymentStatusOnCreate, method: paymentMethod },
-    },
+    items: cart.items.map((item: CartItem) => ({
+      variantId: item.variantId,
+      sizeId: item.sizeId,
+      productName: item.productName,
+      quantity: item.quantity,
+      price: item.price,
+      image: item.image,
+    })),
+  });
+
+  await orderRepository.createOrderStatusHistory(tx, {
+    orderId: created.id, status: "pending", note: "Order placed", updatedById: userId,
   });
 
   for (const item of cart.items) {
@@ -463,30 +448,26 @@ async function markShipping(
   if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
 
   await orderRepository.runTransaction(async (tx) => {
-    const fresh = await tx.order.findUnique({ where: { id: orderId } });
-    if (!fresh) return;
-    if (fresh.shippingStatus === "shipping" && fresh.status === "shipping") {
-      return;
+    const freshRow = await tx.query<{ id: string; shippingStatus: string; status: string }>(
+      `SELECT order_id AS "id", shipping_status AS "shippingStatus", status FROM "order" WHERE order_id = $1 LIMIT 1`,
+      [orderId],
+    ).then((r) => r.rows[0] ?? null);
+    if (!freshRow) return;
+    if (freshRow.shippingStatus === "shipping" && freshRow.status === "shipping") return;
+    if (freshRow.shippingStatus !== "shipping") {
+      assertShippingStatusTransition(freshRow.shippingStatus as ShippingStatus, "shipping");
     }
-    if (fresh.shippingStatus !== "shipping") {
-      assertShippingStatusTransition(fresh.shippingStatus, "shipping");
-    }
-    const data: Prisma.OrderUpdateInput = {
-      shippingStatus: "shipping",
-      shippingAt: new Date(),
-    };
-    if (fresh.status === "confirmed") {
+    const data: Record<string, unknown> = { shippingStatus: "shipping", shippingAt: new Date() };
+    if (freshRow.status === "confirmed") {
       assertOrderStatusTransition("confirmed", "shipping");
       data.status = "shipping";
     }
-    await tx.order.update({ where: { id: orderId }, data });
-    await tx.orderStatusHistory.create({
-      data: {
-        orderId,
-        status: fresh.status === "confirmed" ? "shipping" : fresh.status,
-        note: note ?? "Out for delivery",
-        updatedById: adminUserId,
-      },
+    await orderRepository.updateOrder(tx, orderId, data);
+    await orderRepository.createOrderStatusHistory(tx, {
+      orderId,
+      status: freshRow.status === "confirmed" ? "shipping" : freshRow.status,
+      note: note ?? "Out for delivery",
+      updatedById: adminUserId,
     });
   });
 }
@@ -506,11 +487,11 @@ async function executeConfirmOrder(
   const order = await orderRepository.findOrderById(orderId);
   if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
   assertCanAdminConfirmOrder({
-    paymentMethod: order.paymentMethod,
-    paymentStatus: order.paymentStatus,
-    orderStatus: order.status,
+    paymentMethod: order.paymentMethod as PaymentMethod,
+    paymentStatus: order.paymentStatus as PaymentStatus,
+    orderStatus: order.status as OrderStatus,
   });
-  assertOrderStatusTransition(order.status, "confirmed");
+  assertOrderStatusTransition(order.status as OrderStatus, "confirmed");
   await orderRepository.updateOrderStatusWithHistory(
     orderId,
     { status: "confirmed", confirmedAt: new Date() },
@@ -542,18 +523,18 @@ async function executeMarkDelivered(
       (order.shippingStatus === "pending" ||
         order.shippingStatus === "packing"));
   if (!shippingReady) {
-    assertShippingStatusTransition(order.shippingStatus, "delivered");
+    assertShippingStatusTransition(order.shippingStatus as ShippingStatus, "delivered");
   }
-  assertOrderStatusTransition(order.status, "completed");
+  assertOrderStatusTransition(order.status as OrderStatus, "completed");
   const nextPay = paymentStatusForDelivered(
-    order.paymentMethod,
-    order.paymentStatus,
+    order.paymentMethod as PaymentMethod,
+    order.paymentStatus as PaymentStatus,
   );
-  assertPaymentStatusTransition(order.paymentStatus, nextPay);
+  assertPaymentStatusTransition(order.paymentStatus as PaymentStatus, nextPay);
   const paymentStatusChanged = order.paymentStatus !== nextPay;
 
   await orderRepository.runTransaction(async (tx) => {
-    const orderUpdate: Prisma.OrderUpdateInput = {
+    const orderUpdate: Record<string, unknown> = {
       status: "completed",
       shippingStatus: "delivered",
       deliveredAt: new Date(),
@@ -564,24 +545,18 @@ async function executeMarkDelivered(
         orderUpdate.paidAt = new Date();
       }
     }
-    await tx.order.update({ where: { id: orderId }, data: orderUpdate });
-    await tx.orderStatusHistory.create({
-      data: {
-        orderId,
-        status: "completed",
-        note: note ?? "Delivered",
-        updatedById: adminUserId,
-      },
+    await orderRepository.updateOrder(tx, orderId, orderUpdate);
+    await orderRepository.createOrderStatusHistory(tx, {
+      orderId,
+      status: "completed",
+      note: note ?? "Delivered",
+      updatedById: adminUserId,
     });
     if (paymentStatusChanged) {
-      await tx.orderPaymentHistory.create({
-        data: {
-          orderId,
-          status: nextPay,
-          method: order.paymentMethod,
-          amount: order.totalAfterDiscountAndShipping,
-        },
-      });
+      await tx.query(
+        `INSERT INTO order_payment_history (order_id, status, method, amount) VALUES ($1, $2, $3, $4)`,
+        [orderId, nextPay, order.paymentMethod, order.totalAfterDiscountAndShipping],
+      );
     }
   });
 }
@@ -666,7 +641,7 @@ export const orderService = {
    */
   async getOrderById(orderId: string, userId: string, role: UserRole) {
     const isAdmin = isAdminRole(role);
-    const where: Prisma.OrderWhereInput = {
+    const where = {
       id: orderId,
       ...(isAdmin ? {} : { userId }),
     };
@@ -783,25 +758,20 @@ export const orderService = {
     if (order.status === "cancelled" || order.status === "completed") {
       throw new AppError(ErrorMessages.ORDER_SHIPPING_TERMINAL, 400);
     }
-    assertShippingStatusTransition(order.shippingStatus, next);
+    assertShippingStatusTransition(order.shippingStatus as ShippingStatus, next as ShippingStatus);
     await orderRepository.runTransaction(async (tx) => {
-      const data: Prisma.OrderUpdateInput = { shippingStatus: next };
+      const data: Record<string, unknown> = { shippingStatus: next };
       if (next === "shipping" && order.status === "confirmed") {
         assertOrderStatusTransition("confirmed", "shipping");
         data.status = "shipping";
         data.shippingAt = new Date();
       }
-      await tx.order.update({ where: { id: orderId }, data });
-      await tx.orderStatusHistory.create({
-        data: {
-          orderId,
-          status:
-            next === "shipping" && order.status === "confirmed"
-              ? "shipping"
-              : order.status,
-          note: `Shipping → ${next}${note ? `: ${note}` : ""}`,
-          updatedById: adminUserId,
-        },
+      await orderRepository.updateOrder(tx, orderId, data);
+      await orderRepository.createOrderStatusHistory(tx, {
+        orderId,
+        status: next === "shipping" && order.status === "confirmed" ? "shipping" : order.status,
+        note: `Shipping → ${next}${note ? `: ${note}` : ""}`,
+        updatedById: adminUserId,
       });
     });
     return { data: null, message: SuccessMessages.ORDER_SHIPPING_UPDATED };
@@ -824,27 +794,21 @@ export const orderService = {
     if (order.paymentMethod === "vnpay" && order.paymentStatus === "paid") {
       throw new AppError(ErrorMessages.ORDER_VNPAY_DELIVERY_FAILED, 400);
     }
-    assertShippingStatusTransition(order.shippingStatus, "delivery_failed");
-    assertOrderStatusTransition(order.status, "cancelled");
+    assertShippingStatusTransition(order.shippingStatus as ShippingStatus, "delivery_failed");
+    assertOrderStatusTransition(order.status as OrderStatus, "cancelled");
     await orderRepository.runTransaction(async (tx) => {
-      await tx.order.update({
-        where: { id: orderId },
-        data: {
-          shippingStatus: "delivery_failed",
-          status: "cancelled",
-          paymentStatus:
-            order.paymentMethod === "cod" ? "unpaid" : order.paymentStatus,
-          cancelledAt: new Date(),
-          cancelReason: note ?? "Delivery failed",
-        },
+      await orderRepository.updateOrder(tx, orderId, {
+        shippingStatus: "delivery_failed",
+        status: "cancelled",
+        paymentStatus: order.paymentMethod === "cod" ? "unpaid" : order.paymentStatus,
+        cancelledAt: new Date(),
+        cancelReason: note ?? "Delivery failed",
       });
-      await tx.orderStatusHistory.create({
-        data: {
-          orderId,
-          status: "cancelled",
-          note: note ?? "Delivery failed",
-          updatedById: adminUserId,
-        },
+      await orderRepository.createOrderStatusHistory(tx, {
+        orderId,
+        status: "cancelled",
+        note: note ?? "Delivery failed",
+        updatedById: adminUserId,
       });
       await restoreInventoryIfDeducted(tx, orderId, order.inventoryDeducted);
       await releaseCouponOnCancel(tx, order.couponId);
@@ -871,32 +835,23 @@ export const orderService = {
     if (order.paymentStatus !== "paid") {
       throw new AppError(ErrorMessages.ORDER_REFUND_PAID_ONLY, 400);
     }
-    const nextPay: string = partial ? "partial_refund" : "refunded";
-    assertPaymentStatusTransition(order.paymentStatus, nextPay);
-    const nextOrder: string = "refunded";
-    assertOrderStatusTransition(order.status, nextOrder);
+    const nextPay = (partial ? "partial_refund" : "refunded") as PaymentStatus;
+    assertPaymentStatusTransition(order.paymentStatus as PaymentStatus, nextPay);
+    const nextOrder = "refunded" as OrderStatus;
+    assertOrderStatusTransition(order.status as OrderStatus, nextOrder);
 
     await orderRepository.runTransaction(async (tx) => {
-      await tx.order.update({
-        where: { id: orderId },
-        data: { paymentStatus: nextPay, status: nextOrder },
+      await orderRepository.updateOrder(tx, orderId, { paymentStatus: nextPay, status: nextOrder });
+      await orderRepository.createOrderStatusHistory(tx, {
+        orderId,
+        status: nextOrder,
+        note: note ?? `Refund (${partial ? "partial" : "full"})`,
+        updatedById: adminUserId,
       });
-      await tx.orderStatusHistory.create({
-        data: {
-          orderId,
-          status: nextOrder,
-          note: note ?? `Refund (${partial ? "partial" : "full"})`,
-          updatedById: adminUserId,
-        },
-      });
-      await tx.orderPaymentHistory.create({
-        data: {
-          orderId,
-          status: nextPay,
-          method: order.paymentMethod,
-          amount: order.totalAfterDiscountAndShipping,
-        },
-      });
+      await tx.query(
+        `INSERT INTO order_payment_history (order_id, status, method, amount) VALUES ($1, $2, $3, $4)`,
+        [orderId, nextPay, order.paymentMethod, order.totalAfterDiscountAndShipping],
+      );
     });
     return { data: null, message: SuccessMessages.ORDER_REFUND_RECORDED };
   },
@@ -911,7 +866,7 @@ export const orderService = {
     limit: number;
     status?: string;
   }) {
-    const where: Prisma.CancelRequestWhereInput = {};
+    const where: { status?: string } = {};
     if (params.status) {
       where.status = params.status;
     }
@@ -960,9 +915,9 @@ export const orderService = {
       if (status === "approved") {
         const wasPaid = order.paymentStatus === "paid";
         if (wasPaid) {
-          assertPaymentStatusTransition(order.paymentStatus, "refunded");
+          assertPaymentStatusTransition(order.paymentStatus as PaymentStatus, "refunded");
         }
-        assertOrderStatusTransition(order.status, "cancelled");
+        assertOrderStatusTransition(order.status as OrderStatus, "cancelled");
         await orderRepository.updateOrder(tx, cancelReq.orderId, {
           status: "cancelled",
           cancelReason: cancelReq.reason,
@@ -977,14 +932,11 @@ export const orderService = {
           updatedById: adminUserId,
         });
         if (wasPaid) {
-          await tx.orderPaymentHistory.create({
-            data: {
-              orderId: cancelReq.orderId,
-              status: "refunded",
-              method: order.paymentMethod,
-              amount: order.totalAfterDiscountAndShipping,
-            },
-          });
+          await tx.query(
+            `INSERT INTO order_payment_history (order_id, status, method, amount)
+             VALUES ($1, 'refunded', $2, $3)`,
+            [cancelReq.orderId, order.paymentMethod, order.totalAfterDiscountAndShipping],
+          );
         }
         await restoreInventoryIfDeducted(
           tx,
@@ -1029,21 +981,20 @@ export const orderService = {
     }
 
     const txnRef = await orderRepository.runTransaction(async (tx) => {
-      const fresh = await tx.order.findUnique({ where: { id: orderId } });
+      const freshRows = await tx.query<{ payment_status: string; status: string }>(
+        `SELECT payment_status, status FROM "order" WHERE order_id = $1`,
+        [orderId],
+      );
+      const fresh = freshRows.rows[0];
       if (!fresh) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
-      if (fresh.paymentStatus === "failed") {
-        assertPaymentStatusTransition(fresh.paymentStatus, "pending");
+      if (fresh.payment_status === "failed") {
+        assertPaymentStatusTransition(fresh.payment_status as PaymentStatus, "pending");
       }
-      if (fresh.paymentStatus === "failed" || fresh.status === "cancelled") {
-        await tx.order.update({
-          where: { id: orderId },
-          data: {
-            status: "pending",
-            paymentStatus: "pending",
-            cancelledAt: null,
-            cancelReason: null,
-          },
-        });
+      if (fresh.payment_status === "failed" || fresh.status === "cancelled") {
+        await tx.query(
+          `UPDATE "order" SET status = 'pending', payment_status = 'pending', cancelled_at = NULL, cancel_reason = NULL WHERE order_id = $1`,
+          [orderId],
+        );
       }
       return paymentService.createPendingVnpayTransactionInTx(
         tx,

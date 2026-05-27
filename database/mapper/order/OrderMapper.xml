@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="OrderMapper">
+
+  <sql id="orderCols">
+    o.order_id AS "id", o.code, o.user_id AS "userId",
+    o.shipping_name AS "shippingName", o.shipping_phone AS "shippingPhone",
+    o.shipping_province AS "shippingProvince", o.shipping_district AS "shippingDistrict",
+    o.shipping_ward AS "shippingWard", o.shipping_detail AS "shippingDetail",
+    o.note, o.sub_total AS "subTotal", o.shipping_fee AS "shippingFee",
+    o.discount, o.total_after_discount_and_shipping AS "totalAfterDiscountAndShipping",
+    o.status, o.shipping_status AS "shippingStatus",
+    o.inventory_deducted AS "inventoryDeducted",
+    o.coupon_id AS "couponId", o.coupon_code AS "couponCode",
+    o.coupon_type AS "couponType", o.coupon_value AS "couponValue",
+    o.coupon_max_discount AS "couponMaxDiscount",
+    o.payment_method AS "paymentMethod", o.payment_status AS "paymentStatus",
+    o.payment_transaction_id AS "paymentTransactionId",
+    o.paid_at AS "paidAt", o.has_cancel_request AS "hasCancelRequest",
+    o.cancel_reason AS "cancelReason", o.cancelled_at AS "cancelledAt",
+    o.delivered_at AS "deliveredAt", o.confirmed_at AS "confirmedAt",
+    o.shipping_at AS "shippingAt",
+    o.created_at AS "createdAt", o.updated_at AS "updatedAt"
+  </sql>
+
+  <sql id="orderItemCols">
+    oi.order_item_id AS "id", oi.order_id AS "orderId",
+    oi.variant_id AS "variantId", oi.size_id AS "sizeId",
+    oi.product_name AS "productName", oi.quantity, oi.price, oi.image
+  </sql>
+
+  <select id="findById">
+    SELECT <include refid="orderCols"/>
+    FROM "order" o
+    WHERE o.order_id = #{id}
+    LIMIT 1
+  </select>
+
+  <select id="findFirst">
+    SELECT <include refid="orderCols"/>
+    FROM "order" o
+    WHERE 1=1
+      <if test="id != null"> AND o.order_id = #{id}</if>
+      <if test="userId != null"> AND o.user_id = #{userId}</if>
+      <if test="code != null"> AND o.code = #{code}</if>
+    LIMIT 1
+  </select>
+
+  <select id="findOrderEligibleForRepay">
+    SELECT <include refid="orderCols"/>
+    FROM "order" o
+    WHERE o.order_id = #{id}
+      AND o.user_id = #{userId}
+      AND o.payment_method = 'vnpay'
+      AND (
+        (o.payment_status = 'failed' AND o.status = 'cancelled')
+        OR (o.payment_status = 'pending' AND o.status = 'pending')
+      )
+    LIMIT 1
+  </select>
+
+  <select id="findMany">
+    SELECT <include refid="orderCols"/>
+    FROM "order" o
+    WHERE 1=1
+      <if test="userId != null"> AND o.user_id = #{userId}</if>
+      <if test="status != null"> AND o.status = #{status}</if>
+      <if test="paymentStatus != null"> AND o.payment_status = #{paymentStatus}</if>
+      <if test="shippingStatus != null"> AND o.shipping_status = #{shippingStatus}</if>
+      <if test="code != null"> AND o.code ILIKE '%' || #{code} || '%'</if>
+    ORDER BY o.created_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countMany">
+    SELECT COUNT(*) FROM "order" o
+    WHERE 1=1
+      <if test="userId != null"> AND o.user_id = #{userId}</if>
+      <if test="status != null"> AND o.status = #{status}</if>
+      <if test="paymentStatus != null"> AND o.payment_status = #{paymentStatus}</if>
+      <if test="shippingStatus != null"> AND o.shipping_status = #{shippingStatus}</if>
+      <if test="code != null"> AND o.code ILIKE '%' || #{code} || '%'</if>
+  </select>
+
+  <insert id="create">
+    INSERT INTO "order" (
+      code, user_id, shipping_name, shipping_phone,
+      shipping_province, shipping_district, shipping_ward, shipping_detail,
+      note, sub_total, shipping_fee, discount, total_after_discount_and_shipping,
+      status, shipping_status, coupon_id, coupon_code, coupon_type, coupon_value,
+      coupon_max_discount, payment_method, payment_status, updated_at
+    ) VALUES (
+      #{code}, #{userId}, #{shippingName}, #{shippingPhone},
+      #{shippingProvince}, #{shippingDistrict}, #{shippingWard}, #{shippingDetail},
+      #{note}, #{subTotal}, #{shippingFee}, #{discount}, #{totalAfterDiscountAndShipping},
+      #{status}, #{shippingStatus}, #{couponId}, #{couponCode}, #{couponType}, #{couponValue},
+      #{couponMaxDiscount}, #{paymentMethod}, #{paymentStatus}, NOW()
+    )
+    RETURNING order_id AS "id"
+  </insert>
+
+  <update id="update">
+    UPDATE "order"
+    SET updated_at = NOW()
+      <if test="status != null">, status = #{status}</if>
+      <if test="shippingStatus != null">, shipping_status = #{shippingStatus}</if>
+      <if test="paymentStatus != null">, payment_status = #{paymentStatus}</if>
+      <if test="paymentTransactionId != null">, payment_transaction_id = #{paymentTransactionId}</if>
+      <if test="paidAt != null">, paid_at = #{paidAt}</if>
+      <if test="deliveredAt != null">, delivered_at = #{deliveredAt}</if>
+      <if test="confirmedAt != null">, confirmed_at = #{confirmedAt}</if>
+      <if test="shippingAt != null">, shipping_at = #{shippingAt}</if>
+      <if test="cancelledAt != null">, cancelled_at = #{cancelledAt}</if>
+      <if test="cancelReason != null">, cancel_reason = #{cancelReason}</if>
+      <if test="hasCancelRequest != null">, has_cancel_request = #{hasCancelRequest}</if>
+      <if test="inventoryDeducted != null">, inventory_deducted = #{inventoryDeducted}</if>
+    WHERE order_id = #{id}
+  </update>
+
+  <update id="setInventoryDeducted">
+    UPDATE "order" SET inventory_deducted = true, updated_at = NOW() WHERE order_id = #{orderId}
+  </update>
+
+  <!-- Order items -->
+  <select id="findOrderItems">
+    SELECT <include refid="orderItemCols"/>
+    FROM order_item oi
+    WHERE oi.order_id = #{orderId}
+  </select>
+
+  <insert id="createOrderItem">
+    INSERT INTO order_item (order_id, variant_id, size_id, product_name, quantity, price, image)
+    VALUES (#{orderId}, #{variantId}, #{sizeId}, #{productName}, #{quantity}, #{price}, #{image})
+    RETURNING order_item_id AS "id", order_id AS "orderId", variant_id AS "variantId",
+              size_id AS "sizeId", product_name AS "productName", quantity, price, image
+  </insert>
+
+  <!-- Order status history -->
+  <insert id="createStatusHistory">
+    INSERT INTO order_status_history (order_id, status, note, updated_by_id)
+    VALUES (#{orderId}, #{status}, #{note}, #{updatedById})
+    RETURNING order_status_history_id AS "id", order_id AS "orderId", status, note,
+              updated_by_id AS "updatedById", updated_at AS "updatedAt"
+  </insert>
+
+  <select id="findStatusHistory">
+    SELECT order_status_history_id AS "id", order_id AS "orderId", status, note,
+           updated_by_id AS "updatedById", updated_at AS "updatedAt"
+    FROM order_status_history
+    WHERE order_id = #{orderId}
+    ORDER BY updated_at ASC
+  </select>
+
+  <!-- Order payment history -->
+  <insert id="createPaymentHistory">
+    INSERT INTO order_payment_history (order_id, status, transaction_id, amount, method, response_data)
+    VALUES (#{orderId}, #{status}, #{transactionId}, #{amount}, #{method}, #{responseData}::jsonb)
+    RETURNING order_payment_history_id AS "id"
+  </insert>
+
+  <select id="findPaymentHistory">
+    SELECT order_payment_history_id AS "id", order_id AS "orderId", status,
+           transaction_id AS "transactionId", amount, method,
+           response_data AS "responseData", updated_at AS "updatedAt"
+    FROM order_payment_history
+    WHERE order_id = #{orderId}
+    ORDER BY updated_at ASC
+  </select>
+
+  <!-- Payment transaction -->
+  <insert id="createPaymentTransaction">
+    INSERT INTO payment_transaction (order_id, gateway, gateway_txn_ref, transaction_no, amount, status, response_code, raw_response)
+    VALUES (#{orderId}, #{gateway}, #{gatewayTxnRef}, #{transactionNo}, #{amount}, #{status}, #{responseCode}, #{rawResponse}::jsonb)
+    RETURNING payment_transaction_id AS "id", order_id AS "orderId", gateway,
+              gateway_txn_ref AS "gatewayTxnRef", transaction_no AS "transactionNo",
+              amount, status, response_code AS "responseCode",
+              raw_response AS "rawResponse", created_at AS "createdAt"
+  </insert>
+
+  <update id="updatePaymentTransaction">
+    UPDATE payment_transaction
+    SET status = #{status}
+      <if test="transactionNo != null">, transaction_no = #{transactionNo}</if>
+      <if test="responseCode != null">, response_code = #{responseCode}</if>
+      <if test="rawResponse != null">, raw_response = #{rawResponse}::jsonb</if>
+    WHERE payment_transaction_id = #{id}
+  </update>
+
+  <select id="findLatestPendingVnpayTransaction">
+    SELECT payment_transaction_id AS "id", order_id AS "orderId", gateway,
+           gateway_txn_ref AS "gatewayTxnRef", transaction_no AS "transactionNo",
+           amount, status, response_code AS "responseCode",
+           raw_response AS "rawResponse", created_at AS "createdAt"
+    FROM payment_transaction
+    WHERE order_id = #{orderId} AND gateway = 'vnpay' AND status = 'pending'
+    ORDER BY created_at DESC
+    LIMIT 1
+  </select>
+
+  <select id="findPaymentTransactions">
+    SELECT payment_transaction_id AS "id", order_id AS "orderId", gateway,
+           gateway_txn_ref AS "gatewayTxnRef", transaction_no AS "transactionNo",
+           amount, status, response_code AS "responseCode",
+           raw_response AS "rawResponse", created_at AS "createdAt"
+    FROM payment_transaction
+    WHERE order_id = #{orderId}
+    ORDER BY created_at DESC
+  </select>
+
+  <!-- Cancel request -->
+  <select id="findCancelRequestByOrderId">
+    SELECT cancel_request_id AS "id", order_id AS "orderId", user_id AS "userId",
+           reason, status, admin_response AS "adminResponse",
+           resolved_at AS "resolvedAt", created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM cancel_request
+    WHERE order_id = #{orderId}
+    LIMIT 1
+  </select>
+
+  <select id="findCancelRequestById">
+    SELECT cancel_request_id AS "id", order_id AS "orderId", user_id AS "userId",
+           reason, status, admin_response AS "adminResponse",
+           resolved_at AS "resolvedAt", created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM cancel_request
+    WHERE cancel_request_id = #{id}
+    LIMIT 1
+  </select>
+
+  <select id="findUserCancelRequests">
+    SELECT cr.cancel_request_id AS "id", cr.order_id AS "orderId", cr.user_id AS "userId",
+           cr.reason, cr.status, cr.admin_response AS "adminResponse",
+           cr.resolved_at AS "resolvedAt", cr.created_at AS "createdAt", cr.updated_at AS "updatedAt",
+           o.code AS "orderCode", o.status AS "orderStatus",
+           o.total_after_discount_and_shipping AS "orderTotal"
+    FROM cancel_request cr
+    JOIN "order" o ON cr.order_id = o.order_id
+    WHERE cr.user_id = #{userId}
+    ORDER BY cr.created_at DESC
+  </select>
+
+  <select id="findManyCancelRequests">
+    SELECT cr.cancel_request_id AS "id", cr.order_id AS "orderId", cr.user_id AS "userId",
+           cr.reason, cr.status, cr.admin_response AS "adminResponse",
+           cr.resolved_at AS "resolvedAt", cr.created_at AS "createdAt", cr.updated_at AS "updatedAt",
+           o.code AS "orderCode", o.status AS "orderStatus",
+           o.total_after_discount_and_shipping AS "orderTotal",
+           o.payment_method AS "orderPaymentMethod",
+           o.payment_status AS "orderPaymentStatus",
+           o.created_at AS "orderCreatedAt",
+           u.name AS "userName", u.email AS "userEmail",
+           u.phone AS "userPhone", u.avatar_url AS "userAvatarUrl"
+    FROM cancel_request cr
+    JOIN "order" o ON cr.order_id = o.order_id
+    LEFT JOIN "user" u ON cr.user_id = u.user_id
+    WHERE 1=1
+      <if test="status != null"> AND cr.status = #{status}</if>
+    ORDER BY cr.created_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countCancelRequests">
+    SELECT COUNT(*) FROM cancel_request cr
+    WHERE 1=1
+      <if test="status != null"> AND cr.status = #{status}</if>
+  </select>
+
+  <insert id="createCancelRequest">
+    INSERT INTO cancel_request (order_id, user_id, reason, status, updated_at)
+    VALUES (#{orderId}, #{userId}, #{reason}, 'pending', NOW())
+    RETURNING cancel_request_id AS "id", order_id AS "orderId", user_id AS "userId",
+              reason, status, admin_response AS "adminResponse",
+              resolved_at AS "resolvedAt", created_at AS "createdAt", updated_at AS "updatedAt"
+  </insert>
+
+  <update id="updateCancelRequest">
+    UPDATE cancel_request
+    SET updated_at = NOW()
+      <if test="status != null">, status = #{status}</if>
+      <if test="adminResponse != null">, admin_response = #{adminResponse}</if>
+      <if test="resolvedAt != null">, resolved_at = #{resolvedAt}</if>
+    WHERE cancel_request_id = #{id}
+  </update>
+
+  <!-- Address lookup for order creation -->
+  <select id="findAddressForUser">
+    SELECT address_id AS "id", user_id AS "userId", name, phone,
+           province, district, ward, detail,
+           is_default AS "isDefault"
+    FROM address
+    WHERE address_id = #{addressId} AND user_id = #{userId}
+    LIMIT 1
+  </select>
+
+  <!-- Variant size for inventory -->
+  <select id="findVariantSize">
+    SELECT variant_size_id AS "id", variant_id AS "variantId", size_id AS "sizeId",
+           quantity, sku, is_size_available AS "isSizeAvailable"
+    FROM variant_size
+    WHERE variant_id = #{variantId} AND size_id = #{sizeId}
+    LIMIT 1
+  </select>
+
+  <update id="decrementVariantSize">
+    UPDATE variant_size
+    SET quantity = quantity - #{quantity}
+    WHERE variant_id = #{variantId} AND size_id = #{sizeId}
+  </update>
+
+  <update id="incrementVariantSize">
+    UPDATE variant_size
+    SET quantity = quantity + #{quantity}
+    WHERE variant_id = #{variantId} AND size_id = #{sizeId}
+  </update>
+
+</mapper>

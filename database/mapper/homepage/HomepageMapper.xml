@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="HomepageMapper">
+
+  <sql id="homepageCols">
+    homepage_setting_id AS "id",
+    hero_title AS "heroTitle", hero_subtitle AS "heroSubtitle",
+    hero_image_url AS "heroImageUrl", hero_button_text AS "heroButtonText",
+    hero_button_link AS "heroButtonLink",
+    side_title AS "sideTitle", side_subtitle AS "sideSubtitle",
+    side_image_url AS "sideImageUrl", updated_at AS "updatedAt"
+  </sql>
+
+  <select id="findSingleton">
+    SELECT <include refid="homepageCols"/>
+    FROM homepage_setting
+    WHERE homepage_setting_id = 'default'
+    LIMIT 1
+  </select>
+
+  <update id="upsertSingleton">
+    INSERT INTO homepage_setting (
+      homepage_setting_id, hero_title, hero_subtitle, hero_image_url,
+      hero_button_text, hero_button_link,
+      side_title, side_subtitle, side_image_url, updated_at
+    ) VALUES (
+      'default', #{heroTitle}, #{heroSubtitle}, #{heroImageUrl},
+      #{heroButtonText}, #{heroButtonLink},
+      #{sideTitle}, #{sideSubtitle}, #{sideImageUrl}, NOW()
+    )
+    ON CONFLICT (homepage_setting_id) DO UPDATE SET
+      hero_title = EXCLUDED.hero_title,
+      hero_subtitle = EXCLUDED.hero_subtitle,
+      hero_image_url = EXCLUDED.hero_image_url,
+      hero_button_text = EXCLUDED.hero_button_text,
+      hero_button_link = EXCLUDED.hero_button_link,
+      side_title = EXCLUDED.side_title,
+      side_subtitle = EXCLUDED.side_subtitle,
+      side_image_url = EXCLUDED.side_image_url,
+      updated_at = NOW()
+    RETURNING <include refid="homepageCols"/>
+  </update>
+
+</mapper>

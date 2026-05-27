@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="BlogMapper">
+
+  <sql id="articleCols">
+    a.blog_article_id AS "id", a.title, a.slug, a.excerpt, a.content,
+    a.cover_image_url AS "coverImageUrl", a.content_type AS "contentType",
+    a.tone, a.audience, a.language, a.season, a.gender, a.style,
+    a.status, a.published_at AS "publishedAt", a.read_time_minutes AS "readTimeMinutes",
+    a.hashtags, a.cta_text AS "ctaText", a.cta_link AS "ctaLink",
+    a.generated_by_ai AS "generatedByAi", a.regenerate_count AS "regenerateCount",
+    a.author_id AS "authorId", a.blog_category_id AS "categoryId",
+    a.created_at AS "createdAt", a.updated_at AS "updatedAt"
+  </sql>
+
+  <sql id="categoryCols">
+    bc.blog_category_id AS "id", bc.name, bc.slug, bc.description,
+    bc.is_active AS "isActive", bc.created_at AS "createdAt", bc.updated_at AS "updatedAt"
+  </sql>
+
+  <select id="findById">
+    SELECT <include refid="articleCols"/>
+    FROM blog_article a
+    WHERE a.blog_article_id = #{id}
+    LIMIT 1
+  </select>
+
+  <select id="findBySlugPublic">
+    SELECT <include refid="articleCols"/>
+    FROM blog_article a
+    WHERE a.slug = #{slug} AND a.status = 'published'
+    LIMIT 1
+  </select>
+
+  <select id="findPublishedList">
+    SELECT <include refid="articleCols"/>
+    FROM blog_article a
+    WHERE a.status = 'published'
+    ORDER BY a.published_at DESC NULLS LAST, a.created_at DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="findFeaturedHome">
+    SELECT <include refid="articleCols"/>
+    FROM blog_article a
+    JOIN featured_article fa ON a.blog_article_id = fa.blog_article_id
+    WHERE a.status = 'published'
+      AND (fa.active_from IS NULL OR fa.active_from &lt;= NOW())
+      AND (fa.active_until IS NULL OR fa.active_until &gt;= NOW())
+    ORDER BY fa.sort_order ASC, a.published_at DESC NULLS LAST
+    LIMIT #{limit}
+  </select>
+
+  <select id="listAdmin">
+    SELECT <include refid="articleCols"/>
+    FROM blog_article a
+    WHERE 1=1
+      <if test="status != null"> AND a.status = #{status}</if>
+      <if test="categoryId != null"> AND a.blog_category_id = #{categoryId}</if>
+      <if test="search != null"> AND (LOWER(a.title) LIKE LOWER('%' || #{search} || '%') OR LOWER(a.excerpt) LIKE LOWER('%' || #{search} || '%') OR LOWER(a.slug) LIKE LOWER('%' || #{search} || '%'))</if>
+    ORDER BY a.updated_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countAdmin">
+    SELECT COUNT(*) FROM blog_article a
+    WHERE 1=1
+      <if test="status != null"> AND a.status = #{status}</if>
+      <if test="categoryId != null"> AND a.blog_category_id = #{categoryId}</if>
+      <if test="search != null"> AND (LOWER(a.title) LIKE LOWER('%' || #{search} || '%') OR LOWER(a.excerpt) LIKE LOWER('%' || #{search} || '%') OR LOWER(a.slug) LIKE LOWER('%' || #{search} || '%'))</if>
+  </select>
+
+  <select id="slugExists">
+    SELECT blog_article_id AS "id"
+    FROM blog_article
+    WHERE slug = #{slug}
+      <if test="excludeId != null"> AND blog_article_id != #{excludeId}</if>
+    LIMIT 1
+  </select>
+
+  <insert id="createArticle">
+    INSERT INTO blog_article (
+      title, slug, excerpt, content, cover_image_url, content_type,
+      tone, audience, language, season, gender, style,
+      status, published_at, read_time_minutes, hashtags,
+      cta_text, cta_link, generated_by_ai, regenerate_count,
+      author_id, blog_category_id, updated_at
+    ) VALUES (
+      #{title}, #{slug}, #{excerpt}, #{content}, #{coverImageUrl}, #{contentType},
+      #{tone}, #{audience}, #{language}, #{season}, #{gender}, #{style},
+      #{status}, #{publishedAt}, #{readTimeMinutes}, #{hashtags}::text[],
+      #{ctaText}, #{ctaLink}, #{generatedByAi}, #{regenerateCount},
+      #{authorId}, #{categoryId}, NOW()
+    )
+    RETURNING blog_article_id AS "id", title, slug, excerpt, content,
+              cover_image_url AS "coverImageUrl", content_type AS "contentType",
+              tone, audience, language, season, gender, style,
+              status, published_at AS "publishedAt", read_time_minutes AS "readTimeMinutes",
+              hashtags, cta_text AS "ctaText", cta_link AS "ctaLink",
+              generated_by_ai AS "generatedByAi", regenerate_count AS "regenerateCount",
+              author_id AS "authorId", blog_category_id AS "categoryId",
+              created_at AS "createdAt", updated_at AS "updatedAt"
+  </insert>
+
+  <update id="updateArticle">
+    UPDATE blog_article
+    SET updated_at = NOW()
+      <if test="title != null">, title = #{title}</if>
+      <if test="slug != null">, slug = #{slug}</if>
+      <if test="excerpt != null">, excerpt = #{excerpt}</if>
+      <if test="content != null">, content = #{content}</if>
+      <if test="coverImageUrl != null">, cover_image_url = #{coverImageUrl}</if>
+      <if test="contentType != null">, content_type = #{contentType}</if>
+      <if test="tone != null">, tone = #{tone}</if>
+      <if test="audience != null">, audience = #{audience}</if>
+      <if test="language != null">, language = #{language}</if>
+      <if test="season != null">, season = #{season}</if>
+      <if test="gender != null">, gender = #{gender}</if>
+      <if test="style != null">, style = #{style}</if>
+      <if test="status != null">, status = #{status}</if>
+      <if test="publishedAt != null">, published_at = #{publishedAt}</if>
+      <if test="readTimeMinutes != null">, read_time_minutes = #{readTimeMinutes}</if>
+      <if test="hashtags != null">, hashtags = #{hashtags}::text[]</if>
+      <if test="ctaText != null">, cta_text = #{ctaText}</if>
+      <if test="ctaLink != null">, cta_link = #{ctaLink}</if>
+      <if test="categoryId != null">, blog_category_id = #{categoryId}</if>
+    WHERE blog_article_id = #{id}
+    RETURNING blog_article_id AS "id", title, slug, status,
+              cover_image_url AS "coverImageUrl", blog_category_id AS "categoryId",
+              updated_at AS "updatedAt"
+  </update>
+
+  <delete id="deleteArticle">
+    DELETE FROM blog_article WHERE blog_article_id = #{id}
+  </delete>
+
+  <!-- Blog SEO -->
+  <select id="findSeoByArticleId">
+    SELECT blog_seo_id AS "id", blog_article_id AS "articleId",
+           meta_title AS "metaTitle", meta_description AS "metaDescription",
+           og_image_url AS "ogImageUrl", keywords, canonical_url AS "canonicalUrl",
+           schema_json AS "schemaJson", seo_score AS "seoScore",
+           internal_links AS "internalLinks",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM blog_seo
+    WHERE blog_article_id = #{articleId}
+    LIMIT 1
+  </select>
+
+  <update id="upsertSeo">
+    INSERT INTO blog_seo (
+      blog_article_id, meta_title, meta_description, og_image_url,
+      keywords, canonical_url, schema_json, seo_score, internal_links, updated_at
+    ) VALUES (
+      #{articleId}, #{metaTitle}, #{metaDescription}, #{ogImageUrl},
+      #{keywords}::text[], #{canonicalUrl}, #{schemaJson}::jsonb, #{seoScore},
+      #{internalLinks}::text[], NOW()
+    )
+    ON CONFLICT (blog_article_id) DO UPDATE SET
+      meta_title = EXCLUDED.meta_title,
+      meta_description = EXCLUDED.meta_description,
+      og_image_url = EXCLUDED.og_image_url,
+      keywords = EXCLUDED.keywords,
+      canonical_url = EXCLUDED.canonical_url,
+      schema_json = EXCLUDED.schema_json,
+      seo_score = EXCLUDED.seo_score,
+      internal_links = EXCLUDED.internal_links,
+      updated_at = NOW()
+    RETURNING blog_seo_id AS "id"
+  </update>
+
+  <!-- Featured article -->
+  <select id="findFeaturedByArticleId">
+    SELECT featured_article_id AS "id", blog_article_id AS "articleId",
+           sort_order AS "sortOrder", active_from AS "activeFrom",
+           active_until AS "activeUntil", created_at AS "createdAt"
+    FROM featured_article
+    WHERE blog_article_id = #{articleId}
+    LIMIT 1
+  </select>
+
+  <update id="upsertFeatured">
+    INSERT INTO featured_article (blog_article_id, sort_order)
+    VALUES (#{articleId}, #{sortOrder})
+    ON CONFLICT (blog_article_id) DO UPDATE SET sort_order = EXCLUDED.sort_order
+    RETURNING featured_article_id AS "id"
+  </update>
+
+  <delete id="removeFeatured">
+    DELETE FROM featured_article WHERE blog_article_id = #{articleId}
+  </delete>
+
+  <!-- Blog tags -->
+  <select id="findTagsByArticleId">
+    SELECT bt.blog_tag_id AS "id", bt.name, bt.slug, bt.created_at AS "createdAt"
+    FROM blog_article_tag bat
+    JOIN blog_tag bt ON bat.blog_tag_id = bt.blog_tag_id
+    WHERE bat.blog_article_id = #{articleId}
+  </select>
+
+  <select id="findTagBySlug">
+    SELECT blog_tag_id AS "id", name, slug, created_at AS "createdAt"
+    FROM blog_tag
+    WHERE slug = #{slug}
+    LIMIT 1
+  </select>
+
+  <update id="upsertTag">
+    INSERT INTO blog_tag (name, slug)
+    VALUES (#{name}, #{slug})
+    ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name
+    RETURNING blog_tag_id AS "id", name, slug, created_at AS "createdAt"
+  </update>
+
+  <delete id="deleteArticleTags">
+    DELETE FROM blog_article_tag WHERE blog_article_id = #{articleId}
+  </delete>
+
+  <insert id="createArticleTag">
+    INSERT INTO blog_article_tag (blog_article_id, blog_tag_id)
+    VALUES (#{articleId}, #{tagId})
+    ON CONFLICT DO NOTHING
+  </insert>
+
+  <!-- Blog product references -->
+  <select id="findProductRefsByArticleId">
+    SELECT blog_product_ref_id AS "id", blog_article_id AS "articleId",
+           product_id AS "productId", sort_order AS "sortOrder", label
+    FROM blog_product_reference
+    WHERE blog_article_id = #{articleId}
+    ORDER BY sort_order ASC
+  </select>
+
+  <delete id="deleteProductRefs">
+    DELETE FROM blog_product_reference WHERE blog_article_id = #{articleId}
+  </delete>
+
+  <insert id="createProductRef">
+    INSERT INTO blog_product_reference (blog_article_id, product_id, sort_order, label)
+    VALUES (#{articleId}, #{productId}, #{sortOrder}, #{label})
+  </insert>
+
+  <!-- Blog categories -->
+  <select id="findCategoryById">
+    SELECT <include refid="categoryCols"/>
+    FROM blog_category bc
+    WHERE bc.blog_category_id = #{id}
+    LIMIT 1
+  </select>
+
+  <select id="listCategories">
+    SELECT <include refid="categoryCols"/>
+    FROM blog_category bc
+    WHERE bc.is_active = true
+    ORDER BY bc.name ASC
+  </select>
+
+  <!-- AI content generation history -->
+  <insert id="logGeneration">
+    INSERT INTO ai_content_generation_history (
+      blog_article_id, admin_user_id, input_json, output_json, model, status, error_message
+    ) VALUES (
+      #{articleId}, #{adminUserId}, #{inputJson}::jsonb, #{outputJson}::jsonb,
+      #{model}, #{status}, #{errorMessage}
+    )
+    RETURNING ai_content_gen_id AS "id"
+  </insert>
+
+  <!-- Trending keywords -->
+  <select id="listTrendingKeywords">
+    SELECT trending_keyword_id AS "id", keyword, search_count AS "searchCount",
+           is_active AS "isActive", created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM trending_keyword
+    WHERE is_active = true
+    ORDER BY search_count DESC
+    LIMIT #{limit}
+  </select>
+
+</mapper>

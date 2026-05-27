@@ -1,5 +1,4 @@
 import path from "path";
-import { Prisma } from "@prisma/client";
 import {
   deleteLocalUploadFile,
   finalizeLocalUploads,
@@ -154,7 +153,7 @@ export const productService = {
     const existing = await productRepository.findActiveById(id);
     if (!existing) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
 
-    const updateData: Prisma.ProductUncheckedUpdateInput = {
+    const updateData: Record<string, unknown> = {
       ...(payload.name !== undefined && { name: payload.name }),
       ...(payload.description !== undefined && {
         description: payload.description,
@@ -279,7 +278,7 @@ export const productService = {
     pagination: ProductPagination,
   ) {
     const rating = query.rating ? parseInt(query.rating, 10) : undefined;
-    const where: Prisma.ReviewWhereInput = {
+    const where = {
       productId: id,
       deletedAt: null,
       isActive: true,

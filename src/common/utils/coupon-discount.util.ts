@@ -1,8 +1,6 @@
-import type { Decimal } from "@prisma/client/runtime/library";
-
 export const applyCouponDiscount = (
   subTotal: number,
-  coupon: { type: string; value: Decimal; maxDiscount: Decimal | null },
+  coupon: { type: string; value: number; maxDiscount: number | null },
 ): number => {
   let discount = 0;
   if (coupon.type === "percent") {

@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="AiMapper">
+
+  <!-- Chat session -->
+  <insert id="createChatSession">
+    INSERT INTO chat_session (user_id, guest_id, updated_at)
+    VALUES (#{userId}, #{guestId}, NOW())
+    RETURNING chat_session_id AS "id", user_id AS "userId", guest_id AS "guestId",
+              created_at AS "createdAt", updated_at AS "updatedAt"
+  </insert>
+
+  <select id="findChatSessionById">
+    SELECT chat_session_id AS "id", user_id AS "userId", guest_id AS "guestId",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM chat_session
+    WHERE chat_session_id = #{id}
+    LIMIT 1
+  </select>
+
+  <select id="findChatSessionForOwnerByUser">
+    SELECT chat_session_id AS "id", user_id AS "userId", guest_id AS "guestId",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM chat_session
+    WHERE chat_session_id = #{id} AND user_id = #{userId}
+    LIMIT 1
+  </select>
+
+  <select id="findChatSessionForOwnerByGuest">
+    SELECT chat_session_id AS "id", user_id AS "userId", guest_id AS "guestId",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM chat_session
+    WHERE chat_session_id = #{id} AND guest_id = #{guestId}
+    LIMIT 1
+  </select>
+
+  <update id="touchChatSession">
+    UPDATE chat_session SET updated_at = NOW() WHERE chat_session_id = #{id}
+  </update>
+
+  <!-- Chat messages -->
+  <insert id="createChatMessage">
+    INSERT INTO chat_message (chat_session_id, role, content, metadata)
+    VALUES (#{sessionId}, #{role}, #{content}, #{metadata}::jsonb)
+    RETURNING chat_message_id AS "id", chat_session_id AS "sessionId",
+              role, content, metadata, created_at AS "createdAt"
+  </insert>
+
+  <select id="findMessagesBySessionId">
+    SELECT chat_message_id AS "id", chat_session_id AS "sessionId",
+           role, content, metadata, created_at AS "createdAt"
+    FROM chat_message
+    WHERE chat_session_id = #{sessionId}
+    ORDER BY created_at ASC
+    LIMIT #{limit}
+  </select>
+
+  <select id="getRecentMessages">
+    SELECT chat_message_id AS "id", chat_session_id AS "sessionId",
+           role, content, metadata, created_at AS "createdAt"
+    FROM chat_message
+    WHERE chat_session_id = #{sessionId}
+    ORDER BY created_at DESC
+    LIMIT #{limit}
+  </select>
+
+  <!-- User context for AI -->
+  <select id="findUserRecentOrders">
+    SELECT o.order_id AS "orderId",
+           oi.variant_id AS "variantId",
+           v.product_id AS "productId",
+           p.category_id AS "categoryId",
+           p.brand_id AS "brandId"
+    FROM "order" o
+    JOIN order_item oi ON o.order_id = oi.order_id
+    JOIN variant v ON oi.variant_id = v.variant_id
+    JOIN product p ON v.product_id = p.product_id
+    WHERE o.user_id = #{userId}
+      AND o.status IN ('completed', 'shipping', 'confirmed', 'processing')
+    ORDER BY o.created_at DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="findUserWishlistProducts">
+    SELECT w.product_id AS "productId",
+           p.category_id AS "categoryId",
+           p.brand_id AS "brandId"
+    FROM wishlist w
+    JOIN product p ON w.product_id = p.product_id
+    WHERE w.user_id = #{userId}
+    ORDER BY w.added_at DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="findUserCartProducts">
+    SELECT ci.variant_id AS "variantId",
+           v.product_id AS "productId",
+           p.category_id AS "categoryId",
+           p.brand_id AS "brandId"
+    FROM cart c
+    JOIN cart_item ci ON c.cart_id = ci.cart_id
+    JOIN variant v ON ci.variant_id = v.variant_id
+    JOIN product p ON v.product_id = p.product_id
+    WHERE c.user_id = #{userId}
+  </select>
+
+  <!-- Order summary for AI -->
+  <select id="findUserOrdersSummary">
+    SELECT o.order_id AS "id", o.status, o.payment_status AS "paymentStatus",
+           o.shipping_status AS "shippingStatus", o.code,
+           o.total_after_discount_and_shipping AS "totalAfterDiscountAndShipping",
+           o.created_at AS "createdAt"
+    FROM "order" o
+    WHERE o.user_id = #{userId}
+    ORDER BY o.created_at DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="findUserOrderById">
+    SELECT o.order_id AS "id", o.status, o.payment_status AS "paymentStatus",
+           o.shipping_status AS "shippingStatus", o.code,
+           o.total_after_discount_and_shipping AS "totalAfterDiscountAndShipping",
+           o.created_at AS "createdAt"
+    FROM "order" o
+    WHERE o.order_id = #{orderId} AND o.user_id = #{userId}
+    LIMIT 1
+  </select>
+
+  <select id="findOrderItemsForSummary">
+    SELECT product_name AS "productName", quantity, price
+    FROM order_item
+    WHERE order_id = #{orderId}
+    LIMIT #{limit}
+  </select>
+
+  <!-- Product AI meta -->
+  <select id="findActiveProductMeta">
+    SELECT p.product_id AS "id", p.name, p.category_id AS "categoryId", p.brand_id AS "brandId",
+           c.name AS "categoryName", b.name AS "brandName"
+    FROM product p
+    LEFT JOIN category c ON p.category_id = c.category_id
+    LEFT JOIN brand b ON p.brand_id = b.brand_id
+    WHERE p.product_id = #{productId} AND p.deleted_at IS NULL AND p.is_active = true
+    LIMIT 1
+  </select>
+
+  <!-- Products for blog AI -->
+  <select id="findProductsForAi">
+    SELECT p.product_id AS "id", p.name, p.slug, p.description,
+           p.gender, p.styles, p.seasons,
+           c.name AS "categoryName", b.name AS "brandName"
+    FROM product p
+    LEFT JOIN category c ON p.category_id = c.category_id
+    LEFT JOIN brand b ON p.brand_id = b.brand_id
+    WHERE p.is_active = true AND p.deleted_at IS NULL
+    ORDER BY p.rating DESC
+    LIMIT #{limit}
+  </select>
+
+</mapper>

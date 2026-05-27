@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="SizeMapper">
+
+  <sql id="sizeCols">
+    size_id AS "id", value, description, type,
+    deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+    created_at AS "createdAt", updated_at AS "updatedAt"
+  </sql>
+
+  <select id="findActiveById">
+    SELECT <include refid="sizeCols"/>
+    FROM size
+    WHERE size_id = #{id} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findTrashedById">
+    SELECT <include refid="sizeCols"/>
+    FROM size
+    WHERE size_id = #{id} AND deleted_at IS NOT NULL
+    LIMIT 1
+  </select>
+
+  <select id="findActiveByValue">
+    SELECT <include refid="sizeCols"/>
+    FROM size
+    WHERE value = #{value} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findTrashedByValue">
+    SELECT <include refid="sizeCols"/>
+    FROM size
+    WHERE value = #{value} AND deleted_at IS NOT NULL
+    LIMIT 1
+  </select>
+
+  <select id="findByType">
+    SELECT <include refid="sizeCols"/>
+    FROM size
+    WHERE type = #{type} AND deleted_at IS NULL
+    ORDER BY value ASC
+  </select>
+
+  <select id="listActive">
+    SELECT <include refid="sizeCols"/>
+    FROM size
+    WHERE deleted_at IS NULL
+      <if test="type != null"> AND type = #{type}</if>
+    ORDER BY type ASC, value ASC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countActive">
+    SELECT COUNT(*) FROM size
+    WHERE deleted_at IS NULL
+      <if test="type != null"> AND type = #{type}</if>
+  </select>
+
+  <select id="listDeleted">
+    SELECT <include refid="sizeCols"/>
+    FROM size
+    WHERE deleted_at IS NOT NULL
+    ORDER BY deleted_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countDeleted">
+    SELECT COUNT(*) FROM size WHERE deleted_at IS NOT NULL
+  </select>
+
+  <insert id="create">
+    INSERT INTO size (value, description, type, updated_at)
+    VALUES (#{value}, #{description}, #{type}, NOW())
+    RETURNING <include refid="sizeCols"/>
+  </insert>
+
+  <update id="update">
+    UPDATE size
+    SET updated_at = NOW()
+      <if test="value != null">, value = #{value}</if>
+      <if test="description != null">, description = #{description}</if>
+      <if test="type != null">, type = #{type}</if>
+    WHERE size_id = #{id}
+    RETURNING <include refid="sizeCols"/>
+  </update>
+
+  <update id="softDelete">
+    UPDATE size
+    SET deleted_at = NOW(), deleted_by_id = #{deletedById}, updated_at = NOW()
+    WHERE size_id = #{id}
+    RETURNING <include refid="sizeCols"/>
+  </update>
+
+  <update id="restore">
+    UPDATE size
+    SET deleted_at = NULL, deleted_by_id = NULL, updated_at = NOW()
+    WHERE size_id = #{id}
+    RETURNING <include refid="sizeCols"/>
+  </update>
+
+</mapper>

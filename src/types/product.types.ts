@@ -1,10 +1,5 @@
-import { Prisma } from "@prisma/client";
 import { STOCK_STATUS } from "../common/constants/product.constants";
-import {
-  PRODUCT_DETAIL_INCLUDE,
-  PRODUCT_LIST_INCLUDE,
-  PRODUCT_STOCK_DETAIL_INCLUDE,
-} from "../common/constants/product.prisma";
+import type { ProductEntity } from "./entities";
 
 /**
  * Get products query
@@ -33,32 +28,75 @@ export type ProductPagination = {
   limit: number;
 };
 
+type ProductCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  type: string;
+};
+
+type ProductBrand = {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl: string | null;
+};
+
+type ProductImageItem = {
+  id?: string;
+  url: string;
+  publicId?: string;
+  isMain: boolean;
+  displayOrder?: number;
+};
+
+type VariantSizeItem = {
+  size: { id: string; value: number };
+  quantity: number;
+};
+
+type ProductVariantItem = {
+  id: string;
+  price: number;
+  percentDiscount: number;
+  isActive: boolean;
+  deletedAt: Date | null;
+  color: {
+    id: string;
+    name: string;
+    code: string | null;
+    colors: string[] | null;
+    type: string;
+  };
+  images: ProductImageItem[];
+  sizes: VariantSizeItem[];
+};
+
 /**
  * Product list item
  * @description The product list item
  * @returns ProductListItem
  */
-export type ProductListItem = Prisma.ProductGetPayload<{
-  include: typeof PRODUCT_LIST_INCLUDE;
-}>;
+export type ProductListItem = ProductEntity & {
+  category: ProductCategory;
+  brand: ProductBrand;
+  images: ProductImageItem[];
+  variants: ProductVariantItem[];
+};
 
 /**
  * Product detail
  * @description The product detail
  * @returns ProductDetail
  */
-export type ProductDetail = Prisma.ProductGetPayload<{
-  include: typeof PRODUCT_DETAIL_INCLUDE;
-}>;
+export type ProductDetail = ProductListItem;
 
 /**
  * Product stock detail
  * @description The product stock detail
  * @returns ProductStockDetail
  */
-export type ProductStockDetail = Prisma.ProductGetPayload<{
-  include: typeof PRODUCT_STOCK_DETAIL_INCLUDE;
-}>;
+export type ProductStockDetail = ProductListItem;
 
 /**
  * Variant for summary
@@ -68,7 +106,7 @@ export type ProductStockDetail = Prisma.ProductGetPayload<{
 export type VariantForSummary = {
   isActive: boolean;
   deletedAt: Date | null;
-  price: Prisma.Decimal;
+  price: number;
   percentDiscount: number;
   color: { id: string; name: string };
   sizes: { size: { id: string }; quantity: number }[];

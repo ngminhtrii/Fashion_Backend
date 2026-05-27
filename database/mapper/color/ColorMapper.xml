@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="ColorMapper">
+
+  <sql id="colorCols">
+    color_id AS "id", name, code, colors, type,
+    deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+    created_at AS "createdAt", updated_at AS "updatedAt"
+  </sql>
+
+  <select id="findActiveById">
+    SELECT <include refid="colorCols"/>
+    FROM color
+    WHERE color_id = #{id} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findActiveByName">
+    SELECT <include refid="colorCols"/>
+    FROM color
+    WHERE name = #{name} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findTrashedById">
+    SELECT <include refid="colorCols"/>
+    FROM color
+    WHERE color_id = #{id} AND deleted_at IS NOT NULL
+    LIMIT 1
+  </select>
+
+  <select id="findTrashedByName">
+    SELECT <include refid="colorCols"/>
+    FROM color
+    WHERE name = #{name} AND deleted_at IS NOT NULL
+    LIMIT 1
+  </select>
+
+  <select id="listActive">
+    SELECT <include refid="colorCols"/>
+    FROM color
+    WHERE deleted_at IS NULL
+    ORDER BY name ASC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countActive">
+    SELECT COUNT(*) FROM color WHERE deleted_at IS NULL
+  </select>
+
+  <select id="listDeleted">
+    SELECT <include refid="colorCols"/>
+    FROM color
+    WHERE deleted_at IS NOT NULL
+    ORDER BY deleted_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countDeleted">
+    SELECT COUNT(*) FROM color WHERE deleted_at IS NOT NULL
+  </select>
+
+  <insert id="create">
+    INSERT INTO color (name, code, colors, type, updated_at)
+    VALUES (#{name}, #{code}, #{colors}::text[], #{type}, NOW())
+    RETURNING <include refid="colorCols"/>
+  </insert>
+
+  <update id="update">
+    UPDATE color
+    SET updated_at = NOW()
+      <if test="name != null">, name = #{name}</if>
+      <if test="code != null">, code = #{code}</if>
+      <if test="colors != null">, colors = #{colors}::text[]</if>
+      <if test="type != null">, type = #{type}</if>
+    WHERE color_id = #{id}
+    RETURNING <include refid="colorCols"/>
+  </update>
+
+  <update id="softDelete">
+    UPDATE color
+    SET deleted_at = NOW(), deleted_by_id = #{deletedById}, updated_at = NOW()
+    WHERE color_id = #{id}
+    RETURNING <include refid="colorCols"/>
+  </update>
+
+  <update id="restore">
+    UPDATE color
+    SET deleted_at = NULL, deleted_by_id = NULL, updated_at = NOW()
+    WHERE color_id = #{id}
+    RETURNING <include refid="colorCols"/>
+  </update>
+
+</mapper>

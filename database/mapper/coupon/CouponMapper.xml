@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="CouponMapper">
+
+  <sql id="couponCols">
+    coupon_id AS "id", code, description, type, value,
+    max_discount AS "maxDiscount", min_order_value AS "minOrderValue",
+    start_date AS "startDate", end_date AS "endDate",
+    max_uses AS "maxUses", current_uses AS "currentUses",
+    status, is_public AS "isPublic",
+    created_at AS "createdAt", updated_at AS "updatedAt"
+  </sql>
+
+  <select id="findById">
+    SELECT <include refid="couponCols"/>
+    FROM coupon
+    WHERE coupon_id = #{id}
+    LIMIT 1
+  </select>
+
+  <select id="findByCode">
+    SELECT <include refid="couponCols"/>
+    FROM coupon
+    WHERE code = #{code}
+    LIMIT 1
+  </select>
+
+  <select id="findCollectibleByCode">
+    SELECT <include refid="couponCols"/>
+    FROM coupon
+    WHERE UPPER(code) = UPPER(#{code})
+      AND status = 'active'
+      AND is_public = true
+      AND start_date &lt;= NOW()
+      AND end_date &gt;= NOW()
+    LIMIT 1
+  </select>
+
+  <select id="findActiveByCode">
+    SELECT <include refid="couponCols"/>
+    FROM coupon
+    WHERE UPPER(code) = UPPER(#{code})
+      AND status = 'active'
+      AND start_date &lt;= NOW()
+      AND end_date &gt;= NOW()
+    LIMIT 1
+  </select>
+
+  <select id="list">
+    SELECT <include refid="couponCols"/>
+    FROM coupon
+    WHERE 1=1
+      <if test="status != null"> AND status = #{status}</if>
+      <if test="isPublic != null"> AND is_public = #{isPublic}</if>
+    ORDER BY created_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="count">
+    SELECT COUNT(*) FROM coupon
+    WHERE 1=1
+      <if test="status != null"> AND status = #{status}</if>
+      <if test="isPublic != null"> AND is_public = #{isPublic}</if>
+  </select>
+
+  <insert id="create">
+    INSERT INTO coupon (
+      code, description, type, value, max_discount, min_order_value,
+      start_date, end_date, max_uses, status, is_public, updated_at
+    ) VALUES (
+      #{code}, #{description}, #{type}, #{value}, #{maxDiscount}, #{minOrderValue},
+      #{startDate}, #{endDate}, #{maxUses}, #{status}, #{isPublic}, NOW()
+    )
+    RETURNING <include refid="couponCols"/>
+  </insert>
+
+  <update id="update">
+    UPDATE coupon
+    SET updated_at = NOW()
+      <if test="description != null">, description = #{description}</if>
+      <if test="type != null">, type = #{type}</if>
+      <if test="value != null">, value = #{value}</if>
+      <if test="maxDiscount != null">, max_discount = #{maxDiscount}</if>
+      <if test="minOrderValue != null">, min_order_value = #{minOrderValue}</if>
+      <if test="startDate != null">, start_date = #{startDate}</if>
+      <if test="endDate != null">, end_date = #{endDate}</if>
+      <if test="maxUses != null">, max_uses = #{maxUses}</if>
+      <if test="status != null">, status = #{status}</if>
+      <if test="isPublic != null">, is_public = #{isPublic}</if>
+    WHERE coupon_id = #{id}
+    RETURNING <include refid="couponCols"/>
+  </update>
+
+  <update id="incrementUses">
+    UPDATE coupon SET current_uses = current_uses + 1, updated_at = NOW()
+    WHERE coupon_id = #{couponId}
+  </update>
+
+  <update id="decrementUses">
+    UPDATE coupon SET current_uses = current_uses - 1, updated_at = NOW()
+    WHERE coupon_id = #{couponId}
+  </update>
+
+  <!-- UserCoupon -->
+  <select id="findUserCoupon">
+    SELECT uc.user_coupon_id AS "id", uc.user_id AS "userId", uc.coupon_id AS "couponId",
+           uc.collected_at AS "collectedAt", uc.used_at AS "usedAt", uc.is_used AS "isUsed"
+    FROM user_coupon uc
+    WHERE uc.user_id = #{userId} AND uc.coupon_id = #{couponId}
+    LIMIT 1
+  </select>
+
+  <insert id="createUserCoupon">
+    INSERT INTO user_coupon (user_id, coupon_id)
+    VALUES (#{userId}, #{couponId})
+    RETURNING user_coupon_id AS "id", user_id AS "userId", coupon_id AS "couponId",
+              collected_at AS "collectedAt", used_at AS "usedAt", is_used AS "isUsed"
+  </insert>
+
+  <select id="listUserCoupons">
+    SELECT uc.user_coupon_id AS "id", uc.user_id AS "userId", uc.coupon_id AS "couponId",
+           uc.collected_at AS "collectedAt", uc.used_at AS "usedAt", uc.is_used AS "isUsed",
+           c.code AS "couponCode", c.description AS "couponDescription", c.type AS "couponType",
+           c.value AS "couponValue", c.max_discount AS "couponMaxDiscount",
+           c.min_order_value AS "couponMinOrderValue",
+           c.start_date AS "couponStartDate", c.end_date AS "couponEndDate",
+           c.max_uses AS "couponMaxUses", c.current_uses AS "couponCurrentUses",
+           c.status AS "couponStatus", c.is_public AS "couponIsPublic"
+    FROM user_coupon uc
+    JOIN coupon c ON uc.coupon_id = c.coupon_id
+    WHERE uc.user_id = #{userId}
+    ORDER BY uc.collected_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countUserCoupons">
+    SELECT COUNT(*) FROM user_coupon WHERE user_id = #{userId}
+  </select>
+
+  <update id="markUserCouponUsed">
+    UPDATE user_coupon
+    SET is_used = true, used_at = NOW()
+    WHERE user_id = #{userId} AND coupon_id = #{couponId}
+  </update>
+
+  <update id="resetUserCoupon">
+    UPDATE user_coupon
+    SET is_used = false, used_at = NULL
+    WHERE user_id = #{userId} AND coupon_id = #{couponId}
+  </update>
+
+</mapper>

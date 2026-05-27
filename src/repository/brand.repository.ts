@@ -1,132 +1,68 @@
-import type { Prisma } from "@prisma/client";
-import prisma from "../config/database";
+import { selectOne, selectList, execute } from "../config/sql-mapper";
+import type { BrandEntity } from "../types/entities";
 
 export const brandRepository = {
-  /**
-   * Lấy danh sách thương hiệu chưa xóa (có thể lọc theo isActive)
-   * @param filters isActive — tùy chọn
-   * @param skip Skip
-   * @param limit Limit
-   * @returns Danh sách thương hiệu và tổng số bản ghi
-   */
-  listActive(filters: { isActive?: boolean }, skip: number, limit: number) {
-    const where: Prisma.BrandWhereInput = {
-      deletedAt: null,
-      ...(filters.isActive !== undefined && { isActive: filters.isActive }),
-    };
-    return Promise.all([
-      prisma.brand.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { name: "asc" },
-      }),
-      prisma.brand.count({ where }),
+  async listActive(filters: { isActive?: boolean }, skip: number, limit: number): Promise<[BrandEntity[], number]> {
+    const param = { isActive: filters.isActive ?? null, limit, offset: skip };
+    const [data, countRow] = await Promise.all([
+      selectList<BrandEntity>("BrandMapper", "listActive", param),
+      selectOne<{ count: string }>("BrandMapper", "countActive", param),
     ]);
+    return [data, parseInt(countRow?.count ?? "0", 10)];
   },
 
-  /**
-   * Lấy danh sách thương hiệu đã xóa
-   * @param skip Skip
-   * @param limit Limit
-   * @returns Danh sách thương hiệu đã xóa
-   */
-  listDeleted(skip: number, limit: number) {
-    const where: Prisma.BrandWhereInput = { deletedAt: { not: null } };
-    return Promise.all([
-      prisma.brand.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { deletedAt: "desc" },
-      }),
-      prisma.brand.count({ where }),
+  async listDeleted(skip: number, limit: number): Promise<[BrandEntity[], number]> {
+    const [data, countRow] = await Promise.all([
+      selectList<BrandEntity>("BrandMapper", "listDeleted", { limit, offset: skip }),
+      selectOne<{ count: string }>("BrandMapper", "countDeleted", {}),
     ]);
+    return [data, parseInt(countRow?.count ?? "0", 10)];
   },
 
-  /**
-   * Tìm thương hiệu hoạt động theo ID
-   * @param id ID thương hiệu
-   * @returns Thương hiệu hoạt động
-   */
   findActiveById(id: string) {
-    return prisma.brand.findFirst({ where: { id, deletedAt: null } });
+    return selectOne<BrandEntity>("BrandMapper", "findActiveById", { id });
   },
 
-  /**
-   * Tìm thương hiệu hoạt động theo tên
-   * @param name Tên thương hiệu
-   * @returns Thương hiệu hoạt động
-   */
   findActiveByName(name: string) {
-    return prisma.brand.findFirst({
-      where: {
-        deletedAt: null,
-        name: { equals: name, mode: "insensitive" },
-      },
-      select: { id: true },
+    return selectOne<{ id: string }>("BrandMapper", "findActiveByName", { name });
+  },
+
+  create(data: { name: string; slug: string; description?: string | null; logoUrl?: string | null; logoPublicId?: string | null; isActive?: boolean }) {
+    return selectOne<BrandEntity>("BrandMapper", "create", {
+      name: data.name,
+      slug: data.slug,
+      description: data.description ?? null,
+      logoUrl: data.logoUrl ?? null,
+      logoPublicId: data.logoPublicId ?? null,
+      isActive: data.isActive ?? true,
     });
   },
 
-  /**
-   * Tạo thương hiệu
-   * @param data Thông tin thương hiệu
-   * @returns Thương hiệu đã tạo
-   */
-  create(data: Prisma.BrandCreateInput) {
-    return prisma.brand.create({ data });
+  update(id: string, data: { name?: string; slug?: string; description?: string | null; logoUrl?: string | null; logoPublicId?: string | null; isActive?: boolean }) {
+    return selectOne<BrandEntity>("BrandMapper", "update", {
+      id,
+      name: data.name ?? null,
+      slug: data.slug ?? null,
+      description: data.description ?? null,
+      logoUrl: data.logoUrl ?? null,
+      logoPublicId: data.logoPublicId ?? null,
+      isActive: data.isActive ?? null,
+    });
   },
 
-  /**
-   * Cập nhật thương hiệu
-   * @param id ID thương hiệu
-   * @param data Thông tin thương hiệu
-   * @returns Thương hiệu đã cập nhật
-   */
-  update(id: string, data: Prisma.BrandUpdateInput) {
-    return prisma.brand.update({ where: { id }, data });
-  },
-
-  /**
-   * Xóa mềm thương hiệu
-   * @param id ID thương hiệu
-   * @param deletedById ID người xóa
-   * @returns Thương hiệu đã xóa mềm
-   */
   softDelete(id: string, deletedById: string) {
-    return prisma.brand.update({
-      where: { id },
-      data: { deletedAt: new Date(), deletedById },
-    });
+    return selectOne<BrandEntity>("BrandMapper", "softDelete", { id, deletedById });
   },
 
-  /**
-   * Tìm thương hiệu đã xóa theo ID
-   * @param id ID thương hiệu
-   * @returns Thương hiệu đã xóa
-   */
   findTrashedById(id: string) {
-    return prisma.brand.findFirst({ where: { id, deletedAt: { not: null } } });
+    return selectOne<BrandEntity>("BrandMapper", "findTrashedById", { id });
   },
 
-  /**
-   * Tìm thương hiệu đã xóa theo tên
-   * @param name Tên thương hiệu
-   * @returns Thương hiệu đã xóa
-   */
   findTrashedByName(name: string) {
-    return prisma.brand.findFirst({ where: { name, deletedAt: { not: null } } });
+    return selectOne<BrandEntity>("BrandMapper", "findTrashedByName", { name });
   },
 
-  /**
-   * Khôi phục thương hiệu
-   * @param id ID thương hiệu
-   * @returns Thương hiệu đã khôi phục
-   */
   restore(id: string) {
-    return prisma.brand.update({
-      where: { id },
-      data: { deletedAt: null, deletedById: null },
-    });
+    return selectOne<BrandEntity>("BrandMapper", "restore", { id });
   },
 };

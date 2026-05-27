@@ -1,10 +1,6 @@
-import type { Role } from "@prisma/client";
+import type { UserRole } from "../constants/domain-values";
 
-/**
- * Vai trò người dùng
- * @returns UserRole
- */
-export type UserRole = Role;
+export type { UserRole };
 
 /**
  * Giá trị vai trò hệ thống

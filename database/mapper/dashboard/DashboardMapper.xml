@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="DashboardMapper">
+
+  <select id="countProducts">
+    SELECT COUNT(*) FROM product WHERE deleted_at IS NULL
+  </select>
+
+  <select id="countUsers">
+    SELECT COUNT(*) FROM "user"
+  </select>
+
+  <select id="countActiveOrders">
+    SELECT COUNT(*) FROM "order" WHERE status NOT IN ('cancelled', 'refunded')
+  </select>
+
+  <select id="sumRevenue">
+    SELECT COALESCE(SUM(total_after_discount_and_shipping), 0) AS total
+    FROM "order"
+    WHERE status = 'completed'
+  </select>
+
+  <select id="sumCompletedOrderCost">
+    SELECT COALESCE(SUM(oi.quantity * v.cost_price), 0) AS total
+    FROM order_item oi
+    JOIN variant v ON oi.variant_id = v.variant_id
+    JOIN "order" o ON oi.order_id = o.order_id
+    WHERE o.status = 'completed'
+  </select>
+
+  <select id="fetchDailyRevenue">
+    SELECT
+      d.report_date,
+      d.revenue,
+      COALESCE(c.cost, 0) AS cost,
+      d.order_count
+    FROM (
+      SELECT
+        DATE(created_at) AS report_date,
+        COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
+        COUNT(*)::bigint AS order_count
+      FROM "order"
+      WHERE status = 'completed'
+        AND created_at >= #{start}
+        AND created_at &lt;= #{end}
+      GROUP BY DATE(created_at)
+    ) d
+    LEFT JOIN (
+      SELECT
+        DATE(o.created_at) AS report_date,
+        COALESCE(SUM(oi.quantity * v.cost_price), 0) AS cost
+      FROM order_item oi
+      JOIN variant v ON oi.variant_id = v.variant_id
+      JOIN "order" o ON oi.order_id = o.order_id
+      WHERE o.status = 'completed'
+        AND o.created_at >= #{start}
+        AND o.created_at &lt;= #{end}
+      GROUP BY DATE(o.created_at)
+    ) c ON d.report_date = c.report_date
+    ORDER BY d.report_date ASC
+  </select>
+
+  <select id="fetchMonthlyRevenue">
+    SELECT
+      m.month,
+      m.revenue,
+      COALESCE(c.cost, 0) AS cost,
+      m.order_count
+    FROM (
+      SELECT
+        EXTRACT(MONTH FROM created_at)::int AS month,
+        COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
+        COUNT(*)::bigint AS order_count
+      FROM "order"
+      WHERE status = 'completed'
+        AND EXTRACT(YEAR FROM created_at) = #{year}
+      GROUP BY EXTRACT(MONTH FROM created_at)
+    ) m
+    LEFT JOIN (
+      SELECT
+        EXTRACT(MONTH FROM o.created_at)::int AS month,
+        COALESCE(SUM(oi.quantity * v.cost_price), 0) AS cost
+      FROM order_item oi
+      JOIN variant v ON oi.variant_id = v.variant_id
+      JOIN "order" o ON oi.order_id = o.order_id
+      WHERE o.status = 'completed'
+        AND EXTRACT(YEAR FROM o.created_at) = #{year}
+      GROUP BY EXTRACT(MONTH FROM o.created_at)
+    ) c ON m.month = c.month
+    ORDER BY m.month ASC
+  </select>
+
+  <select id="fetchTopSellingProducts">
+    SELECT
+      p.product_id AS "productId",
+      p.name AS "productName",
+      SUM(oi.quantity) AS "totalQty",
+      SUM(oi.quantity * oi.price) AS "totalRevenue",
+      SUM(oi.quantity * v.cost_price) AS "totalCost",
+      (
+        SELECT pi.url
+        FROM product_image pi
+        WHERE pi.product_id = p.product_id
+        ORDER BY pi.is_main DESC, pi.display_order ASC
+        LIMIT 1
+      ) AS "productImageUrl"
+    FROM order_item oi
+    JOIN variant v ON oi.variant_id = v.variant_id
+    JOIN product p ON v.product_id = p.product_id
+    JOIN "order" o ON oi.order_id = o.order_id
+    WHERE o.status = 'completed'
+      AND o.created_at >= #{start}
+      AND o.created_at &lt;= #{end}
+    GROUP BY p.product_id, p.name
+    ORDER BY "totalQty" DESC
+    LIMIT #{limit}
+  </select>
+
+</mapper>

@@ -1,5 +1,4 @@
 import bcrypt from "bcryptjs";
-import { Prisma } from "@prisma/client";
 import {
   generateAccessToken,
   generateRefreshToken,
@@ -81,8 +80,8 @@ export const authService = {
           throw new AppError(ErrorMessages.USER_CODE_LIMIT, 500);
         }
         if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === "P2002"
+          error instanceof Error &&
+          (error as unknown as { code?: string }).code === "23505"
         ) {
           continue;
         }
@@ -203,7 +202,7 @@ export const authService = {
     const updated = await authRepository.updateUserProfile(userId, data);
     return {
       message: SuccessMessages.PROFILE_UPDATED,
-      data: toAuthUserDto(updated),
+      data: toAuthUserDto(updated!),
     };
   },
 

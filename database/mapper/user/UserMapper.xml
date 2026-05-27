@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="UserMapper">
+
+  <select id="findAuthContext">
+    SELECT user_id AS "id", email, role, is_active AS "isActive", is_verified AS "isVerified"
+    FROM "user"
+    WHERE user_id = #{id}
+  </select>
+
+  <select id="findProfile">
+    SELECT user_id AS "id", name, email, phone, role,
+           is_verified AS "isVerified", is_active AS "isActive", avatar_url AS "avatarUrl",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM "user"
+    WHERE user_id = #{id}
+  </select>
+
+  <update id="updateProfile">
+    UPDATE "user"
+    SET updated_at = NOW()
+      <if test="name != null">, name = #{name}</if>
+      <if test="phone != null">, phone = #{phone}</if>
+      <if test="avatarUrl != null">, avatar_url = #{avatarUrl}</if>
+      <if test="avatarPublicId != null">, avatar_public_id = #{avatarPublicId}</if>
+    WHERE user_id = #{id}
+    RETURNING user_id AS "id", name, email, phone, avatar_url AS "avatarUrl", updated_at AS "updatedAt"
+  </update>
+
+  <select id="findUserRole">
+    SELECT user_id AS "id", role FROM "user" WHERE user_id = #{id}
+  </select>
+
+  <select id="findAdminUser">
+    SELECT user_id AS "id", user_code AS "userCode", name, email, phone, role,
+           is_active AS "isActive", is_verified AS "isVerified",
+           blocked_at AS "blockedAt", avatar_url AS "avatarUrl"
+    FROM "user"
+    WHERE user_id = #{id}
+  </select>
+
+  <select id="listAdminUsers">
+    SELECT user_id AS "id", user_code AS "userCode", name, email, phone, role,
+           is_active AS "isActive", is_verified AS "isVerified",
+           blocked_at AS "blockedAt", avatar_url AS "avatarUrl"
+    FROM "user"
+    ORDER BY created_at DESC
+  </select>
+
+  <select id="listActiveSessions">
+    SELECT session_id AS "id", user_id AS "userId", user_agent AS "userAgent",
+           ip, browser_name AS "browserName", created_at AS "createdAt"
+    FROM session
+    WHERE is_active = true
+    ORDER BY created_at DESC
+  </select>
+
+  <update id="blockUser">
+    UPDATE "user"
+    SET is_active = #{isActive}, blocked_at = #{blockedAt}, updated_at = NOW()
+    WHERE user_id = #{userId}
+  </update>
+
+  <update id="deactivateUserSessions">
+    UPDATE session SET is_active = false WHERE user_id = #{userId}
+  </update>
+
+  <update id="logoutUserSessions">
+    UPDATE session SET is_active = false
+    WHERE user_id = #{userId} AND is_active = true
+  </update>
+
+  <!-- Address -->
+  <select id="listAddresses">
+    SELECT address_id AS "id", user_id AS "userId", name, phone,
+           province, district, ward, detail,
+           is_default AS "isDefault", created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM address
+    WHERE user_id = #{userId}
+    ORDER BY is_default DESC, created_at DESC
+  </select>
+
+  <select id="countAddresses">
+    SELECT COUNT(*) FROM address WHERE user_id = #{userId}
+  </select>
+
+  <select id="findAddressById">
+    SELECT address_id AS "id", user_id AS "userId", name, phone,
+           province, district, ward, detail,
+           is_default AS "isDefault", created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM address
+    WHERE address_id = #{id} AND user_id = #{userId}
+  </select>
+
+  <select id="findLatestAddress">
+    SELECT address_id AS "id", user_id AS "userId", name, phone,
+           province, district, ward, detail,
+           is_default AS "isDefault", created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM address
+    WHERE user_id = #{userId}
+    ORDER BY created_at DESC
+    LIMIT 1
+  </select>
+
+  <insert id="createAddress">
+    INSERT INTO address (user_id, name, phone, province, district, ward, detail, is_default, updated_at)
+    VALUES (#{userId}, #{name}, #{phone}, #{province}, #{district}, #{ward}, #{detail}, #{isDefault}, NOW())
+    RETURNING address_id AS "id", user_id AS "userId", name, phone,
+              province, district, ward, detail,
+              is_default AS "isDefault", created_at AS "createdAt", updated_at AS "updatedAt"
+  </insert>
+
+  <update id="clearDefaultAddresses">
+    UPDATE address SET is_default = false, updated_at = NOW() WHERE user_id = #{userId}
+  </update>
+
+  <update id="updateAddress">
+    UPDATE address
+    SET updated_at = NOW()
+      <if test="name != null">, name = #{name}</if>
+      <if test="phone != null">, phone = #{phone}</if>
+      <if test="province != null">, province = #{province}</if>
+      <if test="district != null">, district = #{district}</if>
+      <if test="ward != null">, ward = #{ward}</if>
+      <if test="detail != null">, detail = #{detail}</if>
+      <if test="isDefault != null">, is_default = #{isDefault}</if>
+    WHERE address_id = #{id}
+    RETURNING address_id AS "id", user_id AS "userId", name, phone,
+              province, district, ward, detail,
+              is_default AS "isDefault", created_at AS "createdAt", updated_at AS "updatedAt"
+  </update>
+
+  <delete id="deleteAddress">
+    DELETE FROM address WHERE address_id = #{id}
+  </delete>
+
+  <!-- Wishlist -->
+  <select id="findWishlistByUserProduct">
+    SELECT wishlist_id AS "id", user_id AS "userId", product_id AS "productId",
+           variant_id AS "variantId", added_at AS "addedAt"
+    FROM wishlist
+    WHERE user_id = #{userId} AND product_id = #{productId}
+    LIMIT 1
+  </select>
+
+  <select id="findWishlistItem">
+    SELECT wishlist_id AS "id", user_id AS "userId", product_id AS "productId",
+           variant_id AS "variantId", added_at AS "addedAt"
+    FROM wishlist
+    WHERE wishlist_id = #{id} AND user_id = #{userId}
+    LIMIT 1
+  </select>
+
+  <insert id="createWishlistItem">
+    INSERT INTO wishlist (user_id, product_id, variant_id)
+    VALUES (#{userId}, #{productId}, #{variantId})
+    RETURNING wishlist_id AS "id", user_id AS "userId", product_id AS "productId",
+              variant_id AS "variantId", added_at AS "addedAt"
+  </insert>
+
+  <delete id="deleteWishlistItem">
+    DELETE FROM wishlist WHERE wishlist_id = #{id}
+  </delete>
+
+  <!-- Review -->
+  <select id="findReviewByOrderItemId">
+    SELECT review_id AS "id", user_id AS "userId", product_id AS "productId",
+           order_item_id AS "orderItemId", rating, content,
+           number_of_likes AS "numberOfLikes", is_active AS "isActive",
+           deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM review
+    WHERE order_item_id = #{orderItemId}
+    LIMIT 1
+  </select>
+
+  <select id="findUserReview">
+    SELECT review_id AS "id", user_id AS "userId", product_id AS "productId",
+           order_item_id AS "orderItemId", rating, content,
+           number_of_likes AS "numberOfLikes", is_active AS "isActive",
+           deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM review
+    WHERE review_id = #{id} AND user_id = #{userId} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findActiveReview">
+    SELECT review_id AS "id", user_id AS "userId", product_id AS "productId",
+           order_item_id AS "orderItemId", rating, content,
+           number_of_likes AS "numberOfLikes", is_active AS "isActive",
+           deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM review
+    WHERE review_id = #{id} AND deleted_at IS NULL AND is_active = true
+    LIMIT 1
+  </select>
+
+  <select id="findReviewLike">
+    SELECT review_like_id AS "id", review_id AS "reviewId", user_id AS "userId", created_at AS "createdAt"
+    FROM review_like
+    WHERE review_id = #{reviewId} AND user_id = #{userId}
+    LIMIT 1
+  </select>
+
+  <delete id="deleteReviewLike">
+    DELETE FROM review_like WHERE review_id = #{reviewId} AND user_id = #{userId}
+  </delete>
+
+  <update id="decrementReviewLikes">
+    UPDATE review SET number_of_likes = number_of_likes - 1, updated_at = NOW()
+    WHERE review_id = #{reviewId}
+  </update>
+
+  <insert id="createReviewLike">
+    INSERT INTO review_like (review_id, user_id) VALUES (#{reviewId}, #{userId})
+  </insert>
+
+  <update id="incrementReviewLikes">
+    UPDATE review SET number_of_likes = number_of_likes + 1, updated_at = NOW()
+    WHERE review_id = #{reviewId}
+  </update>
+
+  <select id="findActiveProduct">
+    SELECT product_id AS "id", name, slug, deleted_at AS "deletedAt"
+    FROM product
+    WHERE product_id = #{id} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+</mapper>

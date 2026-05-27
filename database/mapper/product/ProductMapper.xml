@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="ProductMapper">
+
+  <sql id="productCols">
+    p.product_id AS "id", p.product_code AS "productCode", p.name, p.slug, p.description,
+    p.category_id AS "categoryId", p.brand_id AS "brandId", p.gender,
+    p.colors, p.styles, p.occasions, p.fits, p.seasons,
+    p.is_active AS "isActive", p.rating, p.num_reviews AS "numReviews",
+    p.deleted_at AS "deletedAt", p.deleted_by_id AS "deletedById",
+    p.created_at AS "createdAt", p.updated_at AS "updatedAt"
+  </sql>
+
+  <select id="findById">
+    SELECT <include refid="productCols"/>,
+           c.category_id AS "catId", c.name AS "categoryName", c.slug AS "categorySlug", c.type AS "categoryType",
+           b.brand_id AS "brandId2", b.name AS "brandName", b.slug AS "brandSlug", b.logo_url AS "brandLogoUrl"
+    FROM product p
+    LEFT JOIN category c ON p.category_id = c.category_id
+    LEFT JOIN brand b ON p.brand_id = b.brand_id
+    WHERE p.product_id = #{id} AND p.deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findBySlug">
+    SELECT <include refid="productCols"/>,
+           c.category_id AS "catId", c.name AS "categoryName", c.slug AS "categorySlug", c.type AS "categoryType",
+           b.brand_id AS "brandId2", b.name AS "brandName", b.slug AS "brandSlug", b.logo_url AS "brandLogoUrl"
+    FROM product p
+    LEFT JOIN category c ON p.category_id = c.category_id
+    LEFT JOIN brand b ON p.brand_id = b.brand_id
+    WHERE p.slug = #{slug} AND p.deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findActiveById">
+    SELECT <include refid="productCols"/>
+    FROM product p
+    WHERE p.product_id = #{id} AND p.deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findDeletedById">
+    SELECT <include refid="productCols"/>
+    FROM product p
+    WHERE p.product_id = #{id} AND p.deleted_at IS NOT NULL
+    LIMIT 1
+  </select>
+
+  <select id="findMany">
+    SELECT <include refid="productCols"/>,
+           c.category_id AS "catId", c.name AS "categoryName", c.slug AS "categorySlug", c.type AS "categoryType",
+           b.brand_id AS "brandId2", b.name AS "brandName", b.slug AS "brandSlug", b.logo_url AS "brandLogoUrl"
+    FROM product p
+    LEFT JOIN category c ON p.category_id = c.category_id
+    LEFT JOIN brand b ON p.brand_id = b.brand_id
+    WHERE p.deleted_at IS NULL
+      <if test="isActive != null"> AND p.is_active = #{isActive}</if>
+      <if test="categoryId != null"> AND p.category_id = #{categoryId}</if>
+      <if test="brandId != null"> AND p.brand_id = #{brandId}</if>
+      <if test="searchTerm != null"> AND (LOWER(p.name) LIKE LOWER('%' || #{searchTerm} || '%') OR LOWER(p.description) LIKE LOWER('%' || #{searchTerm} || '%'))</if>
+      <if test="categorySlug != null"> AND c.slug = #{categorySlug} AND c.deleted_at IS NULL</if>
+    ORDER BY
+      <if test="sortBy == 'rating'">p.rating DESC, </if>
+      p.created_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countMany">
+    SELECT COUNT(*) FROM product p
+    LEFT JOIN category c ON p.category_id = c.category_id
+    WHERE p.deleted_at IS NULL
+      <if test="isActive != null"> AND p.is_active = #{isActive}</if>
+      <if test="categoryId != null"> AND p.category_id = #{categoryId}</if>
+      <if test="brandId != null"> AND p.brand_id = #{brandId}</if>
+      <if test="searchTerm != null"> AND (LOWER(p.name) LIKE LOWER('%' || #{searchTerm} || '%') OR LOWER(p.description) LIKE LOWER('%' || #{searchTerm} || '%'))</if>
+      <if test="categorySlug != null"> AND c.slug = #{categorySlug} AND c.deleted_at IS NULL</if>
+  </select>
+
+  <select id="findManyByIds">
+    SELECT <include refid="productCols"/>,
+           c.category_id AS "catId", c.name AS "categoryName", c.slug AS "categorySlug", c.type AS "categoryType",
+           b.brand_id AS "brandId2", b.name AS "brandName", b.slug AS "brandSlug", b.logo_url AS "brandLogoUrl"
+    FROM product p
+    LEFT JOIN category c ON p.category_id = c.category_id
+    LEFT JOIN brand b ON p.brand_id = b.brand_id
+    WHERE p.product_id = ANY(#{ids}::text[]) AND p.deleted_at IS NULL AND p.is_active = true
+  </select>
+
+  <select id="findDeleted">
+    SELECT <include refid="productCols"/>
+    FROM product p
+    WHERE p.deleted_at IS NOT NULL
+    ORDER BY p.deleted_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countDeleted">
+    SELECT COUNT(*) FROM product WHERE deleted_at IS NOT NULL
+  </select>
+
+  <select id="countActive">
+    SELECT COUNT(*) FROM product WHERE is_active = true AND deleted_at IS NULL
+  </select>
+
+  <insert id="create">
+    INSERT INTO product (name, slug, description, category_id, brand_id, updated_at)
+    VALUES (#{name}, #{slug}, #{description}, #{categoryId}, #{brandId}, NOW())
+    RETURNING product_id AS "id", product_code AS "productCode", name, slug, description,
+              category_id AS "categoryId", brand_id AS "brandId", gender,
+              colors, styles, occasions, fits, seasons,
+              is_active AS "isActive", rating, num_reviews AS "numReviews",
+              deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+              created_at AS "createdAt", updated_at AS "updatedAt"
+  </insert>
+
+  <update id="update">
+    UPDATE product
+    SET updated_at = NOW()
+      <if test="name != null">, name = #{name}</if>
+      <if test="slug != null">, slug = #{slug}</if>
+      <if test="description != null">, description = #{description}</if>
+      <if test="categoryId != null">, category_id = #{categoryId}</if>
+      <if test="brandId != null">, brand_id = #{brandId}</if>
+      <if test="gender != null">, gender = #{gender}</if>
+      <if test="colors != null">, colors = #{colors}::text[]</if>
+      <if test="styles != null">, styles = #{styles}::text[]</if>
+      <if test="occasions != null">, occasions = #{occasions}::text[]</if>
+      <if test="fits != null">, fits = #{fits}::text[]</if>
+      <if test="seasons != null">, seasons = #{seasons}::text[]</if>
+      <if test="isActive != null">, is_active = #{isActive}</if>
+    WHERE product_id = #{id}
+    RETURNING product_id AS "id", product_code AS "productCode", name, slug, description,
+              category_id AS "categoryId", brand_id AS "brandId", gender,
+              colors, styles, occasions, fits, seasons,
+              is_active AS "isActive", rating, num_reviews AS "numReviews",
+              deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+              created_at AS "createdAt", updated_at AS "updatedAt"
+  </update>
+
+  <update id="updateStatus">
+    UPDATE product SET is_active = #{isActive}, updated_at = NOW()
+    WHERE product_id = #{id}
+  </update>
+
+  <update id="softDelete">
+    UPDATE product SET deleted_at = NOW(), deleted_by_id = #{deletedById}, updated_at = NOW()
+    WHERE product_id = #{id}
+  </update>
+
+  <update id="restore">
+    UPDATE product SET deleted_at = NULL, deleted_by_id = NULL, updated_at = NOW()
+    WHERE product_id = #{id}
+  </update>
+
+  <update id="updateRatingStats">
+    UPDATE product SET rating = #{rating}, num_reviews = #{numReviews}, updated_at = NOW()
+    WHERE product_id = #{id}
+  </update>
+
+  <!-- Batch image query for multiple products -->
+  <select id="findImagesByProductIds">
+    SELECT product_image_id AS "id", product_id AS "productId",
+           url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"
+    FROM product_image
+    WHERE product_id = ANY(#{productIds}::text[])
+    ORDER BY product_id, display_order ASC
+  </select>
+
+  <!-- Product images -->
+  <select id="findImagesByProductId">
+    SELECT product_image_id AS "id", product_id AS "productId",
+           url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"
+    FROM product_image
+    WHERE product_id = #{productId}
+    ORDER BY display_order ASC
+  </select>
+
+  <select id="findImageById">
+    SELECT product_image_id AS "id", product_id AS "productId",
+           url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"
+    FROM product_image
+    WHERE product_image_id = #{imageId} AND product_id = #{productId}
+    LIMIT 1
+  </select>
+
+  <select id="findMainImage">
+    SELECT product_image_id AS "id", product_id AS "productId",
+           url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"
+    FROM product_image
+    WHERE product_id = #{productId} AND is_main = true
+    LIMIT 1
+  </select>
+
+  <select id="findNextProductImage">
+    SELECT product_image_id AS "id", product_id AS "productId",
+           url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"
+    FROM product_image
+    WHERE product_id = #{productId}
+    ORDER BY display_order ASC
+    LIMIT 1
+  </select>
+
+  <select id="findLastImageByOrder">
+    SELECT product_image_id AS "id", product_id AS "productId",
+           url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"
+    FROM product_image
+    WHERE product_id = #{productId}
+    ORDER BY display_order DESC
+    LIMIT 1
+  </select>
+
+  <delete id="deleteImage">
+    DELETE FROM product_image WHERE product_image_id = #{imageId}
+  </delete>
+
+  <update id="setMainImage">
+    UPDATE product_image SET is_main = true WHERE product_image_id = #{imageId}
+  </update>
+
+  <update id="unsetMainImages">
+    UPDATE product_image SET is_main = false
+    WHERE product_id = #{productId} AND is_main = true
+  </update>
+
+  <!-- Reviews -->
+  <select id="findReviews">
+    SELECT r.review_id AS "id", r.user_id AS "userId", r.product_id AS "productId",
+           r.order_item_id AS "orderItemId", r.rating, r.content,
+           r.number_of_likes AS "numberOfLikes", r.is_active AS "isActive",
+           r.deleted_at AS "deletedAt", r.deleted_by_id AS "deletedById",
+           r.created_at AS "createdAt", r.updated_at AS "updatedAt",
+           u.name AS "userName", u.avatar_url AS "userAvatarUrl",
+           oi.product_name AS "orderItemProductName", oi.image AS "orderItemImage"
+    FROM review r
+    JOIN "user" u ON r.user_id = u.user_id
+    LEFT JOIN order_item oi ON r.order_item_id = oi.order_item_id
+    WHERE r.product_id = #{productId}
+      AND r.deleted_at IS NULL
+      <if test="isActive != null"> AND r.is_active = #{isActive}</if>
+    ORDER BY r.created_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countReviews">
+    SELECT COUNT(*) FROM review
+    WHERE product_id = #{productId} AND deleted_at IS NULL
+      <if test="isActive != null"> AND is_active = #{isActive}</if>
+  </select>
+
+  <select id="aggregateReviewStats">
+    SELECT COALESCE(AVG(rating), 0) AS "averageRating", COUNT(*) AS "reviewCount"
+    FROM review
+    WHERE is_active = true AND deleted_at IS NULL
+  </select>
+
+  <select id="aggregateProductReviewStats">
+    SELECT COALESCE(AVG(rating), 0) AS "avgRating", COUNT(*) AS "countRating"
+    FROM review
+    WHERE product_id = #{productId} AND deleted_at IS NULL AND is_active = true
+  </select>
+
+</mapper>

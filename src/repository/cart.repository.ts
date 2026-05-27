@@ -1,264 +1,223 @@
-import type { Prisma } from "@prisma/client";
-import prisma from "../config/database";
+import type { PoolClient } from "pg";
+import { pool } from "../config/database";
+import { selectOne, selectList, execute, withTransaction } from "../config/sql-mapper";
+import type { CartEntity, CartItemEntity, VariantEntity, VariantSizeEntity } from "../types/entities";
 
-/**
- * Include để lấy thông tin sản phẩm trong giỏ hàng
- */
-const cartWithItemsInclude = {
-  items: {
-    include: {
-      variant: {
-        include: {
-          color: true,
-          product: { select: { id: true, name: true, slug: true } },
-          images: { where: { isMain: true }, take: 1 },
-        },
-      },
-      size: true,
-    },
-    orderBy: { id: "asc" as const },
-  },
-} satisfies Prisma.CartInclude;
+const NS = "CartMapper";
 
-/**
- * Repository để thao tác với giỏ hàng
- */
+export type CartItemWithRelations = CartItemEntity & {
+  variant?: {
+    id: string;
+    colorId: string;
+    productId: string;
+    price: number;
+    percentDiscount: number;
+    color?: { id: string; name: string; code: string | null; colors: string[] | null; type: string } | null;
+    product?: { id: string; name: string; slug: string } | null;
+    images?: { url: string; isMain: boolean }[];
+  } | null;
+  size?: { id: string; value: number; type: string; description: string | null } | null;
+};
+
+export type CartWithItems = CartEntity & { items: CartItemWithRelations[] };
+
+async function enrichCartItems(items: CartItemEntity[]): Promise<CartItemWithRelations[]> {
+  if (!items.length) return [];
+  const variantIds = [...new Set(items.map((i) => i.variantId))];
+  const sizeIds = [...new Set(items.map((i) => i.sizeId))];
+
+  const [variants, colors, products, variantImages, sizes] = await Promise.all([
+    pool.query<VariantEntity & { colorId: string; productId: string }>(
+      `SELECT variant_id AS "id", color_id AS "colorId", product_id AS "productId",
+              price, percent_discount AS "percentDiscount"
+       FROM variant WHERE variant_id = ANY($1)`, [variantIds]
+    ).then((r) => r.rows),
+    pool.query(
+      `SELECT v.variant_id AS "variantId", c.color_id AS "id", c.name, c.code, c.colors, c.type
+       FROM variant v JOIN color c ON v.color_id = c.color_id WHERE v.variant_id = ANY($1)`, [variantIds]
+    ).then((r) => r.rows),
+    pool.query(
+      `SELECT v.variant_id AS "variantId", p.product_id AS "id", p.name, p.slug
+       FROM variant v JOIN product p ON v.product_id = p.product_id WHERE v.variant_id = ANY($1)`, [variantIds]
+    ).then((r) => r.rows),
+    pool.query(
+      `SELECT variant_id AS "variantId", url, is_main AS "isMain"
+       FROM variant_image WHERE variant_id = ANY($1) AND is_main = true`, [variantIds]
+    ).then((r) => r.rows),
+    pool.query(
+      `SELECT size_id AS "id", value, type, description FROM size WHERE size_id = ANY($1)`, [sizeIds]
+    ).then((r) => r.rows),
+  ]);
+
+  const variantMap = new Map(variants.map((v) => [v.id, v]));
+  const colorByVariant = new Map(colors.map((c) => [c.variantId, c]));
+  const productByVariant = new Map(products.map((p) => [p.variantId, p]));
+  const imageByVariant = new Map(variantImages.map((img) => [img.variantId, img]));
+  const sizeMap = new Map(sizes.map((s) => [s.id, s]));
+
+  return items.map((item) => {
+    const v = variantMap.get(item.variantId);
+    return {
+      ...item,
+      variant: v ? {
+        id: v.id,
+        colorId: v.colorId,
+        productId: v.productId,
+        price: Number(v.price),
+        percentDiscount: v.percentDiscount,
+        color: colorByVariant.get(v.id) ?? null,
+        product: productByVariant.get(v.id) ?? null,
+        images: imageByVariant.has(v.id) ? [imageByVariant.get(v.id)!] : [],
+      } : null,
+      size: sizeMap.get(item.sizeId) ?? null,
+    };
+  });
+}
+
 export const cartRepository = {
-  /**
-   * Thực hiện transaction
-   * @param fn - hàm thực hiện transaction
-   * @returns kết quả của transaction
-   */
-  runTransaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>) {
-    return prisma.$transaction(fn);
+  runTransaction<T>(fn: (tx: PoolClient) => Promise<T>) {
+    return withTransaction(fn);
   },
 
-  /**
-   * Tìm giỏ hàng theo userId
-   * @param userId - id người dùng
-   * @returns giỏ hàng
-   */
   findByUserId(userId: string) {
-    return prisma.cart.findUnique({ where: { userId } });
+    return selectOne<CartEntity>(NS, "findByUserId", { userId });
   },
 
-  /**
-   * Tạo giỏ hàng cho user
-   * @param userId - id người dùng
-   * @returns giỏ hàng
-   */
   createForUser(userId: string) {
-    return prisma.cart.create({ data: { userId } });
+    return selectOne<CartEntity>(NS, "createForUser", { userId });
   },
 
-  /**
-   * Tìm giỏ hàng theo id
-   * @param cartId - id giỏ hàng
-   * @returns giỏ hàng
-   */
-  findPopulatedById(cartId: string) {
-    return prisma.cart.findUnique({
-      where: { id: cartId },
-      include: cartWithItemsInclude,
-    });
+  async findPopulatedById(cartId: string) {
+    const cart = await pool.query<CartEntity>(
+      `SELECT cart_id AS "id", user_id AS "userId", created_at AS "createdAt", updated_at AS "updatedAt"
+       FROM cart WHERE cart_id = $1`, [cartId]
+    ).then((r) => r.rows[0] ?? null);
+    if (!cart) return null;
+    const rawItems = await selectList<CartItemEntity>(NS, "listCartItems", { cartId });
+    const items = await enrichCartItems(rawItems);
+    return { ...cart, items } as CartWithItems;
   },
 
-  /**
-   * Tìm biến thể hoạt động
-   * @param tx - transaction client
-   * @param variantId - id biến thể
-   * @returns biến thể
-   */
-  findActiveVariant(tx: Prisma.TransactionClient, variantId: string) {
-    return tx.variant.findFirst({
-      where: { id: variantId, isActive: true, deletedAt: null },
-      include: {
-        product: {
-          select: {
-            id: true,
-            name: true,
-            images: { where: { isMain: true }, take: 1 },
-          },
-        },
-        images: { where: { isMain: true }, take: 1 },
-      },
-    });
+  async findActiveVariant(tx: PoolClient, variantId: string) {
+    const res = await tx.query<VariantEntity & { colorId: string; productId: string }>(
+      `SELECT variant_id AS "id", color_id AS "colorId", product_id AS "productId",
+              price, percent_discount AS "percentDiscount", is_active AS "isActive", deleted_at AS "deletedAt"
+       FROM variant WHERE variant_id = $1 AND is_active = true AND deleted_at IS NULL LIMIT 1`,
+      [variantId],
+    );
+    const v = res.rows[0];
+    if (!v) return null;
+
+    const [product, images] = await Promise.all([
+      tx.query(`SELECT product_id AS "id", name, images FROM product WHERE product_id = $1 LIMIT 1`, [v.productId]).then(async (r) => {
+        const p = r.rows[0];
+        if (!p) return null;
+        const img = await tx.query(`SELECT url FROM product_image WHERE product_id = $1 AND is_main = true LIMIT 1`, [v.productId]);
+        return { id: p.product_id ?? v.productId, name: p.name, images: img.rows };
+      }),
+      tx.query(`SELECT url, is_main AS "isMain" FROM variant_image WHERE variant_id = $1 AND is_main = true LIMIT 1`, [v.id]).then((r) => r.rows),
+    ]);
+
+    return { ...v, product, images };
   },
 
-  /**
-   * Tìm size của biến thể
-   * @param tx - transaction client
-   * @param variantId - id biến thể
-   * @param sizeId - id size
-   * @returns size
-   */
-  findVariantSize(
-    tx: Prisma.TransactionClient,
-    variantId: string,
-    sizeId: string,
-  ) {
-    return tx.variantSize.findUnique({
-      where: { variantId_sizeId: { variantId, sizeId } },
-    });
+  findVariantSize(tx: PoolClient, variantId: string, sizeId: string) {
+    return tx.query<VariantSizeEntity>(
+      `SELECT variant_size_id AS "id", variant_id AS "variantId", size_id AS "sizeId",
+              quantity, sku, is_size_available AS "isSizeAvailable"
+       FROM variant_size WHERE variant_id = $1 AND size_id = $2 LIMIT 1`,
+      [variantId, sizeId],
+    ).then((r) => r.rows[0] ?? null);
   },
 
-  /**
-   * Tìm sản phẩm trong giỏ hàng
-   * @param tx - transaction client
-   * @param cartId - id giỏ hàng
-   * @param variantId - id biến thể
-   * @param sizeId - id size
-   * @returns sản phẩm trong giỏ hàng
-   */
-  findCartItem(
-    tx: Prisma.TransactionClient,
-    cartId: string,
-    variantId: string,
-    sizeId: string,
-  ) {
-    return tx.cartItem.findUnique({
-      where: {
-        cartId_variantId_sizeId: { cartId, variantId, sizeId },
-      },
-    });
+  findCartItem(tx: PoolClient, cartId: string, variantId: string, sizeId: string) {
+    return tx.query<CartItemEntity>(
+      `SELECT cart_item_id AS "id", cart_id AS "cartId", variant_id AS "variantId",
+              size_id AS "sizeId", quantity, price, product_name AS "productName", image,
+              is_selected AS "isSelected", is_available AS "isAvailable",
+              unavailable_reason AS "unavailableReason"
+       FROM cart_item WHERE cart_id = $1 AND variant_id = $2 AND size_id = $3 LIMIT 1`,
+      [cartId, variantId, sizeId],
+    ).then((r) => r.rows[0] ?? null);
   },
 
-  /**
-   * Thêm hoặc cập nhật sản phẩm trong giỏ hàng
-   * @param tx - transaction client
-   * @param params - tham số
-   * @returns sản phẩm trong giỏ hàng
-   */
   upsertCartItem(
-    tx: Prisma.TransactionClient,
+    tx: PoolClient,
     params: {
       existingId?: string;
       cartId: string;
       variantId: string;
       sizeId: string;
       quantity: number;
-      price: Prisma.Decimal;
+      price: number;
       productName: string;
       image: string;
     },
   ) {
-    const {
-      existingId,
-      cartId,
-      variantId,
-      sizeId,
-      quantity,
-      price,
-      productName,
-      image,
-    } = params;
-
-    if (existingId) {
-      return tx.cartItem.update({
-        where: { id: existingId },
-        data: { quantity, price },
-      });
+    if (params.existingId) {
+      return tx.query(
+        `UPDATE cart_item SET quantity = $1, price = $2 WHERE cart_item_id = $3
+         RETURNING cart_item_id AS "id"`,
+        [params.quantity, params.price, params.existingId],
+      ).then((r) => r.rows[0] ?? null);
     }
-
-    return tx.cartItem.create({
-      data: {
-        cartId,
-        variantId,
-        sizeId,
-        quantity,
-        price,
-        productName,
-        image,
-      },
-    });
+    return tx.query(
+      `INSERT INTO cart_item (cart_id, variant_id, size_id, quantity, price, product_name, image)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING cart_item_id AS "id"`,
+      [params.cartId, params.variantId, params.sizeId, params.quantity, params.price, params.productName, params.image],
+    ).then((r) => r.rows[0] ?? null);
   },
 
-  /**
-   * Tìm sản phẩm trong giỏ hàng theo id
-   * @param cartId - id giỏ hàng
-   * @param itemId - id sản phẩm
-   * @returns sản phẩm trong giỏ hàng
-   */
   findCartItemById(cartId: string, itemId: string) {
-    return prisma.cartItem.findFirst({
-      where: { id: itemId, cartId },
-    });
+    return selectOne<CartItemEntity>(NS, "findCartItemById", { cartId, itemId });
   },
 
-  /**
-   * Cập nhật số lượng sản phẩm trong giỏ hàng
-   * @param itemId - id sản phẩm
-   * @param quantity - số lượng
-   * @returns sản phẩm trong giỏ hàng
-   */
   updateCartItemQuantity(itemId: string, quantity: number) {
-    return prisma.cartItem.update({
-      where: { id: itemId },
-      data: { quantity },
-    });
+    return execute(NS, "updateCartItemQuantity", { itemId, quantity });
   },
 
-  /**
-   * Xóa sản phẩm trong giỏ hàng
-   * @param itemId - id sản phẩm
-   * @returns sản phẩm trong giỏ hàng
-   */
   deleteCartItem(itemId: string) {
-    return prisma.cartItem.delete({ where: { id: itemId } });
+    return execute(NS, "deleteCartItem", { itemId });
   },
 
-  /**
-   * Xóa tất cả sản phẩm trong giỏ hàng
-   * @param cartId - id giỏ hàng
-   * @returns sản phẩm trong giỏ hàng
-   */
   deleteAllItems(cartId: string) {
-    return prisma.cartItem.deleteMany({ where: { cartId } });
+    return execute(NS, "deleteAllItems", { cartId });
   },
 
-  /**
-   * Cập nhật trạng thái chọn sản phẩm trong giỏ hàng
-   * @param itemId - id sản phẩm
-   * @param isSelected - trạng thái chọn
-   * @returns sản phẩm trong giỏ hàng
-   */
   updateCartItemSelection(itemId: string, isSelected: boolean) {
-    return prisma.cartItem.update({
-      where: { id: itemId },
-      data: { isSelected },
-    });
+    return execute(NS, "updateCartItemSelection", { itemId, isSelected });
   },
 
-  /**
-   * Cập nhật trạng thái chọn tất cả sản phẩm trong giỏ hàng
-   * @param cartId - id giỏ hàng
-   * @param isSelected - trạng thái chọn
-   * @returns sản phẩm trong giỏ hàng
-   */
   updateAllItemsSelection(cartId: string, isSelected: boolean) {
-    return prisma.cartItem.updateMany({
-      where: { cartId },
-      data: { isSelected },
-    });
+    return execute(NS, "updateAllItemsSelection", { cartId, isSelected });
   },
 
-  /**
-   * Tìm giỏ hàng với sản phẩm đã chọn
-   * @param userId - id người dùng
-   * @returns giỏ hàng
-   */
-  findCartWithSelectedItems(userId: string) {
-    return prisma.cart.findUnique({
-      where: { userId },
-      include: {
-        items: {
-          where: { isSelected: true },
-          include: {
-            variant: { select: { price: true, percentDiscount: true } },
-            size: true,
-          },
-        },
-      },
-    });
+  async findCartWithSelectedItems(userId: string) {
+    const cart = await selectOne<CartEntity>(NS, "findByUserId", { userId });
+    if (!cart) return null;
+    const rawItems = await selectList<CartItemEntity>(NS, "listSelectedCartItems", { cartId: cart.id });
+    const variantIds = [...new Set(rawItems.map((i) => i.variantId))];
+    const sizeIds = [...new Set(rawItems.map((i) => i.sizeId))];
+
+    const [variants, sizes] = await Promise.all([
+      variantIds.length
+        ? pool.query(`SELECT variant_id AS "id", price, percent_discount AS "percentDiscount" FROM variant WHERE variant_id = ANY($1)`, [variantIds]).then((r) => r.rows)
+        : [],
+      sizeIds.length
+        ? pool.query(`SELECT size_id AS "id", value, type, description FROM size WHERE size_id = ANY($1)`, [sizeIds]).then((r) => r.rows)
+        : [],
+    ]);
+
+    const variantMap = new Map(variants.map((v: { id: string }) => [v.id, v]));
+    const sizeMap = new Map(sizes.map((s: { id: string }) => [s.id, s]));
+
+    const items = rawItems.map((item) => ({
+      ...item,
+      variant: variantMap.get(item.variantId) ?? null,
+      size: sizeMap.get(item.sizeId) ?? null,
+    }));
+
+    return { ...cart, items };
   },
 };

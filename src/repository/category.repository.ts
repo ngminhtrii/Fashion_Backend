@@ -1,117 +1,90 @@
-import type { Prisma } from "@prisma/client";
-import prisma from "../config/database";
+import { selectOne, selectList } from "../config/sql-mapper";
+import type { CategoryEntity } from "../types/entities";
 
 export const categoryRepository = {
-  /**
-   * Lấy danh sách danh mục
-   * @param where Điều kiện
-   * @param skip Skip
-   * @param limit Limit
-   * @returns Danh sách danh mục
-   */
-  list(where: Prisma.CategoryWhereInput, skip: number, limit: number) {
-    return Promise.all([
-      prisma.category.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { name: "asc" },
-      }),
-      prisma.category.count({ where }),
+  async list(
+    filters: { isActive?: boolean; type?: string },
+    skip: number,
+    limit: number,
+  ): Promise<[CategoryEntity[], number]> {
+    const param = { isActive: filters.isActive ?? null, type: filters.type ?? null, limit, offset: skip };
+    const [data, countRow] = await Promise.all([
+      selectList<CategoryEntity>("CategoryMapper", "list", param),
+      selectOne<{ count: string }>("CategoryMapper", "count", param),
     ]);
+    return [data, parseInt(countRow?.count ?? "0", 10)];
   },
 
-  /**
-   * Lấy danh sách danh mục đã xóa
-   * @param skip Skip
-   * @param limit Limit
-   * @returns Danh sách danh mục đã xóa
-   */
-  listDeleted(skip: number, limit: number) {
-    const where: Prisma.CategoryWhereInput = { deletedAt: { not: null } };
-    return Promise.all([
-      prisma.category.findMany({
-        where,
-        skip,
-        take: limit,
-        orderBy: { deletedAt: "desc" },
-      }),
-      prisma.category.count({ where }),
+  async listDeleted(skip: number, limit: number): Promise<[CategoryEntity[], number]> {
+    const [data, countRow] = await Promise.all([
+      selectList<CategoryEntity>("CategoryMapper", "listDeleted", { limit, offset: skip }),
+      selectOne<{ count: string }>("CategoryMapper", "countDeleted", {}),
     ]);
+    return [data, parseInt(countRow?.count ?? "0", 10)];
   },
 
-  /**
-   * Tìm danh mục hoạt động theo ID
-   * @param id ID danh mục
-   * @returns Danh mục hoạt động
-   */
   findActiveById(id: string) {
-    return prisma.category.findFirst({ where: { id, deletedAt: null } });
+    return selectOne<CategoryEntity>("CategoryMapper", "findActiveById", { id });
   },
 
-  /**
-   * Tìm danh mục hoạt động theo slug
-   * @param slug Slug danh mục
-   * @returns Danh mục hoạt động
-   */
   findActiveBySlug(slug: string) {
-    return prisma.category.findFirst({
-      where: { slug, deletedAt: null, isActive: true },
+    return selectOne<CategoryEntity>("CategoryMapper", "findActiveBySlug", { slug });
+  },
+
+  create(data: {
+    name: string;
+    slug: string;
+    type: string;
+    description?: string | null;
+    bannerTitle?: string | null;
+    bannerSubtitle?: string | null;
+    bannerImageUrl?: string | null;
+    isActive?: boolean;
+  }) {
+    return selectOne<CategoryEntity>("CategoryMapper", "create", {
+      name: data.name,
+      slug: data.slug,
+      type: data.type,
+      description: data.description ?? null,
+      bannerTitle: data.bannerTitle ?? null,
+      bannerSubtitle: data.bannerSubtitle ?? null,
+      bannerImageUrl: data.bannerImageUrl ?? null,
+      isActive: data.isActive ?? true,
     });
   },
 
-  /**
-   * Tạo danh mục
-   * @param data Thông tin danh mục
-   * @returns Danh mục đã tạo
-   */
-  create(data: Prisma.CategoryCreateInput) {
-    return prisma.category.create({ data });
+  update(id: string, data: {
+    name?: string;
+    slug?: string;
+    type?: string;
+    description?: string | null;
+    bannerTitle?: string | null;
+    bannerSubtitle?: string | null;
+    bannerImageUrl?: string | null;
+    isActive?: boolean;
+  }) {
+    return selectOne<CategoryEntity>("CategoryMapper", "update", {
+      id,
+      name: data.name ?? null,
+      slug: data.slug ?? null,
+      type: data.type ?? null,
+      description: data.description ?? null,
+      bannerTitle: data.bannerTitle ?? null,
+      bannerSubtitle: data.bannerSubtitle ?? null,
+      bannerImageUrl: data.bannerImageUrl ?? null,
+      isActive: data.isActive ?? null,
+    });
   },
 
-  /**
-   * Cập nhật danh mục
-   * @param id ID danh mục
-   * @param data Thông tin danh mục
-   * @returns Danh mục đã cập nhật
-   */
-  update(id: string, data: Prisma.CategoryUpdateInput) {
-    return prisma.category.update({ where: { id }, data });
-  },
-
-  /**
-   * Xóa mềm danh mục
-   * @param id ID danh mục
-   * @param deletedById ID người xóa
-   * @returns Danh mục đã xóa mềm
-   */
   softDelete(id: string, deletedById: string) {
-    return prisma.category.update({
-      where: { id },
-      data: { deletedAt: new Date(), deletedById },
-    });
+    return selectOne<CategoryEntity>("CategoryMapper", "softDelete", { id, deletedById });
   },
 
-  /**
-   * Tìm danh mục đã xóa theo ID
-   * @param id ID danh mục
-   * @returns Danh mục đã xóa
-   */
   findTrashedById(id: string) {
-    return prisma.category.findFirst({
-      where: { id, deletedAt: { not: null } },
-    });
+    return selectOne<CategoryEntity>("CategoryMapper", "findTrashedById", { id });
   },
 
-  /**
-   * Khôi phục danh mục
-   * @param id ID danh mục
-   * @returns Danh mục đã khôi phục
-   */
   restore(id: string) {
-    return prisma.category.update({
-      where: { id },
-      data: { deletedAt: null, deletedById: null },
-    });
+    return selectOne<CategoryEntity>("CategoryMapper", "restore", { id });
   },
 };

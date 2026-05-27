@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="BrandMapper">
+
+  <sql id="brandCols">
+    brand_id AS "id", name, slug, description,
+    logo_url AS "logoUrl", logo_public_id AS "logoPublicId",
+    is_active AS "isActive", deleted_at AS "deletedAt", deleted_by_id AS "deletedById",
+    created_at AS "createdAt", updated_at AS "updatedAt"
+  </sql>
+
+  <select id="findActiveById">
+    SELECT <include refid="brandCols"/>
+    FROM brand
+    WHERE brand_id = #{id} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findActiveByName">
+    SELECT brand_id AS "id"
+    FROM brand
+    WHERE deleted_at IS NULL AND LOWER(name) = LOWER(#{name})
+    LIMIT 1
+  </select>
+
+  <select id="findTrashedById">
+    SELECT <include refid="brandCols"/>
+    FROM brand
+    WHERE brand_id = #{id} AND deleted_at IS NOT NULL
+    LIMIT 1
+  </select>
+
+  <select id="findTrashedByName">
+    SELECT <include refid="brandCols"/>
+    FROM brand
+    WHERE LOWER(name) = LOWER(#{name}) AND deleted_at IS NOT NULL
+    LIMIT 1
+  </select>
+
+  <select id="listActive">
+    SELECT <include refid="brandCols"/>
+    FROM brand
+    WHERE deleted_at IS NULL
+      <if test="isActive != null">, AND is_active = #{isActive}</if>
+    ORDER BY name ASC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countActive">
+    SELECT COUNT(*) FROM brand
+    WHERE deleted_at IS NULL
+      <if test="isActive != null"> AND is_active = #{isActive}</if>
+  </select>
+
+  <select id="listDeleted">
+    SELECT <include refid="brandCols"/>
+    FROM brand
+    WHERE deleted_at IS NOT NULL
+    ORDER BY deleted_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countDeleted">
+    SELECT COUNT(*) FROM brand WHERE deleted_at IS NOT NULL
+  </select>
+
+  <insert id="create">
+    INSERT INTO brand (name, slug, description, logo_url, logo_public_id, is_active, updated_at)
+    VALUES (#{name}, #{slug}, #{description}, #{logoUrl}, #{logoPublicId}, #{isActive}, NOW())
+    RETURNING <include refid="brandCols"/>
+  </insert>
+
+  <update id="update">
+    UPDATE brand
+    SET updated_at = NOW()
+      <if test="name != null">, name = #{name}</if>
+      <if test="slug != null">, slug = #{slug}</if>
+      <if test="description != null">, description = #{description}</if>
+      <if test="logoUrl != null">, logo_url = #{logoUrl}</if>
+      <if test="logoPublicId != null">, logo_public_id = #{logoPublicId}</if>
+      <if test="isActive != null">, is_active = #{isActive}</if>
+    WHERE brand_id = #{id}
+    RETURNING <include refid="brandCols"/>
+  </update>
+
+  <update id="softDelete">
+    UPDATE brand
+    SET deleted_at = NOW(), deleted_by_id = #{deletedById}, updated_at = NOW()
+    WHERE brand_id = #{id}
+    RETURNING <include refid="brandCols"/>
+  </update>
+
+  <update id="restore">
+    UPDATE brand
+    SET deleted_at = NULL, deleted_by_id = NULL, updated_at = NOW()
+    WHERE brand_id = #{id}
+    RETURNING <include refid="brandCols"/>
+  </update>
+
+</mapper>

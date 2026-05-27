@@ -1,5 +1,5 @@
 import slugify from "slugify";
-import prisma from "../../config/database";
+import { pool } from "../../config/database";
 import { ErrorMessages } from "../constants/error-messages.vi";
 import { SLUG_MODEL, type SlugModel } from "../constants/slug.constants";
 import { AppError } from "../../exceptions/app-error";
@@ -12,8 +12,6 @@ export {
 
 /**
  * tạo slug từ text
- * @param text - text
- * @returns slug
  */
 export const createSlug = (text: string): string => {
   return slugify(text, {
@@ -23,33 +21,29 @@ export const createSlug = (text: string): string => {
   });
 };
 
-/**
- * tìm bản ghi theo slug
- * @param slug - slug
- * @param model - model
- * @returns { id: string } | null
- */
 const findRecordBySlug = async (
   slug: string,
   model: SlugModel,
 ): Promise<{ id: string } | null> => {
+  let sql: string;
+  let idCol: string;
   if (model === SLUG_MODEL.BRAND) {
-    return prisma.brand.findUnique({ where: { slug }, select: { id: true } });
+    sql = `SELECT brand_id AS "id" FROM brand WHERE slug = $1 LIMIT 1`;
+    idCol = "brand_id";
+  } else if (model === SLUG_MODEL.CATEGORY) {
+    sql = `SELECT category_id AS "id" FROM category WHERE slug = $1 LIMIT 1`;
+    idCol = "category_id";
+  } else {
+    sql = `SELECT product_id AS "id" FROM product WHERE slug = $1 LIMIT 1`;
+    idCol = "product_id";
   }
-  if (model === SLUG_MODEL.CATEGORY) {
-    return prisma.category.findUnique({
-      where: { slug },
-      select: { id: true },
-    });
-  }
-  return prisma.product.findUnique({ where: { slug }, select: { id: true } });
+  void idCol;
+  const result = await pool.query<{ id: string }>(sql, [slug]);
+  return result.rows[0] ?? null;
 };
 
 /**
  * kiểm tra xem slug đã tồn tại chưa
- * @param slug - slug
- * @param model - model
- * @returns boolean
  */
 export const slugExists = async (
   slug: string,
@@ -60,9 +54,6 @@ export const slugExists = async (
 
 /**
  * tạo slug từ name
- * @param name - name
- * @param model - model
- * @returns slug
  */
 export const generateSlugFromName = async (
   name: string,

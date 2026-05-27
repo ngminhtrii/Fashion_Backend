@@ -14,7 +14,8 @@ import {
   sortProductsByIdOrder,
   CatalogItemForAi,
 } from "../../common/utils/ai-catalog.util";
-import { ProductListItem } from "../../types/product.types";
+import type { VariantForSummary } from "../../types/product.types";
+import type { ProductSearchHit } from "../../types/ai/product-search.types";
 
 const DEFAULT_LIMIT = 8;
 const MAX_LIMIT = 12;
@@ -25,11 +26,14 @@ export type RecommendationResult = {
   source: "ai" | "fallback";
 };
 
-const mapProductForResponse = (product: ProductListItem) =>
-  productMapper.withSummary(
-    product,
-    productStockService.computeVariantSummary(product.variants),
-  );
+const mapProductForResponse = (product: Pick<ProductSearchHit, "id" | "name" | "slug" | "rating" | "category" | "brand" | "variants">) => {
+  const variantsForSummary: VariantForSummary[] = product.variants.map((v) => ({
+    isActive: true, deletedAt: null,
+    price: v.price, percentDiscount: v.percentDiscount,
+    color: { id: "", name: "" }, sizes: [],
+  }));
+  return productMapper.withSummary(product, productStockService.computeVariantSummary(variantsForSummary));
+};
 
 const DEFAULT_REASON = "Gợi ý dựa trên sở thích và sản phẩm bạn đang xem.";
 

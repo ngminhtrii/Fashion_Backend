@@ -1,8 +1,4 @@
-import {
-  ColorType as PrismaColorType,
-  type Color,
-  type Prisma,
-} from "@prisma/client";
+import type { ColorType } from "../constants/domain-values";
 import { AppError } from "../../exceptions/app-error";
 import { ErrorMessages } from "../constants/error-messages.vi";
 import {
@@ -11,21 +7,27 @@ import {
   UpdateColorDto,
 } from "../../dto/color/color.dto";
 
+type ColorCreateInput = {
+  name: string;
+  type: string;
+  code: string | null;
+  colors: string[];
+};
+
+type ColorUpdateInput = Partial<ColorCreateInput>;
+
 const HALF_COLOR_MIN_LENGTH = 2;
 
-export const resolveColorType = (type?: ColorTypeDto): PrismaColorType =>
-  (type ?? ColorTypeDto.solid) as PrismaColorType;
+export const resolveColorType = (type?: ColorTypeDto): ColorType =>
+  (type ?? ColorTypeDto.solid) as ColorType;
 
-const isHalfColorType = (type: PrismaColorType): boolean => type === "half";
+const isHalfColorType = (type: ColorType): boolean => type === "half";
 
 /**
  * Chuẩn hóa code/colors theo type trước khi ghi vào database
- * @param type - Loại màu
- * @param input - Mã màu và danh sách mã màu
- * @returns Mã màu và danh sách mã màu đã chuẩn hóa
  */
 export const normalizeColorStorageFields = (
-  type: PrismaColorType,
+  type: ColorType,
   input: { code?: string | null; colors?: string[] },
 ): { code: string | null; colors: string[] } => {
   if (isHalfColorType(type)) {
@@ -45,12 +47,10 @@ export const normalizeColorStorageFields = (
 
 /**
  * Xây dựng dữ liệu để tạo màu sắc
- * @param payload - Dữ liệu màu sắc
- * @returns Dữ liệu để tạo màu sắc
  */
 export const buildColorCreateInput = (
   payload: CreateColorDto,
-): Prisma.ColorCreateInput => {
+): ColorCreateInput => {
   const type = resolveColorType(payload.type);
   const { code, colors } = normalizeColorStorageFields(type, {
     code: payload.code,
@@ -61,18 +61,15 @@ export const buildColorCreateInput = (
 
 /**
  * Xây dựng dữ liệu để cập nhật màu sắc
- * @param existing - Dữ liệu màu sắc hiện có
- * @param payload - Dữ liệu màu sắc cập nhật
- * @returns Dữ liệu để cập nhật màu sắc
  */
 export const buildColorUpdateInput = (
-  color: Pick<Color, "name" | "code" | "colors" | "type">,
+  color: Pick<{ name: string; code: string | null; colors: string[] | null; type: string }, "name" | "code" | "colors" | "type">,
   payload: UpdateColorDto,
-): Prisma.ColorUpdateInput => {
+): ColorUpdateInput => {
   const type = resolveColorType(payload.type ?? (color.type as ColorTypeDto));
   const typeChanged = payload.type !== undefined && payload.type !== color.type;
 
-  const patch: Prisma.ColorUpdateInput = {};
+  const patch: ColorUpdateInput = {};
   if (payload.name !== undefined) {
     patch.name = payload.name;
   }
@@ -90,7 +87,7 @@ export const buildColorUpdateInput = (
   patch.type = type;
 
   if (isHalfColorType(type)) {
-    const colors = payload.colors ?? (typeChanged ? undefined : color.colors);
+    const colors = payload.colors ?? (typeChanged ? undefined : (color.colors ?? undefined));
     const normalized = normalizeColorStorageFields(type, { colors });
     patch.code = normalized.code;
     patch.colors = normalized.colors;

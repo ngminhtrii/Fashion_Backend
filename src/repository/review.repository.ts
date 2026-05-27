@@ -1,73 +1,73 @@
-import type { Prisma } from "@prisma/client";
-import prisma from "../config/database";
+import { selectOne, selectList } from "../config/sql-mapper";
+import type { ReviewEntity } from "../types/entities";
 
-const adminListInclude = {
-  user: {
-    select: { id: true, name: true, email: true, avatarUrl: true },
-  },
-  product: { select: { id: true, name: true, slug: true } },
-  orderItem: { select: { productName: true, image: true } },
-} satisfies Prisma.ReviewInclude;
+export type ReviewAdminRow = ReviewEntity & {
+  userName: string;
+  userEmail: string;
+  userAvatarUrl: string | null;
+  productName: string;
+  productSlug: string;
+  orderItemProductName: string;
+  orderItemImage: string;
+};
 
-const detailInclude = {
-  ...adminListInclude,
-  likes: { select: { userId: true } },
-} satisfies Prisma.ReviewInclude;
+export type ReviewDetailRow = ReviewAdminRow & {
+  likes?: { userId: string }[];
+};
 
 export const reviewRepository = {
-  /**
-   * Lấy danh sách đánh giá (admin)
-   * @param where Where
-   * @param skip Skip
-   * @param limit Limit
-   * @returns Promise<{ data: Review[]; total: number }>
-   */
-  listAdmin(where: Prisma.ReviewWhereInput, skip: number, limit: number) {
-    return Promise.all([
-      prisma.review.findMany({
-        where,
-        skip,
-        take: limit,
-        include: adminListInclude,
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.review.count({ where }),
+  async listAdmin(
+    filters: { productId?: string; userId?: string; isActive?: boolean; deletedAtNull?: boolean },
+    skip: number,
+    limit: number,
+  ): Promise<[ReviewAdminRow[], number]> {
+    const param = {
+      productId: filters.productId ?? null,
+      userId: filters.userId ?? null,
+      isActive: filters.isActive ?? null,
+      deletedAtNull: filters.deletedAtNull ?? true,
+      limit,
+      offset: skip,
+    };
+    const [data, countRow] = await Promise.all([
+      selectList<ReviewAdminRow>("ReviewMapper", "listAdmin", param),
+      selectOne<{ count: string }>("ReviewMapper", "countAdmin", param),
     ]);
+    return [data, parseInt(countRow?.count ?? "0", 10)];
   },
 
-  /**
-   * Tìm đánh giá theo ID
-   * @param id ID đánh giá
-   * @returns Promise<Review>
-   */
   findActiveById(id: string) {
-    return prisma.review.findFirst({
-      where: { id, deletedAt: null },
-    });
+    return selectOne<ReviewEntity>("ReviewMapper", "findActiveById", { id });
   },
 
-  /**
-   * Tìm đánh giá chi tiết theo ID
-   * @param id ID đánh giá
-   * @returns Promise<Review>
-   */
   findDetailById(id: string) {
-    return prisma.review.findFirst({
-      where: { id, deletedAt: null },
-      include: detailInclude,
+    return selectOne<ReviewDetailRow>("ReviewMapper", "findDetailById", { id });
+  },
+
+  updateStatus(id: string, isActive: boolean) {
+    return selectOne<ReviewEntity>("ReviewMapper", "updateStatus", { id, isActive });
+  },
+
+  create(data: {
+    userId: string;
+    productId: string;
+    orderItemId: string;
+    rating: number;
+    content: string;
+  }) {
+    return selectOne<ReviewEntity>("ReviewMapper", "create", data);
+  },
+
+  update(id: string, data: { rating?: number; content?: string; isActive?: boolean }) {
+    return selectOne<ReviewEntity>("ReviewMapper", "update", {
+      id,
+      rating: data.rating ?? null,
+      content: data.content ?? null,
+      isActive: data.isActive ?? null,
     });
   },
 
-  /**
-   * Cập nhật trạng thái đánh giá
-   * @param id ID đánh giá
-   * @param isActive Trạng thái
-   * @returns Promise<Review>
-   */
-  updateStatus(id: string, isActive: boolean) {
-    return prisma.review.update({
-      where: { id },
-      data: { isActive },
-    });
+  softDelete(id: string, deletedById: string) {
+    return selectOne<ReviewEntity>("ReviewMapper", "softDelete", { id, deletedById });
   },
 };

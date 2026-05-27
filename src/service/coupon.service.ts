@@ -1,4 +1,3 @@
-import type { Prisma } from "@prisma/client";
 import { AppError } from "../exceptions/app-error";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
@@ -21,8 +20,8 @@ export type ResolvedCoupon = {
 
 const buildCouponUpdateInput = (
   data: CouponUpdateInput,
-): Prisma.CouponUpdateInput => {
-  const patch: Prisma.CouponUpdateInput = {};
+): Record<string, unknown> => {
+  const patch: Record<string, unknown> = {};
   if (data.code !== undefined) patch.code = data.code;
   if (data.description !== undefined) patch.description = data.description;
   if (data.type !== undefined) patch.type = data.type;
@@ -43,13 +42,13 @@ export const couponService = {
    * Lấy danh sách coupon
    * @param isAdmin Kiểm tra quản trị viên
    * @param pagination Tham số phân trang
-   * @returns Promise<{ data: Prisma.Coupon[], total: number, message: string }>
+   * @returns Promise<{ data: CouponEntity[], total: number, message: string }>
    */
   async getCoupons(
     isAdmin: boolean,
     pagination: { skip: number; limit: number },
   ) {
-    const where = isAdmin ? {} : activePublicCouponWhere();
+    const where = isAdmin ? {} : activePublicCouponWhere;
     const [coupons, total] = await couponRepository.list(
       where,
       pagination.skip,
@@ -66,7 +65,7 @@ export const couponService = {
    * Lấy danh sách coupon công khai theo loại
    * @param type Loại coupon
    * @param pagination Tham số phân trang
-   * @returns Promise<{ data: Prisma.Coupon[], total: number, message: string }>
+   * @returns Promise<{ data: CouponEntity[], total: number, message: string }>
    */
   async getPublicCoupons(
     type: string | undefined,
@@ -75,7 +74,7 @@ export const couponService = {
     const typeFilter =
       type === "percent" || type === "fixed" ? type : undefined;
     const where = {
-      ...activePublicCouponWhere(),
+      ...activePublicCouponWhere,
       ...(typeFilter ? { type: typeFilter as "percent" | "fixed" } : {}),
     };
     const [coupons, total] = await couponRepository.list(
@@ -93,7 +92,7 @@ export const couponService = {
   /**
    * Lấy coupon theo ID
    * @param id ID coupon
-   * @returns Promise<{ data: Prisma.Coupon, message: string }>
+   * @returns Promise<{ data: CouponEntity, message: string }>
    */
   async getCouponById(id: string) {
     const coupon = await couponRepository.findById(id);
@@ -104,7 +103,7 @@ export const couponService = {
   /**
    * Tạo coupon
    * @param input Dữ liệu coupon
-   * @returns Promise<{ data: Prisma.Coupon, message: string, statusCode: number }>
+   * @returns Promise<{ data: CouponEntity, message: string, statusCode: number }>
    */
   async createCoupon(input: CouponCreateInput) {
     const existing = await couponRepository.findByCode(input.code);
@@ -121,6 +120,7 @@ export const couponService = {
       endDate: new Date(input.endDate),
       maxUses: input.maxUses,
       isPublic: input.isPublic,
+      status: "active",
     });
 
     return {
@@ -134,7 +134,7 @@ export const couponService = {
    * Cập nhật coupon
    * @param id ID coupon
    * @param input Dữ liệu coupon
-   * @returns Promise<{ data: Prisma.Coupon, message: string }>
+   * @returns Promise<{ data: CouponEntity, message: string }>
    */
   async updateCoupon(id: string, input: CouponUpdateInput) {
     const existing = await couponRepository.findById(id);
@@ -164,7 +164,7 @@ export const couponService = {
    * Thu thập coupon
    * @param userId ID người dùng
    * @param code Mã coupon
-   * @returns Promise<{ data: Prisma.UserCoupon, message: string, statusCode: number }>
+   * @returns Promise<{ data: UserCouponEntity, message: string, statusCode: number }>
    */
   async collectCoupon(userId: string, code: string) {
     const coupon = await couponRepository.findCollectibleByCode(code);
@@ -188,7 +188,7 @@ export const couponService = {
    * Lấy danh sách coupon của người dùng
    * @param userId ID người dùng
    * @param pagination Tham số phân trang
-   * @returns Promise<{ data: Prisma.UserCoupon[], total: number, message: string }>
+   * @returns Promise<{ data: UserCouponEntity[], total: number, message: string }>
    */
   async getMyCoupons(
     userId: string,
@@ -210,7 +210,7 @@ export const couponService = {
    * Xác thực coupon
    * @param code Mã coupon
    * @param orderValue Giá trị đơn hàng
-   * @returns Promise<{ data: { coupon: Prisma.Coupon, discount: number }, message: string }>
+   * @returns Promise<{ data: { coupon: CouponEntity, discount: number }, message: string }>
    */
   async validateCoupon(code: string, orderValue: number) {
     const coupon = await couponRepository.findActiveByCode(code);
@@ -246,10 +246,7 @@ export const couponService = {
     couponCode: string,
     subTotal: number,
   ): Promise<ResolvedCoupon> {
-    const coupon = await couponRepository.findActiveByCode(
-      couponCode,
-      new Date(),
-    );
+    const coupon = await couponRepository.findActiveByCode(couponCode);
     if (!coupon) {
       throw new AppError(ErrorMessages.COUPON_INVALID, 400);
     }

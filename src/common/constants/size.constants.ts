@@ -1,4 +1,4 @@
-import type { CategoryType } from "@prisma/client";
+import type { CategoryType } from "../constants/domain-values";
 
 export const SIZE_CATEGORY_TYPES = [
   "clothing",

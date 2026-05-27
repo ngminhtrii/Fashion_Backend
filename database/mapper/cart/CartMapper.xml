@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="CartMapper">
+
+  <select id="findByUserId">
+    SELECT cart_id AS "id", user_id AS "userId",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM cart
+    WHERE user_id = #{userId}
+    LIMIT 1
+  </select>
+
+  <insert id="createForUser">
+    INSERT INTO cart (user_id, updated_at)
+    VALUES (#{userId}, NOW())
+    RETURNING cart_id AS "id", user_id AS "userId",
+              created_at AS "createdAt", updated_at AS "updatedAt"
+  </insert>
+
+  <select id="findCartItem">
+    SELECT cart_item_id AS "id", cart_id AS "cartId", variant_id AS "variantId",
+           size_id AS "sizeId", quantity, price,
+           product_name AS "productName", image,
+           is_selected AS "isSelected", is_available AS "isAvailable",
+           unavailable_reason AS "unavailableReason"
+    FROM cart_item
+    WHERE cart_id = #{cartId} AND variant_id = #{variantId} AND size_id = #{sizeId}
+    LIMIT 1
+  </select>
+
+  <select id="findCartItemById">
+    SELECT cart_item_id AS "id", cart_id AS "cartId", variant_id AS "variantId",
+           size_id AS "sizeId", quantity, price,
+           product_name AS "productName", image,
+           is_selected AS "isSelected", is_available AS "isAvailable",
+           unavailable_reason AS "unavailableReason"
+    FROM cart_item
+    WHERE cart_item_id = #{itemId} AND cart_id = #{cartId}
+    LIMIT 1
+  </select>
+
+  <select id="listCartItems">
+    SELECT cart_item_id AS "id", cart_id AS "cartId", variant_id AS "variantId",
+           size_id AS "sizeId", quantity, price,
+           product_name AS "productName", image,
+           is_selected AS "isSelected", is_available AS "isAvailable",
+           unavailable_reason AS "unavailableReason"
+    FROM cart_item
+    WHERE cart_id = #{cartId}
+    ORDER BY cart_item_id ASC
+  </select>
+
+  <select id="listSelectedCartItems">
+    SELECT cart_item_id AS "id", cart_id AS "cartId", variant_id AS "variantId",
+           size_id AS "sizeId", quantity, price,
+           product_name AS "productName", image,
+           is_selected AS "isSelected", is_available AS "isAvailable",
+           unavailable_reason AS "unavailableReason"
+    FROM cart_item
+    WHERE cart_id = #{cartId} AND is_selected = true
+  </select>
+
+  <insert id="createCartItem">
+    INSERT INTO cart_item (cart_id, variant_id, size_id, quantity, price, product_name, image)
+    VALUES (#{cartId}, #{variantId}, #{sizeId}, #{quantity}, #{price}, #{productName}, #{image})
+    RETURNING cart_item_id AS "id", cart_id AS "cartId", variant_id AS "variantId",
+              size_id AS "sizeId", quantity, price, product_name AS "productName", image,
+              is_selected AS "isSelected", is_available AS "isAvailable",
+              unavailable_reason AS "unavailableReason"
+  </insert>
+
+  <update id="updateCartItemQuantity">
+    UPDATE cart_item SET quantity = #{quantity} WHERE cart_item_id = #{itemId}
+  </update>
+
+  <update id="updateCartItemPrice">
+    UPDATE cart_item SET price = #{price}, quantity = #{quantity} WHERE cart_item_id = #{itemId}
+  </update>
+
+  <update id="updateCartItemSelection">
+    UPDATE cart_item SET is_selected = #{isSelected} WHERE cart_item_id = #{itemId}
+  </update>
+
+  <update id="updateAllItemsSelection">
+    UPDATE cart_item SET is_selected = #{isSelected} WHERE cart_id = #{cartId}
+  </update>
+
+  <delete id="deleteCartItem">
+    DELETE FROM cart_item WHERE cart_item_id = #{itemId}
+  </delete>
+
+  <delete id="deleteAllItems">
+    DELETE FROM cart_item WHERE cart_id = #{cartId}
+  </delete>
+
+  <delete id="deleteSelectedItems">
+    DELETE FROM cart_item WHERE cart_id = #{cartId} AND is_selected = true
+  </delete>
+
+  <!-- Variant lookup for cart operations -->
+  <select id="findActiveVariant">
+    SELECT variant_id AS "id", product_id AS "productId", color_id AS "colorId",
+           price, cost_price AS "costPrice", percent_discount AS "percentDiscount",
+           is_active AS "isActive", deleted_at AS "deletedAt"
+    FROM variant
+    WHERE variant_id = #{variantId} AND is_active = true AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findVariantSize">
+    SELECT variant_size_id AS "id", variant_id AS "variantId", size_id AS "sizeId",
+           quantity, sku, is_size_available AS "isSizeAvailable"
+    FROM variant_size
+    WHERE variant_id = #{variantId} AND size_id = #{sizeId}
+    LIMIT 1
+  </select>
+
+  <select id="findProductMainImage">
+    SELECT url FROM product_image
+    WHERE product_id = #{productId} AND is_main = true
+    LIMIT 1
+  </select>
+
+  <select id="findVariantMainImage">
+    SELECT url FROM variant_image
+    WHERE variant_id = #{variantId} AND is_main = true
+    LIMIT 1
+  </select>
+
+</mapper>

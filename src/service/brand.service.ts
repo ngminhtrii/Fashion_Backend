@@ -69,7 +69,7 @@ export const brandService = {
       throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 404);
     }
     return {
-      data: toBrandDto(brand),
+      data: toBrandDto(brand!),
       message: SuccessMessages.BRAND_RETRIEVED_SUCCESSFULLY,
       statusCode: 200,
     };
@@ -96,7 +96,7 @@ export const brandService = {
       description: payload.description,
     });
     return {
-      data: toBrandDto(brand),
+      data: toBrandDto(brand!),
       message: SuccessMessages.BRAND_CREATED_SUCCESSFULLY,
       statusCode: 201,
     };
@@ -130,7 +130,7 @@ export const brandService = {
       logoPublicId: brand.logoPublicId,
     });
     return {
-      data: toBrandDto(updatedBrand),
+      data: toBrandDto(updatedBrand!),
       message: SuccessMessages.BRAND_UPDATED_SUCCESSFULLY,
       statusCode: 200,
     };
@@ -168,7 +168,7 @@ export const brandService = {
       });
       await deleteLocalUploadFile(oldLogoPublicId);
       return {
-        data: toBrandDto(updatedBrand),
+        data: toBrandDto(updatedBrand!),
         message: SuccessMessages.BRAND_LOGO_UPLOADED_SUCCESSFULLY,
         statusCode: 200,
       };
@@ -199,7 +199,7 @@ export const brandService = {
       logoPublicId: null,
     });
     return {
-      data: toBrandDto(updatedBrand),
+      data: toBrandDto(updatedBrand!),
       message: SuccessMessages.BRAND_LOGO_REMOVED_SUCCESSFULLY,
       statusCode: 200,
     };
@@ -237,7 +237,7 @@ export const brandService = {
     }
     const restoredBrand = await brandRepository.restore(id);
     return {
-      data: toBrandDto(restoredBrand),
+      data: toBrandDto(restoredBrand!),
       message: SuccessMessages.BRAND_RESTORED_SUCCESSFULLY,
       statusCode: 200,
     };
@@ -257,7 +257,7 @@ export const brandService = {
       isActive: payload.isActive,
     });
     return {
-      data: toBrandDto(updatedBrand),
+      data: toBrandDto(updatedBrand!),
       message: payload.isActive
         ? SuccessMessages.BRAND_ACTIVATED_SUCCESSFULLY
         : SuccessMessages.BRAND_DEACTIVATED_SUCCESSFULLY,

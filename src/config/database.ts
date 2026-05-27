@@ -1,15 +1,24 @@
-import { PrismaClient } from '@prisma/client';
+import { Pool } from "pg";
+import dotenv from "dotenv";
 
-const globalForPrisma = globalThis as unknown as {
-  prisma: PrismaClient | undefined;
-};
+dotenv.config();
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error("DATABASE_URL is required");
+}
+
+const globalPool = globalThis as unknown as { pgPool: Pool | undefined };
+
+export const pool =
+  globalPool.pgPool ??
+  new Pool({
+    connectionString,
+    max: Number(process.env.PG_POOL_MAX ?? 10),
   });
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+if (process.env.NODE_ENV !== "production") {
+  globalPool.pgPool = pool;
+}
 
-export default prisma;
+export default pool;

@@ -1,4 +1,4 @@
-import type { PaymentMethod } from "@prisma/client";
+import type { PaymentMethod } from "../common/constants/domain-values";
 
 type OrderLike = {
   status: string;

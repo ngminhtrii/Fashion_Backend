@@ -105,8 +105,8 @@ export const blogContentAiService = {
 
       await blogRepository.logGeneration({
         adminUserId: adminUserId ?? null,
-        inputJson: input as object,
-        outputJson: result as object,
+        inputJson: input as unknown as Record<string, unknown>,
+        outputJson: result as unknown as Record<string, unknown>,
         model: process.env.GEMINI_MODEL ?? "gemini-2.5-flash",
         status: "success",
       });
@@ -115,7 +115,7 @@ export const blogContentAiService = {
     } catch (err) {
       await blogRepository.logGeneration({
         adminUserId: adminUserId ?? null,
-        inputJson: input as object,
+        inputJson: input as unknown as Record<string, unknown>,
         outputJson: undefined,
         status: "failed",
         errorMessage: err instanceof Error ? err.message : "Unknown error",
