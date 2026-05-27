@@ -1,9 +1,3 @@
--- Fashion e-commerce — consolidated schema (no PostgreSQL ENUM types).
--- All status / role / type columns use TEXT; validate in application code.
-
--- ---------------------------------------------------------------------------
--- Sequences (numeric string IDs: nextval(...)::text)
--- ---------------------------------------------------------------------------
 CREATE SEQUENCE IF NOT EXISTS user_id_seq;
 CREATE SEQUENCE IF NOT EXISTS address_id_seq;
 CREATE SEQUENCE IF NOT EXISTS session_id_seq;
@@ -40,9 +34,6 @@ CREATE SEQUENCE IF NOT EXISTS ai_content_gen_id_seq;
 CREATE SEQUENCE IF NOT EXISTS featured_article_id_seq;
 CREATE SEQUENCE IF NOT EXISTS trending_keyword_id_seq;
 
--- ---------------------------------------------------------------------------
--- Core tables
--- ---------------------------------------------------------------------------
 CREATE TABLE "user" (
     "user_id" TEXT NOT NULL DEFAULT nextval('user_id_seq'::regclass)::text,
     "user_code" INTEGER,
@@ -546,7 +537,6 @@ CREATE TABLE "wishlist" (
 CREATE INDEX "wishlist_user_id_idx" ON "wishlist"("user_id");
 CREATE UNIQUE INDEX "wishlist_user_id_product_id_key" ON "wishlist"("user_id", "product_id");
 
--- AI chat
 CREATE TABLE "chat_session" (
     "chat_session_id" TEXT NOT NULL DEFAULT nextval('chat_session_id_seq'::regclass)::text,
     "user_id" TEXT,
@@ -571,7 +561,6 @@ CREATE TABLE "chat_message" (
 
 CREATE INDEX "chat_message_chat_session_id_created_at_idx" ON "chat_message"("chat_session_id", "created_at");
 
--- Blog / CMS
 CREATE TABLE "blog_category" (
     "blog_category_id" TEXT NOT NULL DEFAULT nextval('blog_category_id_seq'::regclass)::text,
     "name" TEXT NOT NULL,
@@ -712,9 +701,6 @@ CREATE TABLE "trending_keyword" (
 CREATE UNIQUE INDEX "trending_keyword_keyword_key" ON "trending_keyword"("keyword");
 CREATE INDEX "trending_keyword_is_active_search_count_idx" ON "trending_keyword"("is_active", "search_count");
 
--- ---------------------------------------------------------------------------
--- Foreign keys
--- ---------------------------------------------------------------------------
 ALTER TABLE "address"
     ADD CONSTRAINT "address_user_id_fkey"
     FOREIGN KEY ("user_id") REFERENCES "user"("user_id") ON DELETE CASCADE ON UPDATE CASCADE;

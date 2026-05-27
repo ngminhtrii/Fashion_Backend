@@ -1,14 +1,4 @@
-interface BrandEntity {
-  id: string;
-  name: string;
-  slug: string;
-  description: string | null;
-  logoUrl: string | null;
-  logoPublicId?: string | null;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}
+import type { BrandEntity } from "../types/entities";
 
 export const toBrandDto = (brand: BrandEntity) => ({
   id: brand.id,

@@ -233,10 +233,6 @@ export const productRepository = {
     return selectOne("CategoryMapper", "findActiveById", { id });
   },
 
-  findBrandById(id: string) {
-    return selectOne("BrandMapper", "findActiveById", { id });
-  },
-
   async create(data: {
     name: string;
     description: string;

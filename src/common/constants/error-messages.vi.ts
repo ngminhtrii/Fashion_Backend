@@ -16,7 +16,6 @@ export const ErrorMessages = {
   BRAND_NAME_DUPLICATED: "Tên thương hiệu đã tồn tại",
   BRAND_NAME_DUPLICATED_IN_TRASH:
     "Tên thương hiệu đã tồn tại trong danh sách xóa",
-  BRAND_NAME_INVALID: "Tên thương hiệu chỉ được gồm chữ và số",
   BRAND_NO_LOGO: "Thương hiệu chưa có logo",
   BRAND_LOGO_INVALID_TYPE: "Chỉ chấp nhận file JPG, JPEG hoặc PNG",
   BRAND_LOGO_TOO_LARGE: "Ảnh logo không được vượt quá 2MB",

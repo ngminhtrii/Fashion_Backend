@@ -35,8 +35,6 @@ export const SITE_BANNER_MAX_BYTES = 5 * 1024 * 1024;
 export const getFileExtension = (originalname: string): string =>
   path.extname(originalname).toLowerCase();
 
-export const getBrandLogoExtension = getFileExtension;
-
 export const isImageExtensionAllowed = (originalname: string): boolean =>
   IMAGE_ALLOWED_EXT.has(getFileExtension(originalname));
 
@@ -235,17 +233,6 @@ export const finalizeBrandLogoUpload = async (
     basename,
   );
   return { logoUrl: url, logoPublicId: publicId };
-};
-
-/**
- * Xây dựng trường logo thương hiệu
- * @param file - File logo
- * @returns Trường logo thương hiệu đã xây dựng
- */
-export const buildBrandLogoFields = (file: Express.Multer.File) => {
-  const logoPublicId = `${UPLOAD_FOLDERS.brands}/${file.filename}`;
-  const base = env.apiPublicUrl.replace(/\/$/, "");
-  return { logoUrl: `${base}/uploads/${logoPublicId}`, logoPublicId };
 };
 
 /**

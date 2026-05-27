@@ -6,8 +6,6 @@ import type {
   PaymentStatus,
 } from "../../common/constants/domain-values";
 
-/** Plain TypeScript entity interfaces used across repositories/services. */
-
 export interface UserEntity {
   id: string;
   userCode: number | null;
