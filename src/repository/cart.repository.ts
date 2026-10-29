@@ -109,13 +109,26 @@ export const cartRepository = {
     if (!v) return null;
 
     const [product, images] = await Promise.all([
-      tx.query(`SELECT product_id AS "id", name, images FROM product WHERE product_id = $1 LIMIT 1`, [v.productId]).then(async (r) => {
-        const p = r.rows[0];
-        if (!p) return null;
-        const img = await tx.query(`SELECT url FROM product_image WHERE product_id = $1 AND is_main = true LIMIT 1`, [v.productId]);
-        return { id: p.product_id ?? v.productId, name: p.name, images: img.rows };
-      }),
-      tx.query(`SELECT url, is_main AS "isMain" FROM variant_image WHERE variant_id = $1 AND is_main = true LIMIT 1`, [v.id]).then((r) => r.rows),
+      tx
+        .query<{ id: string; name: string }>(
+          `SELECT product_id AS "id", name FROM product WHERE product_id = $1 LIMIT 1`,
+          [v.productId],
+        )
+        .then(async (r) => {
+          const p = r.rows[0];
+          if (!p) return null;
+          const img = await tx.query<{ url: string }>(
+            `SELECT url FROM product_image WHERE product_id = $1 AND is_main = true LIMIT 1`,
+            [v.productId],
+          );
+          return { id: p.id, name: p.name, images: img.rows };
+        }),
+      tx
+        .query<{ url: string; isMain: boolean }>(
+          `SELECT url, is_main AS "isMain" FROM variant_image WHERE variant_id = $1 AND is_main = true LIMIT 1`,
+          [v.id],
+        )
+        .then((r) => r.rows),
     ]);
 
     return { ...v, product, images };

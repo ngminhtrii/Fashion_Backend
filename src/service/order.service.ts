@@ -274,7 +274,7 @@ async function commitCheckout(
       productName: item.productName,
       quantity: item.quantity,
       price: item.price,
-      image: item.image,
+      image: item.image?.trim() || "",
     })),
   });
 

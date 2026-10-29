@@ -126,7 +126,7 @@ export const productSearchRepository = {
     const ftsParams: unknown[] = [query, limit];
     let ftsSQL: string;
     if (excludeIds.length) {
-      ftsSQL = `SELECT p.product_id, ts_rank(to_tsvector('simple', coalesce(p.name, '') || ' ' || coalesce(p.description, '')), plainto_tsquery('simple', $1))::float8 AS rank FROM product p WHERE p.deleted_at IS NULL AND p.is_active = true AND to_tsvector('simple', coalesce(p.name, '') || ' ' || coalesce(p.description, '')) @@ plainto_tsquery('simple', $1) AND p.product_id != ALL($3::uuid[]) ORDER BY rank DESC, p.rating DESC LIMIT $2`;
+      ftsSQL = `SELECT p.product_id, ts_rank(to_tsvector('simple', coalesce(p.name, '') || ' ' || coalesce(p.description, '')), plainto_tsquery('simple', $1))::float8 AS rank FROM product p WHERE p.deleted_at IS NULL AND p.is_active = true AND to_tsvector('simple', coalesce(p.name, '') || ' ' || coalesce(p.description, '')) @@ plainto_tsquery('simple', $1) AND p.product_id != ALL($3::text[]) ORDER BY rank DESC, p.rating DESC LIMIT $2`;
       ftsParams.push(excludeIds);
     } else {
       ftsSQL = `SELECT p.product_id, ts_rank(to_tsvector('simple', coalesce(p.name, '') || ' ' || coalesce(p.description, '')), plainto_tsquery('simple', $1))::float8 AS rank FROM product p WHERE p.deleted_at IS NULL AND p.is_active = true AND to_tsvector('simple', coalesce(p.name, '') || ' ' || coalesce(p.description, '')) @@ plainto_tsquery('simple', $1) ORDER BY rank DESC, p.rating DESC LIMIT $2`;

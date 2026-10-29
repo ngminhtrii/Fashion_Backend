@@ -168,6 +168,11 @@
   </select>
 
   <!-- Product images -->
+  <insert id="createManyImages">
+    INSERT INTO product_image (product_id, url, public_id, is_main, display_order)
+    VALUES (#{productId}, #{url}, #{publicId}, #{isMain}, #{displayOrder})
+  </insert>
+
   <select id="findImagesByProductId">
     SELECT product_image_id AS "id", product_id AS "productId",
            url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"

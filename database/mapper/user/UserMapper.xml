@@ -135,6 +135,14 @@
   </delete>
 
   <!-- Wishlist -->
+  <select id="listWishlist">
+    SELECT wishlist_id AS "id", user_id AS "userId", product_id AS "productId",
+           variant_id AS "variantId", added_at AS "addedAt"
+    FROM wishlist
+    WHERE user_id = #{userId}
+    ORDER BY added_at DESC
+  </select>
+
   <select id="findWishlistByUserProduct">
     SELECT wishlist_id AS "id", user_id AS "userId", product_id AS "productId",
            variant_id AS "variantId", added_at AS "addedAt"

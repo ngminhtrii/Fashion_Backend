@@ -191,15 +191,16 @@ export const orderRepository = {
     const items = await pool.query(
       `SELECT ci.cart_item_id AS "id", ci.variant_id AS "variantId", ci.size_id AS "sizeId",
               ci.quantity, ci.price, ci.product_name AS "productName",
+              COALESCE(NULLIF(ci.image, ''), vi.url, pi.url, '') AS "image",
               v.product_id AS "vProductId",
               p.name AS "productNameStr",
-              vi.url AS "variantMainImageUrl",
               s.size_id AS "sId", s.value AS "sValue", s.type AS "sType",
               vs.quantity AS "vsQty"
        FROM cart_item ci
        JOIN variant v ON ci.variant_id = v.variant_id
        JOIN product p ON v.product_id = p.product_id
        LEFT JOIN variant_image vi ON v.variant_id = vi.variant_id AND vi.is_main = true
+       LEFT JOIN product_image pi ON p.product_id = pi.product_id AND pi.is_main = true
        JOIN size s ON ci.size_id = s.size_id
        LEFT JOIN variant_size vs ON v.variant_id = vs.variant_id AND ci.size_id = vs.size_id
        WHERE ci.cart_id = $1 AND ci.is_selected = true`,
@@ -321,7 +322,15 @@ export const orderRepository = {
            VALUES ($1, $2, $3, $4, $5, $6, $7)
            RETURNING order_item_id AS "id", order_id AS "orderId", variant_id AS "variantId",
                      size_id AS "sizeId", product_name AS "productName", quantity, price, image`,
-          [orderId, item.variantId, item.sizeId, item.productName, item.quantity, item.price, item.image],
+          [
+            orderId,
+            item.variantId,
+            item.sizeId,
+            item.productName,
+            item.quantity,
+            item.price,
+            item.image ?? "",
+          ],
         );
         orderItems.push(iRes.rows[0]);
       }

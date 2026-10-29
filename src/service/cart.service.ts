@@ -85,7 +85,8 @@ export const cartService = {
       ).then((r) => r.rows[0] ?? null);
       if (!cartRow) {
         cartRow = await tx.query<{ id: string; userId: string }>(
-          `INSERT INTO cart (user_id) VALUES ($1) RETURNING cart_id AS "id", user_id AS "userId"`,
+          `INSERT INTO cart (user_id, updated_at) VALUES ($1, NOW())
+           RETURNING cart_id AS "id", user_id AS "userId"`,
           [userId],
         ).then((r) => r.rows[0]);
       }
@@ -147,7 +148,7 @@ export const cartService = {
       }
       assertStockAvailable(variantSize.quantity, quantity);
       await tx.query(
-        `UPDATE cart_item SET quantity = $1, updated_at = NOW() WHERE cart_item_id = $2`,
+        `UPDATE cart_item SET quantity = $1 WHERE cart_item_id = $2`,
         [quantity, itemId],
       );
     });

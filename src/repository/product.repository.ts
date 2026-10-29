@@ -1,3 +1,4 @@
+import { pool } from "../config/database";
 import { selectOne, selectList, execute } from "../config/sql-mapper";
 import type {
   ProductEntity,
@@ -143,9 +144,13 @@ async function loadRelationsForProducts(rows: ProductRow[]): Promise<{
     : [[], []];
 
   const colorRows = colorIds.length
-    ? await selectList<ColorEntity>("ColorMapper", "findActiveById", {})
-      .then(() => Promise.all(colorIds.map((id) => selectOne<ColorEntity>("ColorMapper", "findActiveById", { id }))))
-      .then((rows) => rows.filter(Boolean) as ColorEntity[])
+    ? (
+        await Promise.all(
+          colorIds.map((id) =>
+            selectOne<ColorEntity>("ColorMapper", "findActiveById", { id }),
+          ),
+        )
+      ).filter((row): row is ColorEntity => row != null)
     : [];
 
   const colorMap = new Map<string, ColorEntity>(colorRows.map((c) => [c.id, c]));
@@ -250,15 +255,15 @@ export const productRepository = {
     });
     if (!row) throw new Error("Product creation failed");
     if (data.images?.create?.length) {
-      for (const img of data.images.create) {
-        await execute("ProductMapper", "createManyImages", {
+      await this.createManyImages(
+        data.images.create.map((img) => ({
           productId: row.id,
           url: img.url,
           publicId: img.publicId,
           isMain: img.isMain,
           displayOrder: img.displayOrder,
-        });
-      }
+        })),
+      );
     }
     return (await this.findById(row.id)) as ProductListItem;
   },
@@ -329,9 +334,19 @@ export const productRepository = {
     return selectOne<ProductImageEntity>("ProductMapper", "findLastImageByOrder", { productId });
   },
 
-  async createManyImages(data: { productId: string; url: string; publicId: string; isMain: boolean; displayOrder: number }[]) {
+  async createManyImages(data: {
+    productId: string;
+    url: string;
+    publicId: string;
+    isMain: boolean;
+    displayOrder: number;
+  }[]) {
     for (const img of data) {
-      await execute("ProductMapper", "createManyImages", img);
+      await pool.query(
+        `INSERT INTO product_image (product_id, url, public_id, is_main, display_order)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [img.productId, img.url, img.publicId, img.isMain, img.displayOrder],
+      );
     }
   },
 

@@ -34,6 +34,34 @@ export const initSqlMapper = (): void => {
   mapperReady = true;
 };
 
+/**
+ * mybatis-mapper serializes JS arrays as JSON ("[]" / ["a"]), which PostgreSQL
+ * rejects for text[]. Convert to Postgres array literals.
+ *
+ * Prefer unquoted elements ({3}, {#f00}) — if we emit {"3"}, mybatis escapes
+ * quotes and PG ends up matching the literal '"3"' instead of '3'.
+ */
+const toPgTextArrayLiteral = (values: unknown[]): string => {
+  if (values.length === 0) return "{}";
+  return `{${values
+    .map((v) => {
+      const s = String(v);
+      if (/^[A-Za-z0-9_#.-]+$/.test(s)) return s;
+      return `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+    })
+    .join(",")}}`;
+};
+
+const normalizeMapperParams = (
+  param: Record<string, unknown>,
+): Record<string, unknown> => {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(param)) {
+    out[key] = Array.isArray(value) ? toPgTextArrayLiteral(value) : value;
+  }
+  return out;
+};
+
 export const getSql = (
   namespace: string,
   statementId: string,
@@ -41,7 +69,11 @@ export const getSql = (
 ): string => {
   initSqlMapper();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return mybatisMapper.getStatement(namespace, statementId, param as any);
+  return mybatisMapper.getStatement(
+    namespace,
+    statementId,
+    normalizeMapperParams(param) as any,
+  );
 };
 
 type DbClient = Pool | PoolClient;

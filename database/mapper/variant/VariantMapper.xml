@@ -105,6 +105,11 @@
   </update>
 
   <!-- Variant images -->
+  <insert id="createManyImages">
+    INSERT INTO variant_image (variant_id, url, public_id, is_main, display_order)
+    VALUES (#{variantId}, #{url}, #{publicId}, #{isMain}, #{displayOrder})
+  </insert>
+
   <select id="listImages">
     SELECT variant_image_id AS "id", variant_id AS "variantId",
            url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder"

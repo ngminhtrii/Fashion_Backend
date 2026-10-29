@@ -20,14 +20,15 @@ export const aiRepository = {
   async getUserContext(userId: string): Promise<UserAiContext> {
     const [orderRows, wishlistRows, cartRows] = await Promise.all([
       pool.query<{ productId: string; categoryId: string; brandId: string }>(
-        `SELECT DISTINCT v.product_id AS "productId", p.category_id AS "categoryId", p.brand_id AS "brandId"
+        `SELECT v.product_id AS "productId", p.category_id AS "categoryId", p.brand_id AS "brandId"
          FROM "order" o
          JOIN order_item oi ON o.order_id = oi.order_id
          JOIN variant v ON oi.variant_id = v.variant_id
          JOIN product p ON v.product_id = p.product_id
          WHERE o.user_id = $1
            AND o.status IN ('completed', 'shipping', 'confirmed', 'processing')
-         ORDER BY o.created_at DESC
+         GROUP BY v.product_id, p.category_id, p.brand_id
+         ORDER BY MAX(o.created_at) DESC
          LIMIT ${USER_CONTEXT_ORDER_LIMIT * 5}`,
         [userId],
       ).then((r) => r.rows),
@@ -94,18 +95,18 @@ export const aiRepository = {
     let idx = 1;
 
     if (exclude.length) {
-      andClauses.push(`p.product_id != ALL($${idx++}::uuid[])`);
+      andClauses.push(`p.product_id != ALL($${idx++}::text[])`);
       params.push(exclude);
     }
 
     if (options.categoryIds?.length || options.brandIds?.length) {
       const orParts: string[] = [];
       if (options.categoryIds?.length) {
-        orParts.push(`p.category_id = ANY($${idx++}::uuid[])`);
+        orParts.push(`p.category_id = ANY($${idx++}::text[])`);
         params.push(options.categoryIds);
       }
       if (options.brandIds?.length) {
-        orParts.push(`p.brand_id = ANY($${idx++}::uuid[])`);
+        orParts.push(`p.brand_id = ANY($${idx++}::text[])`);
         params.push(options.brandIds);
       }
       andClauses.push(`(${orParts.join(" OR ")})`);
@@ -163,7 +164,7 @@ export const aiRepository = {
            WHERE product_id = p.product_id AND deleted_at IS NULL AND is_active = true LIMIT 1
          ) v ON true
          WHERE p.deleted_at IS NULL AND p.is_active = true
-           AND NOT (p.product_id = ANY($1::uuid[]))
+           AND NOT (p.product_id = ANY($1::text[]))
          ORDER BY p.rating DESC, p.created_at DESC
          LIMIT $2`,
         fallbackParams,

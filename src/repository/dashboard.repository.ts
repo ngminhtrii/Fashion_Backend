@@ -18,8 +18,8 @@ export const dashboardRepository = {
   },
 
   aggregateRevenue() {
-    return selectOne<{ sum: string }>("DashboardMapper", "aggregateRevenue", {})
-      .then((r) => ({ _sum: { totalAfterDiscountAndShipping: Number(r?.sum ?? 0) } }));
+    return selectOne<{ total: string }>("DashboardMapper", "sumRevenue", {})
+      .then((r) => ({ _sum: { totalAfterDiscountAndShipping: Number(r?.total ?? 0) } }));
   },
 
   aggregateCompletedOrderCost() {

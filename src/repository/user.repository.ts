@@ -100,7 +100,16 @@ export const userRepository = {
   },
 
   async listWishlist(userId: string) {
-    const rows = await selectList<WishlistEntity & { productId: string; variantId: string | null }>(NS, "listWishlist", { userId });
+    const rows = await pool
+      .query<WishlistEntity & { productId: string; variantId: string | null }>(
+        `SELECT wishlist_id AS "id", user_id AS "userId", product_id AS "productId",
+                variant_id AS "variantId", added_at AS "addedAt"
+         FROM wishlist
+         WHERE user_id = $1
+         ORDER BY added_at DESC`,
+        [userId],
+      )
+      .then((r) => r.rows);
     if (!rows.length) return rows;
 
     const productIds = [...new Set(rows.map((r) => r.productId))];
