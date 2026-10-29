@@ -17,7 +17,7 @@
   <select id="sumRevenue">
     SELECT COALESCE(SUM(total_after_discount_and_shipping), 0) AS total
     FROM "order"
-    WHERE status = 'completed'
+    WHERE status IN ('delivered', 'completed')
   </select>
 
   <select id="sumCompletedOrderCost">
@@ -25,7 +25,7 @@
     FROM order_item oi
     JOIN variant v ON oi.variant_id = v.variant_id
     JOIN "order" o ON oi.order_id = o.order_id
-    WHERE o.status = 'completed'
+    WHERE o.status IN ('delivered', 'completed')
   </select>
 
   <select id="fetchDailyRevenue">
@@ -40,7 +40,7 @@
         COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
         COUNT(*)::bigint AS order_count
       FROM "order"
-      WHERE status = 'completed'
+      WHERE status IN ('delivered', 'completed')
         AND created_at >= #{start}
         AND created_at &lt;= #{end}
       GROUP BY DATE(created_at)
@@ -52,7 +52,7 @@
       FROM order_item oi
       JOIN variant v ON oi.variant_id = v.variant_id
       JOIN "order" o ON oi.order_id = o.order_id
-      WHERE o.status = 'completed'
+      WHERE o.status IN ('delivered', 'completed')
         AND o.created_at >= #{start}
         AND o.created_at &lt;= #{end}
       GROUP BY DATE(o.created_at)
@@ -72,7 +72,7 @@
         COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
         COUNT(*)::bigint AS order_count
       FROM "order"
-      WHERE status = 'completed'
+      WHERE status IN ('delivered', 'completed')
         AND EXTRACT(YEAR FROM created_at) = #{year}
       GROUP BY EXTRACT(MONTH FROM created_at)
     ) m
@@ -83,7 +83,7 @@
       FROM order_item oi
       JOIN variant v ON oi.variant_id = v.variant_id
       JOIN "order" o ON oi.order_id = o.order_id
-      WHERE o.status = 'completed'
+      WHERE o.status IN ('delivered', 'completed')
         AND EXTRACT(YEAR FROM o.created_at) = #{year}
       GROUP BY EXTRACT(MONTH FROM o.created_at)
     ) c ON m.month = c.month
@@ -108,7 +108,7 @@
     JOIN variant v ON oi.variant_id = v.variant_id
     JOIN product p ON v.product_id = p.product_id
     JOIN "order" o ON oi.order_id = o.order_id
-    WHERE o.status = 'completed'
+    WHERE o.status IN ('delivered', 'completed')
       AND o.created_at >= #{start}
       AND o.created_at &lt;= #{end}
     GROUP BY p.product_id, p.name

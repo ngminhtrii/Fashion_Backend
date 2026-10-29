@@ -12,7 +12,12 @@ export const cancelOrderBodySchema = z.object({
 });
 
 export const updateOrderStatusBodySchema = z.object({
-  status: z.enum(["confirmed", "shipping", "delivered"]),
+  status: z.enum(["confirmed", "preparing"]),
+  note: z.string().optional(),
+});
+
+export const assignShipperBodySchema = z.object({
+  shipperId: z.string().min(1),
   note: z.string().optional(),
 });
 
@@ -33,7 +38,7 @@ export const updateShippingStatusBodySchema = z.object({
 });
 
 export const markDeliveryFailedBodySchema = z.object({
-  note: z.string().optional(),
+  note: z.string().min(5),
 });
 
 export const refundOrderBodySchema = z.object({

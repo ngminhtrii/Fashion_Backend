@@ -39,6 +39,14 @@
     WHERE user_id = #{id}
   </select>
 
+  <select id="listActiveShippers">
+    SELECT user_id AS "id", name, email, phone, role,
+           is_active AS "isActive", avatar_url AS "avatarUrl"
+    FROM "user"
+    WHERE role = 'shipper' AND is_active = true
+    ORDER BY name ASC
+  </select>
+
   <select id="listAdminUsers">
     SELECT user_id AS "id", user_code AS "userCode", name, email, phone, role,
            is_active AS "isActive", is_verified AS "isVerified",

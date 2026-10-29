@@ -26,7 +26,7 @@ export const aiRepository = {
          JOIN variant v ON oi.variant_id = v.variant_id
          JOIN product p ON v.product_id = p.product_id
          WHERE o.user_id = $1
-           AND o.status IN ('completed', 'shipping', 'confirmed', 'processing')
+           AND o.status IN ('delivered', 'delivering', 'confirmed', 'preparing', 'awaiting_shipper', 'picked_up')
          GROUP BY v.product_id, p.category_id, p.brand_id
          ORDER BY MAX(o.created_at) DESC
          LIMIT ${USER_CONTEXT_ORDER_LIMIT * 5}`,

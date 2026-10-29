@@ -76,7 +76,7 @@
     JOIN variant v ON oi.variant_id = v.variant_id
     JOIN product p ON v.product_id = p.product_id
     WHERE o.user_id = #{userId}
-      AND o.status IN ('completed', 'shipping', 'confirmed', 'processing')
+      AND o.status IN ('delivered', 'delivering', 'confirmed', 'preparing', 'awaiting_shipper', 'picked_up')
     ORDER BY o.created_at DESC
     LIMIT #{limit}
   </select>

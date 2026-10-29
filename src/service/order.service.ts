@@ -1,21 +1,27 @@
 import type { PoolClient } from "pg";
 import { AppError } from "../exceptions/app-error";
-import type { OrderStatus, PaymentStatus, ShippingStatus, PaymentMethod } from "../common/constants/domain-values";
+import type { OrderStatus, PaymentStatus, PaymentMethod } from "../common/constants/domain-values";
 import { orderRepository } from "../repository/order.repository";
+import { userRepository } from "../repository/user.repository";
 import { generateOrderCode } from "../common/utils/order-code";
 import { DEFAULT_SHIPPING_FEE } from "../common/constants/order.constants";
+import {
+  ADMIN_ASSIGNABLE_STATUSES,
+  ORDER_STATUS,
+  ORDER_STATUS_LABEL,
+  shippingStatusForOrder,
+} from "../common/constants/order-status";
 import { couponService } from "./coupon.service";
 import { paymentService } from "../modules/payment/payment.service";
 import {
   assertCanAdminConfirmOrder,
   assertOrderStatusTransition,
   assertPaymentStatusTransition,
-  assertShippingStatusTransition,
   paymentStatusForDelivered,
 } from "../domain/order/order-status-transitions";
 import { paymentSummaryFromOrder } from "../mapper/order.mapper";
 import { couponRepository } from "../repository/coupon.repository";
-import { isAdminRole, type UserRole } from "../common/constants/auth.constants";
+import { isAdminRole, isShipperRole, type UserRole } from "../common/constants/auth.constants";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
 
@@ -44,7 +50,26 @@ function mapPublicOrder<T extends { status: string; shippingStatus?: string }>(
   delete out.paymentStatus;
   delete out.paymentTransactionId;
   delete out.paidAt;
-  return { ...out, payment };
+  const status = String(out.status);
+  return {
+    ...out,
+    payment,
+    statusLabel: ORDER_STATUS_LABEL[status as OrderStatus] ?? status,
+    shipper: (row as { shipper?: unknown }).shipper ?? null,
+  };
+}
+
+function parseStatusFilter(status?: string): {
+  status?: string;
+  statusIn?: string[];
+} {
+  if (!status) return {};
+  const parts = status
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (parts.length > 1) return { statusIn: parts };
+  return { status: parts[0] };
 }
 
 /**
@@ -101,31 +126,82 @@ async function releaseCouponOnCancel(
 function buildOrderListWhere(params: {
   userId: string;
   isAdmin: boolean;
+  shipperId?: string;
   status?: string;
   paymentStatus?: string;
   shippingStatus?: string;
   search?: string;
 }) {
-  const where: { userId?: string; status?: string; paymentStatus?: string; shippingStatus?: string; code?: string } = {};
-  if (!params.isAdmin) {
+  const where: {
+    userId?: string;
+    shipperId?: string;
+    status?: string;
+    statusIn?: string[];
+    paymentStatus?: string;
+    shippingStatus?: string;
+    code?: string;
+  } = {};
+  if (!params.isAdmin && !params.shipperId) {
     where.userId = params.userId;
   }
-  if (params.status) {
-    where.status = params.status;
+  if (params.shipperId) {
+    where.shipperId = params.shipperId;
   }
+  Object.assign(where, parseStatusFilter(params.status));
   if (params.paymentStatus && params.paymentStatus !== "not_paid") {
     where.paymentStatus = params.paymentStatus;
   }
   if (params.shippingStatus) {
     where.shippingStatus = params.shippingStatus;
   }
-  if (params.search && params.isAdmin) {
+  if (params.search && (params.isAdmin || params.shipperId)) {
     const search = params.search.trim();
     if (search) {
       where.code = search;
     }
   }
   return where;
+}
+
+async function transitionOrder(params: {
+  orderId: string;
+  from: OrderStatus;
+  to: OrderStatus;
+  actorId: string;
+  note?: string;
+  extra?: Record<string, unknown>;
+  after?: (tx: PoolClient) => Promise<void>;
+}) {
+  assertOrderStatusTransition(params.from, params.to);
+  await orderRepository.runTransaction(async (tx) => {
+    await orderRepository.updateOrder(tx, params.orderId, {
+      status: params.to,
+      shippingStatus: shippingStatusForOrder(params.to),
+      ...params.extra,
+    });
+    await orderRepository.createOrderStatusHistory(tx, {
+      orderId: params.orderId,
+      status: params.to,
+      note: params.note ?? ORDER_STATUS_LABEL[params.to],
+      updatedById: params.actorId,
+    });
+    if (params.after) await params.after(tx);
+  });
+}
+
+function assertOrderAssignedToShipper(order: OrderRow, actorId: string, role: string) {
+  if (isAdminRole(role)) return;
+  if (order.shipperId !== actorId) {
+    throw new AppError(ErrorMessages.ORDER_NOT_ASSIGNED_TO_SHIPPER, 403);
+  }
+}
+
+async function loadActiveShipper(shipperId: string) {
+  const shipper = await userRepository.findAdminUser(shipperId);
+  if (!shipper || shipper.role !== "shipper" || !shipper.isActive) {
+    throw new AppError(ErrorMessages.ORDER_SHIPPER_NOT_FOUND, 400);
+  }
+  return shipper;
 }
 
 interface CheckoutContext {
@@ -433,51 +509,7 @@ async function submitCancelRequest(
 }
 
 /**
- * Admin: chuyển đơn sang trạng thái đang giao (shipping)
- * @param orderId ID đơn hàng
- * @param adminUserId ID người dùng
- * @param note Ghi chú
- * @returns Promise<void>
- */
-async function markShipping(
-  orderId: string,
-  adminUserId: string,
-  note?: string,
-) {
-  const order = await orderRepository.findOrderById(orderId);
-  if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
-
-  await orderRepository.runTransaction(async (tx) => {
-    const freshRow = await tx.query<{ id: string; shippingStatus: string; status: string }>(
-      `SELECT order_id AS "id", shipping_status AS "shippingStatus", status FROM "order" WHERE order_id = $1 LIMIT 1`,
-      [orderId],
-    ).then((r) => r.rows[0] ?? null);
-    if (!freshRow) return;
-    if (freshRow.shippingStatus === "shipping" && freshRow.status === "shipping") return;
-    if (freshRow.shippingStatus !== "shipping") {
-      assertShippingStatusTransition(freshRow.shippingStatus as ShippingStatus, "shipping");
-    }
-    const data: Record<string, unknown> = { shippingStatus: "shipping", shippingAt: new Date() };
-    if (freshRow.status === "confirmed") {
-      assertOrderStatusTransition("confirmed", "shipping");
-      data.status = "shipping";
-    }
-    await orderRepository.updateOrder(tx, orderId, data);
-    await orderRepository.createOrderStatusHistory(tx, {
-      orderId,
-      status: freshRow.status === "confirmed" ? "shipping" : freshRow.status,
-      note: note ?? "Out for delivery",
-      updatedById: adminUserId,
-    });
-  });
-}
-
-/**
  * Admin: xác nhận đơn pending → confirmed.
- * @param orderId ID đơn hàng
- * @param adminUserId ID người dùng
- * @param note Ghi chú
- * @returns Promise<void>
  */
 async function executeConfirmOrder(
   orderId: string,
@@ -491,41 +523,72 @@ async function executeConfirmOrder(
     paymentStatus: order.paymentStatus as PaymentStatus,
     orderStatus: order.status as OrderStatus,
   });
-  assertOrderStatusTransition(order.status as OrderStatus, "confirmed");
-  await orderRepository.updateOrderStatusWithHistory(
+  await transitionOrder({
     orderId,
-    { status: "confirmed", confirmedAt: new Date() },
-    { status: "confirmed", note, updatedById: adminUserId },
-  );
+    from: order.status as OrderStatus,
+    to: ORDER_STATUS.CONFIRMED,
+    actorId: adminUserId,
+    note: note ?? ORDER_STATUS_LABEL.confirmed,
+    extra: { confirmedAt: new Date() },
+  });
 }
 
 /**
- * Admin: giao hàng thành công → completed + cập nhật payment nếu cần.
- * @param orderId ID đơn hàng
- * @param adminUserId ID người dùng
- * @param note Ghi chú
- * @returns Promise<void>
+ * Admin: confirmed → preparing.
  */
-async function executeMarkDelivered(
+async function executePrepareOrder(
   orderId: string,
   adminUserId: string,
   note?: string,
 ) {
   const order = await orderRepository.findOrderById(orderId);
   if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
-  if (order.status === "cancelled" || order.status === "completed") {
-    throw new AppError(ErrorMessages.ORDER_INVALID_STATE, 400);
+  await transitionOrder({
+    orderId,
+    from: order.status as OrderStatus,
+    to: ORDER_STATUS.PREPARING,
+    actorId: adminUserId,
+    note: note ?? ORDER_STATUS_LABEL.preparing,
+  });
+}
+
+/**
+ * Admin: phân công shipper → awaiting_shipper.
+ */
+async function executeAssignShipper(
+  orderId: string,
+  adminUserId: string,
+  shipperId: string,
+  note?: string,
+) {
+  const order = await orderRepository.findOrderById(orderId);
+  if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+  if (!ADMIN_ASSIGNABLE_STATUSES.includes(order.status as OrderStatus)) {
+    throw new AppError(ErrorMessages.ORDER_CANNOT_ASSIGN_SHIPPER, 400);
   }
-  const shippingReady =
-    order.shippingStatus === "shipping" ||
-    order.shippingStatus === "delivered" ||
-    (order.status === "shipping" &&
-      (order.shippingStatus === "pending" ||
-        order.shippingStatus === "packing"));
-  if (!shippingReady) {
-    assertShippingStatusTransition(order.shippingStatus as ShippingStatus, "delivered");
-  }
-  assertOrderStatusTransition(order.status as OrderStatus, "completed");
+  await loadActiveShipper(shipperId);
+  await transitionOrder({
+    orderId,
+    from: order.status as OrderStatus,
+    to: ORDER_STATUS.AWAITING_SHIPPER,
+    actorId: adminUserId,
+    note: note ?? `Phân công shipper #${shipperId}`,
+    extra: { shipperId, assignedAt: new Date() },
+  });
+}
+
+/**
+ * Shipper: giao thành công → delivered + cập nhật payment nếu cần.
+ */
+async function executeMarkDelivered(
+  orderId: string,
+  actorId: string,
+  role: string,
+  note?: string,
+) {
+  const order = await orderRepository.findOrderById(orderId);
+  if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+  assertOrderAssignedToShipper(order, actorId, role);
   const nextPay = paymentStatusForDelivered(
     order.paymentMethod as PaymentMethod,
     order.paymentStatus as PaymentStatus,
@@ -533,31 +596,28 @@ async function executeMarkDelivered(
   assertPaymentStatusTransition(order.paymentStatus as PaymentStatus, nextPay);
   const paymentStatusChanged = order.paymentStatus !== nextPay;
 
-  await orderRepository.runTransaction(async (tx) => {
-    const orderUpdate: Record<string, unknown> = {
-      status: "completed",
-      shippingStatus: "delivered",
+  await transitionOrder({
+    orderId,
+    from: order.status as OrderStatus,
+    to: ORDER_STATUS.DELIVERED,
+    actorId,
+    note: note ?? ORDER_STATUS_LABEL.delivered,
+    extra: {
       deliveredAt: new Date(),
-    };
-    if (paymentStatusChanged) {
-      orderUpdate.paymentStatus = nextPay;
-      if (order.paymentMethod === "cod") {
-        orderUpdate.paidAt = new Date();
-      }
-    }
-    await orderRepository.updateOrder(tx, orderId, orderUpdate);
-    await orderRepository.createOrderStatusHistory(tx, {
-      orderId,
-      status: "completed",
-      note: note ?? "Delivered",
-      updatedById: adminUserId,
-    });
-    if (paymentStatusChanged) {
+      ...(paymentStatusChanged
+        ? {
+            paymentStatus: nextPay,
+            ...(order.paymentMethod === "cod" ? { paidAt: new Date() } : {}),
+          }
+        : {}),
+    },
+    after: async (tx) => {
+      if (!paymentStatusChanged) return;
       await tx.query(
         `INSERT INTO order_payment_history (order_id, status, method, amount) VALUES ($1, $2, $3, $4)`,
         [orderId, nextPay, order.paymentMethod, order.totalAfterDiscountAndShipping],
       );
-    }
+    },
   });
 }
 
@@ -659,20 +719,27 @@ export const orderService = {
     if (order.status === "cancelled") {
       throw new AppError(ErrorMessages.ORDER_ALREADY_CANCELLED, 400);
     }
-    if (order.status === "completed" || order.status === "refunded") {
+    if (
+      order.status === ORDER_STATUS.DELIVERED ||
+      order.status === ORDER_STATUS.REFUNDED
+    ) {
       throw new AppError(ErrorMessages.ORDER_CANNOT_CANCEL_COMPLETED, 400);
     }
     if (
-      order.shippingStatus === "shipping" ||
-      order.shippingStatus === "delivered"
+      order.status === ORDER_STATUS.AWAITING_SHIPPER ||
+      order.status === ORDER_STATUS.PICKED_UP ||
+      order.status === ORDER_STATUS.DELIVERING
     ) {
       throw new AppError(ErrorMessages.ORDER_CANNOT_CANCEL_SHIPPING, 400);
     }
 
-    if (order.status === "pending") {
+    if (order.status === ORDER_STATUS.PENDING) {
       return cancelPendingOrder(orderId, userId, reason, order);
     }
-    if (order.status === "confirmed") {
+    if (
+      order.status === ORDER_STATUS.CONFIRMED ||
+      order.status === ORDER_STATUS.PREPARING
+    ) {
       return submitCancelRequest(orderId, userId, reason);
     }
     throw new AppError(ErrorMessages.ORDER_CANNOT_CANCEL, 400);
@@ -702,17 +769,100 @@ export const orderService = {
   async updateOrderStatus(
     orderId: string,
     adminUserId: string,
-    status: "confirmed" | "shipping" | "delivered",
+    status: "confirmed" | "preparing",
     note?: string,
   ) {
-    if (status === "confirmed") {
+    if (status === ORDER_STATUS.CONFIRMED) {
       await executeConfirmOrder(orderId, adminUserId, note);
-    } else if (status === "shipping") {
-      await markShipping(orderId, adminUserId, note);
     } else {
-      await executeMarkDelivered(orderId, adminUserId, note);
+      await executePrepareOrder(orderId, adminUserId, note);
     }
     return { data: null, message: SuccessMessages.ORDER_STATUS_UPDATED };
+  },
+
+  async prepareOrder(orderId: string, adminUserId: string, note?: string) {
+    await executePrepareOrder(orderId, adminUserId, note);
+    return { data: null, message: SuccessMessages.ORDER_PREPARING };
+  },
+
+  async assignShipper(
+    orderId: string,
+    adminUserId: string,
+    shipperId: string,
+    note?: string,
+  ) {
+    await executeAssignShipper(orderId, adminUserId, shipperId, note);
+    return { data: null, message: SuccessMessages.ORDER_SHIPPER_ASSIGNED };
+  },
+
+  async retryDelivery(
+    orderId: string,
+    adminUserId: string,
+    note?: string,
+  ) {
+    const order = await orderRepository.findOrderById(orderId);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+    await transitionOrder({
+      orderId,
+      from: order.status as OrderStatus,
+      to: ORDER_STATUS.AWAITING_RETRY,
+      actorId: adminUserId,
+      note: note ?? ORDER_STATUS_LABEL.awaiting_retry,
+    });
+    return { data: null, message: SuccessMessages.ORDER_AWAITING_RETRY };
+  },
+
+  async awaitReturn(orderId: string, adminUserId: string, note?: string) {
+    const order = await orderRepository.findOrderById(orderId);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+    await transitionOrder({
+      orderId,
+      from: order.status as OrderStatus,
+      to: ORDER_STATUS.AWAITING_RETURN,
+      actorId: adminUserId,
+      note: note ?? ORDER_STATUS_LABEL.awaiting_return,
+    });
+    return { data: null, message: SuccessMessages.ORDER_AWAITING_RETURN };
+  },
+
+  async completeReturn(orderId: string, adminUserId: string, note?: string) {
+    const order = await orderRepository.findOrderById(orderId);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+    if (order.status !== ORDER_STATUS.AWAITING_RETURN) {
+      throw new AppError(ErrorMessages.ORDER_INVALID_STATE, 400);
+    }
+    if (order.paymentStatus === "paid") {
+      return this.refundOrder(orderId, adminUserId, false, note);
+    }
+    await transitionOrder({
+      orderId,
+      from: order.status as OrderStatus,
+      to: ORDER_STATUS.CANCELLED,
+      actorId: adminUserId,
+      note: note ?? "Hoàn hàng thành công",
+      extra: {
+        cancelledAt: new Date(),
+        cancelReason: note ?? "Hoàn hàng sau giao thất bại",
+      },
+      after: async (tx) => {
+        await restoreInventoryIfDeducted(tx, orderId, order.inventoryDeducted);
+        await releaseCouponOnCancel(tx, order.couponId);
+      },
+    });
+    return { data: null, message: SuccessMessages.ORDER_CANCELLED };
+  },
+
+  async listShippers() {
+    const shippers = await userRepository.listActiveShippers();
+    return {
+      data: shippers.map((s) => ({
+        id: s.id,
+        name: s.name,
+        email: s.email,
+        phone: s.phone,
+      })),
+      message: SuccessMessages.SHIPPERS_RETRIEVED,
+    };
   },
 
   /**
@@ -734,9 +884,160 @@ export const orderService = {
    * @param note Ghi chú
    * @returns Promise<{ data: null; message: string; statusCode: number }>
    */
-  async markDelivered(orderId: string, adminUserId: string, note?: string) {
-    await executeMarkDelivered(orderId, adminUserId, note);
+  async markDelivered(
+    orderId: string,
+    actorId: string,
+    role: string,
+    note?: string,
+  ) {
+    await executeMarkDelivered(orderId, actorId, role, note);
     return { data: null, message: SuccessMessages.ORDER_DELIVERED };
+  },
+
+  async shipperAcceptOrder(
+    orderId: string,
+    actorId: string,
+    role: string,
+    note?: string,
+  ) {
+    const order = await orderRepository.findOrderById(orderId);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+    assertOrderAssignedToShipper(order, actorId, role);
+    await transitionOrder({
+      orderId,
+      from: order.status as OrderStatus,
+      to: ORDER_STATUS.PICKED_UP,
+      actorId,
+      note: note ?? ORDER_STATUS_LABEL.picked_up,
+      extra: { pickedUpAt: new Date() },
+    });
+    return { data: null, message: SuccessMessages.ORDER_PICKED_UP };
+  },
+
+  async shipperStartDelivery(
+    orderId: string,
+    actorId: string,
+    role: string,
+    note?: string,
+  ) {
+    const order = await orderRepository.findOrderById(orderId);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+    assertOrderAssignedToShipper(order, actorId, role);
+    await transitionOrder({
+      orderId,
+      from: order.status as OrderStatus,
+      to: ORDER_STATUS.DELIVERING,
+      actorId,
+      note: note ?? ORDER_STATUS_LABEL.delivering,
+      extra: { shippingAt: new Date() },
+    });
+    return { data: null, message: SuccessMessages.ORDER_DELIVERING };
+  },
+
+  async listShipperOrders(params: {
+    userId: string;
+    role: UserRole;
+    skip: number;
+    limit: number;
+    status?: string;
+    search?: string;
+  }) {
+    const shipperId = isShipperRole(params.role) ? params.userId : undefined;
+    if (!shipperId && !isAdminRole(params.role)) {
+      throw new AppError(ErrorMessages.ORDER_NOT_ASSIGNED_TO_SHIPPER, 403);
+    }
+    const where = buildOrderListWhere({
+      userId: params.userId,
+      isAdmin: isAdminRole(params.role),
+      shipperId: shipperId ?? undefined,
+      status: params.status,
+      search: params.search,
+    });
+    if (isAdminRole(params.role) && !shipperId) {
+      where.statusIn = where.statusIn ?? [
+        ORDER_STATUS.AWAITING_SHIPPER,
+        ORDER_STATUS.PICKED_UP,
+        ORDER_STATUS.DELIVERING,
+        ORDER_STATUS.DELIVERED,
+        ORDER_STATUS.DELIVERY_FAILED,
+        ORDER_STATUS.AWAITING_RETRY,
+        ORDER_STATUS.AWAITING_RETURN,
+      ];
+    }
+    const [orders, total] = await Promise.all([
+      orderRepository.findManyOrders(where, params.skip, params.limit, true),
+      orderRepository.countOrders(where),
+    ]);
+    return {
+      data: orders.map((o) => mapPublicOrder(o)),
+      total,
+      message: SuccessMessages.SHIPPER_ORDERS_RETRIEVED,
+    };
+  },
+
+  async getShipperOrderById(orderId: string, userId: string, role: UserRole) {
+    const order = await orderRepository.findOrderByIdForDetail(
+      { id: orderId },
+      true,
+    );
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+    assertOrderAssignedToShipper(order, userId, role);
+    return {
+      data: mapPublicOrder(order),
+      message: SuccessMessages.ORDER_RETRIEVED,
+    };
+  },
+
+  async getShipperDashboard(userId: string, role: UserRole) {
+    const shipperId = isShipperRole(role) ? userId : undefined;
+    const where = buildOrderListWhere({
+      userId,
+      isAdmin: isAdminRole(role),
+      shipperId,
+    });
+    if (isAdminRole(role) && !shipperId) {
+      where.statusIn = [
+        ORDER_STATUS.AWAITING_SHIPPER,
+        ORDER_STATUS.PICKED_UP,
+        ORDER_STATUS.DELIVERING,
+        ORDER_STATUS.DELIVERED,
+        ORDER_STATUS.DELIVERY_FAILED,
+        ORDER_STATUS.AWAITING_RETRY,
+        ORDER_STATUS.AWAITING_RETURN,
+      ];
+    }
+    const orders = await orderRepository.findManyOrders(where, 0, 200, true);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const stats = {
+      awaitingShipper: orders.filter((o) => o.status === ORDER_STATUS.AWAITING_SHIPPER).length,
+      pickedUp: orders.filter((o) => o.status === ORDER_STATUS.PICKED_UP).length,
+      delivering: orders.filter((o) => o.status === ORDER_STATUS.DELIVERING).length,
+      deliveredToday: orders.filter(
+        (o) =>
+          o.status === ORDER_STATUS.DELIVERED &&
+          o.deliveredAt != null &&
+          new Date(o.deliveredAt) >= today,
+      ).length,
+      failed: orders.filter((o) => o.status === ORDER_STATUS.DELIVERY_FAILED).length,
+      codPending: orders
+        .filter(
+          (o) =>
+            o.paymentMethod === "cod" &&
+            o.paymentStatus !== "paid" &&
+            o.status !== ORDER_STATUS.DELIVERED &&
+            o.status !== ORDER_STATUS.CANCELLED &&
+            o.status !== ORDER_STATUS.REFUNDED,
+        )
+        .reduce((sum, o) => sum + Number(o.totalAfterDiscountAndShipping), 0),
+    };
+    return {
+      data: {
+        stats,
+        recent: orders.slice(0, 8).map((o) => mapPublicOrder(o)),
+      },
+      message: SuccessMessages.SHIPPER_DASHBOARD_RETRIEVED,
+    };
   },
 
   /**
@@ -753,28 +1054,14 @@ export const orderService = {
     next: string,
     note?: string,
   ) {
-    const order = await orderRepository.findOrderById(orderId);
-    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
-    if (order.status === "cancelled" || order.status === "completed") {
-      throw new AppError(ErrorMessages.ORDER_SHIPPING_TERMINAL, 400);
+    if (next === "packing") {
+      await executePrepareOrder(orderId, adminUserId, note);
+      return { data: null, message: SuccessMessages.ORDER_PREPARING };
     }
-    assertShippingStatusTransition(order.shippingStatus as ShippingStatus, next as ShippingStatus);
-    await orderRepository.runTransaction(async (tx) => {
-      const data: Record<string, unknown> = { shippingStatus: next };
-      if (next === "shipping" && order.status === "confirmed") {
-        assertOrderStatusTransition("confirmed", "shipping");
-        data.status = "shipping";
-        data.shippingAt = new Date();
-      }
-      await orderRepository.updateOrder(tx, orderId, data);
-      await orderRepository.createOrderStatusHistory(tx, {
-        orderId,
-        status: next === "shipping" && order.status === "confirmed" ? "shipping" : order.status,
-        note: `Shipping → ${next}${note ? `: ${note}` : ""}`,
-        updatedById: adminUserId,
-      });
-    });
-    return { data: null, message: SuccessMessages.ORDER_SHIPPING_UPDATED };
+    throw new AppError(
+      "Trạng thái vận chuyển đã gộp vào trạng thái đơn. Dùng API phân công shipper hoặc API shipper.",
+      400,
+    );
   },
 
   /**
@@ -786,32 +1073,27 @@ export const orderService = {
    */
   async markDeliveryFailed(
     orderId: string,
-    adminUserId: string,
+    actorId: string,
+    role: string,
     note?: string,
   ) {
+    const reason = note?.trim();
+    if (!reason) {
+      throw new AppError(ErrorMessages.ORDER_SHIPPER_NOTE_REQUIRED, 400);
+    }
     const order = await orderRepository.findOrderById(orderId);
     if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
-    if (order.paymentMethod === "vnpay" && order.paymentStatus === "paid") {
-      throw new AppError(ErrorMessages.ORDER_VNPAY_DELIVERY_FAILED, 400);
-    }
-    assertShippingStatusTransition(order.shippingStatus as ShippingStatus, "delivery_failed");
-    assertOrderStatusTransition(order.status as OrderStatus, "cancelled");
-    await orderRepository.runTransaction(async (tx) => {
-      await orderRepository.updateOrder(tx, orderId, {
-        shippingStatus: "delivery_failed",
-        status: "cancelled",
-        paymentStatus: order.paymentMethod === "cod" ? "unpaid" : order.paymentStatus,
-        cancelledAt: new Date(),
-        cancelReason: note ?? "Delivery failed",
-      });
-      await orderRepository.createOrderStatusHistory(tx, {
-        orderId,
-        status: "cancelled",
-        note: note ?? "Delivery failed",
-        updatedById: adminUserId,
-      });
-      await restoreInventoryIfDeducted(tx, orderId, order.inventoryDeducted);
-      await releaseCouponOnCancel(tx, order.couponId);
+    assertOrderAssignedToShipper(order, actorId, role);
+    await transitionOrder({
+      orderId,
+      from: order.status as OrderStatus,
+      to: ORDER_STATUS.DELIVERY_FAILED,
+      actorId,
+      note: reason,
+      extra: {
+        deliveryFailedAt: new Date(),
+        deliveryFailReason: reason,
+      },
     });
     return { data: null, message: SuccessMessages.ORDER_DELIVERY_FAILED };
   },
@@ -837,21 +1119,21 @@ export const orderService = {
     }
     const nextPay = (partial ? "partial_refund" : "refunded") as PaymentStatus;
     assertPaymentStatusTransition(order.paymentStatus as PaymentStatus, nextPay);
-    const nextOrder = "refunded" as OrderStatus;
-    assertOrderStatusTransition(order.status as OrderStatus, nextOrder);
 
-    await orderRepository.runTransaction(async (tx) => {
-      await orderRepository.updateOrder(tx, orderId, { paymentStatus: nextPay, status: nextOrder });
-      await orderRepository.createOrderStatusHistory(tx, {
-        orderId,
-        status: nextOrder,
-        note: note ?? `Refund (${partial ? "partial" : "full"})`,
-        updatedById: adminUserId,
-      });
-      await tx.query(
-        `INSERT INTO order_payment_history (order_id, status, method, amount) VALUES ($1, $2, $3, $4)`,
-        [orderId, nextPay, order.paymentMethod, order.totalAfterDiscountAndShipping],
-      );
+    await transitionOrder({
+      orderId,
+      from: order.status as OrderStatus,
+      to: ORDER_STATUS.REFUNDED,
+      actorId: adminUserId,
+      note: note ?? `Hoàn tiền (${partial ? "một phần" : "toàn bộ"})`,
+      extra: { paymentStatus: nextPay },
+      after: async (tx) => {
+        await tx.query(
+          `INSERT INTO order_payment_history (order_id, status, method, amount) VALUES ($1, $2, $3, $4)`,
+          [orderId, nextPay, order.paymentMethod, order.totalAfterDiscountAndShipping],
+        );
+        await restoreInventoryIfDeducted(tx, orderId, order.inventoryDeducted);
+      },
     });
     return { data: null, message: SuccessMessages.ORDER_REFUND_RECORDED };
   },

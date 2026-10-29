@@ -253,7 +253,7 @@ export const userRepository = {
        FROM order_item oi
        JOIN "order" o ON oi.order_id = o.order_id
        JOIN variant v ON oi.variant_id = v.variant_id
-       WHERE oi.order_item_id = $1 AND o.user_id = $2 AND o.status = 'completed'
+       WHERE oi.order_item_id = $1 AND o.user_id = $2 AND o.status IN ('delivered', 'completed')
        LIMIT 1`,
       [orderItemId, userId],
     ).then((r) => {
@@ -297,7 +297,7 @@ export const userRepository = {
        LEFT JOIN product_image pi ON p.product_id = pi.product_id AND pi.is_main = true
        JOIN size s ON oi.size_id = s.size_id
        WHERE o.user_id = $1
-         AND o.status = 'completed'
+         AND o.status IN ('delivered', 'completed')
          AND o.payment_status = 'paid'
          AND o.delivered_at IS NOT NULL
          AND NOT EXISTS (SELECT 1 FROM review r WHERE r.order_item_id = oi.order_item_id AND r.deleted_at IS NULL)
@@ -411,6 +411,10 @@ export const userRepository = {
 
   listAdminUsers() {
     return selectList<Pick<UserEntity, "id" | "userCode" | "name" | "email" | "phone" | "role" | "isActive" | "isVerified" | "blockedAt" | "avatarUrl">>(NS, "listAdminUsers", {});
+  },
+
+  listActiveShippers() {
+    return selectList<Pick<UserEntity, "id" | "name" | "email" | "phone" | "role" | "isActive" | "avatarUrl">>(NS, "listActiveShippers", {});
   },
 
   findAdminUser(id: string) {

@@ -10,6 +10,9 @@
     o.note, o.sub_total AS "subTotal", o.shipping_fee AS "shippingFee",
     o.discount, o.total_after_discount_and_shipping AS "totalAfterDiscountAndShipping",
     o.status, o.shipping_status AS "shippingStatus",
+    o.shipper_id AS "shipperId", o.assigned_at AS "assignedAt",
+    o.picked_up_at AS "pickedUpAt", o.delivery_failed_at AS "deliveryFailedAt",
+    o.delivery_fail_reason AS "deliveryFailReason",
     o.inventory_deducted AS "inventoryDeducted",
     o.coupon_id AS "couponId", o.coupon_code AS "couponCode",
     o.coupon_type AS "couponType", o.coupon_value AS "couponValue",
@@ -64,7 +67,9 @@
     FROM "order" o
     WHERE 1=1
       <if test="userId != null"> AND o.user_id = #{userId}</if>
+      <if test="shipperId != null"> AND o.shipper_id = #{shipperId}</if>
       <if test="status != null"> AND o.status = #{status}</if>
+      <if test="statusIn != null"> AND o.status = ANY(#{statusIn}::text[])</if>
       <if test="paymentStatus != null"> AND o.payment_status = #{paymentStatus}</if>
       <if test="shippingStatus != null"> AND o.shipping_status = #{shippingStatus}</if>
       <if test="code != null"> AND o.code ILIKE '%' || #{code} || '%'</if>
@@ -76,7 +81,9 @@
     SELECT COUNT(*) FROM "order" o
     WHERE 1=1
       <if test="userId != null"> AND o.user_id = #{userId}</if>
+      <if test="shipperId != null"> AND o.shipper_id = #{shipperId}</if>
       <if test="status != null"> AND o.status = #{status}</if>
+      <if test="statusIn != null"> AND o.status = ANY(#{statusIn}::text[])</if>
       <if test="paymentStatus != null"> AND o.payment_status = #{paymentStatus}</if>
       <if test="shippingStatus != null"> AND o.shipping_status = #{shippingStatus}</if>
       <if test="code != null"> AND o.code ILIKE '%' || #{code} || '%'</if>
@@ -114,6 +121,11 @@
       <if test="cancelReason != null">, cancel_reason = #{cancelReason}</if>
       <if test="hasCancelRequest != null">, has_cancel_request = #{hasCancelRequest}</if>
       <if test="inventoryDeducted != null">, inventory_deducted = #{inventoryDeducted}</if>
+      <if test="shipperId != null">, shipper_id = #{shipperId}</if>
+      <if test="assignedAt != null">, assigned_at = #{assignedAt}</if>
+      <if test="pickedUpAt != null">, picked_up_at = #{pickedUpAt}</if>
+      <if test="deliveryFailedAt != null">, delivery_failed_at = #{deliveryFailedAt}</if>
+      <if test="deliveryFailReason != null">, delivery_fail_reason = #{deliveryFailReason}</if>
     WHERE order_id = #{id}
   </update>
 

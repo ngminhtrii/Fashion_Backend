@@ -57,6 +57,10 @@ export const ErrorMessages = {
   CANCEL_REQUEST_PROCESSED: "Yêu cầu hủy đã được xử lý",
   ORDER_REPAY_INELIGIBLE:
     "Đơn không tồn tại hoặc không đủ điều kiện thanh toán lại",
+  ORDER_SHIPPER_NOT_FOUND: "Không tìm thấy shipper hoặc tài khoản không hoạt động",
+  ORDER_NOT_ASSIGNED_TO_SHIPPER: "Đơn hàng chưa được phân công cho bạn",
+  ORDER_CANNOT_ASSIGN_SHIPPER: "Không thể phân công shipper cho đơn ở trạng thái hiện tại",
+  ORDER_SHIPPER_NOTE_REQUIRED: "Vui lòng nhập lý do giao thất bại",
 
   COUPON_NOT_FOUND: "Không tìm thấy mã giảm giá",
   COUPON_CODE_EXISTS: "Mã giảm giá đã tồn tại",

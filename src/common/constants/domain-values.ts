@@ -1,4 +1,4 @@
-export type UserRole = "user" | "admin";
+export type UserRole = "user" | "admin" | "shipper";
 
 export type OtpType = "email_verify" | "password_reset";
 
@@ -14,9 +14,14 @@ export type ColorType = "solid" | "half";
 export type OrderStatus =
   | "pending"
   | "confirmed"
-  | "processing"
-  | "shipping"
-  | "completed"
+  | "preparing"
+  | "awaiting_shipper"
+  | "picked_up"
+  | "delivering"
+  | "delivered"
+  | "delivery_failed"
+  | "awaiting_retry"
+  | "awaiting_return"
   | "cancelled"
   | "refunded";
 

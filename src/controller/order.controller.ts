@@ -11,6 +11,7 @@ import {
   updateShippingStatusBodySchema,
   markDeliveryFailedBodySchema,
   refundOrderBodySchema,
+  assignShipperBodySchema,
 } from "../dto/order/order.schemas";
 import {
   respondSuccess,
@@ -181,7 +182,12 @@ export const markDelivered = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "order id");
     const { note } = confirmOrderBodySchema.parse(req.body);
-    const result = await orderService.markDelivered(id, req.user!.id, note);
+    const result = await orderService.markDelivered(
+      id,
+      req.user!.id,
+      req.user!.role,
+      note,
+    );
     respondSuccess(res, result);
   },
 );
@@ -199,6 +205,134 @@ export const markDeliveryFailed = asyncHandler(
     const result = await orderService.markDeliveryFailed(
       id,
       req.user!.id,
+      req.user!.role,
+      note,
+    );
+    respondSuccess(res, result);
+  },
+);
+
+export const prepareOrder = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { note } = confirmOrderBodySchema.parse(req.body);
+    const result = await orderService.prepareOrder(id, req.user!.id, note);
+    respondSuccess(res, result);
+  },
+);
+
+export const assignShipper = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { shipperId, note } = assignShipperBodySchema.parse(req.body);
+    const result = await orderService.assignShipper(
+      id,
+      req.user!.id,
+      shipperId,
+      note,
+    );
+    respondSuccess(res, result);
+  },
+);
+
+export const retryDelivery = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { note } = confirmOrderBodySchema.parse(req.body);
+    const result = await orderService.retryDelivery(id, req.user!.id, note);
+    respondSuccess(res, result);
+  },
+);
+
+export const awaitReturn = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { note } = confirmOrderBodySchema.parse(req.body);
+    const result = await orderService.awaitReturn(id, req.user!.id, note);
+    respondSuccess(res, result);
+  },
+);
+
+export const completeReturn = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { note } = confirmOrderBodySchema.parse(req.body ?? {});
+    const result = await orderService.completeReturn(id, req.user!.id, note);
+    respondSuccess(res, result);
+  },
+);
+
+export const listShippers = asyncHandler(
+  async (_req: AuthRequest, res: Response): Promise<void> => {
+    const result = await orderService.listShippers();
+    respondSuccess(res, result);
+  },
+);
+
+export const listShipperOrders = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const { page, limit, skip } = getPaginationParams(req);
+    const result = await orderService.listShipperOrders({
+      userId: req.user!.id,
+      role: req.user!.role,
+      skip,
+      limit,
+      status: firstQueryString(req.query.status),
+      search: firstQueryString(req.query.search),
+    });
+    paginatedResponse(
+      res,
+      result.data,
+      buildPagination(page, limit, result.total),
+      result.message,
+    );
+  },
+);
+
+export const getShipperOrderById = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const orderId = readPathParam(req.params.id, "order id");
+    const result = await orderService.getShipperOrderById(
+      orderId,
+      req.user!.id,
+      req.user!.role,
+    );
+    respondSuccess(res, result);
+  },
+);
+
+export const getShipperDashboard = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const result = await orderService.getShipperDashboard(
+      req.user!.id,
+      req.user!.role,
+    );
+    respondSuccess(res, result);
+  },
+);
+
+export const shipperAcceptOrder = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { note } = confirmOrderBodySchema.parse(req.body ?? {});
+    const result = await orderService.shipperAcceptOrder(
+      id,
+      req.user!.id,
+      req.user!.role,
+      note,
+    );
+    respondSuccess(res, result);
+  },
+);
+
+export const shipperStartDelivery = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { note } = confirmOrderBodySchema.parse(req.body ?? {});
+    const result = await orderService.shipperStartDelivery(
+      id,
+      req.user!.id,
+      req.user!.role,
       note,
     );
     respondSuccess(res, result);

@@ -4,17 +4,42 @@ import type {
   PaymentStatus,
   ShippingStatus,
 } from "../../common/constants/domain-values";
+import { ORDER_STATUS } from "../../common/constants/order-status";
 import { AppError } from "../../exceptions/app-error";
 
 /**
  * Các trạng thái chuyển đổi của đơn hàng
  */
 const ORDER_NEXT: Record<OrderStatus, OrderStatus[]> = {
-  pending: ["confirmed", "cancelled"],
-  confirmed: ["processing", "shipping", "cancelled", "refunded"],
-  processing: ["shipping", "cancelled", "refunded"],
-  shipping: ["completed", "cancelled", "refunded"],
-  completed: ["refunded"],
+  pending: [ORDER_STATUS.CONFIRMED, ORDER_STATUS.CANCELLED],
+  confirmed: [
+    ORDER_STATUS.PREPARING,
+    ORDER_STATUS.CANCELLED,
+    ORDER_STATUS.REFUNDED,
+  ],
+  preparing: [
+    ORDER_STATUS.AWAITING_SHIPPER,
+    ORDER_STATUS.CANCELLED,
+    ORDER_STATUS.REFUNDED,
+  ],
+  awaiting_shipper: [
+    ORDER_STATUS.PICKED_UP,
+    ORDER_STATUS.CANCELLED,
+    ORDER_STATUS.REFUNDED,
+  ],
+  picked_up: [ORDER_STATUS.DELIVERING, ORDER_STATUS.DELIVERY_FAILED],
+  delivering: [ORDER_STATUS.DELIVERED, ORDER_STATUS.DELIVERY_FAILED],
+  delivered: [ORDER_STATUS.REFUNDED],
+  delivery_failed: [
+    ORDER_STATUS.AWAITING_RETRY,
+    ORDER_STATUS.AWAITING_RETURN,
+    ORDER_STATUS.AWAITING_SHIPPER,
+  ],
+  awaiting_retry: [
+    ORDER_STATUS.AWAITING_SHIPPER,
+    ORDER_STATUS.AWAITING_RETURN,
+  ],
+  awaiting_return: [ORDER_STATUS.REFUNDED, ORDER_STATUS.CANCELLED],
   cancelled: [],
   refunded: [],
 };
@@ -36,10 +61,10 @@ const PAYMENT_NEXT: Record<PaymentStatus, PaymentStatus[]> = {
  */
 const SHIPPING_NEXT: Record<ShippingStatus, ShippingStatus[]> = {
   pending: ["packing", "shipping"],
-  packing: ["shipping", "pending"],
+  packing: ["shipping", "pending", "delivery_failed"],
   shipping: ["delivered", "delivery_failed", "returned"],
   delivered: ["returned"],
-  delivery_failed: [],
+  delivery_failed: ["packing", "shipping", "returned"],
   returned: [],
 };
 
@@ -81,6 +106,7 @@ export function assertShippingStatusTransition(
   from: ShippingStatus,
   to: ShippingStatus,
 ): void {
+  if (from === to) return;
   if (!SHIPPING_NEXT[from]?.includes(to)) {
     throw new AppError(
       `Chuyển trạng thái vận chuyển không hợp lệ: ${from} → ${to}`,
@@ -97,7 +123,7 @@ export function assertCanAdminConfirmOrder(params: {
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
 }): void {
-  if (params.orderStatus !== "pending") {
+  if (params.orderStatus !== ORDER_STATUS.PENDING) {
     throw new AppError("Chỉ xác nhận được đơn đang chờ xử lý", 400);
   }
   if (params.paymentMethod === "vnpay") {

@@ -229,6 +229,11 @@ export interface OrderEntity {
   totalAfterDiscountAndShipping: number;
   status: OrderStatus;
   shippingStatus: ShippingStatus;
+  shipperId: string | null;
+  assignedAt: Date | null;
+  pickedUpAt: Date | null;
+  deliveryFailedAt: Date | null;
+  deliveryFailReason: string | null;
   inventoryDeducted: boolean;
   couponId: string | null;
   couponCode: string | null;

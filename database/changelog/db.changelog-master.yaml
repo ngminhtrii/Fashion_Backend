@@ -5,3 +5,6 @@ databaseChangeLog:
   - include:
       file: changelog-v20260527130000.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changelog-v20261029220000.yaml
+      relativeToChangelogFile: true

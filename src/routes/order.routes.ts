@@ -4,6 +4,7 @@ import {
   getUserCancelRequests, updateOrderStatus, getCancelRequests,
   processCancelRequest, repayOrder,
   confirmOrder, patchShippingStatus, markDelivered, markDeliveryFailed, refundOrder,
+  prepareOrder, assignShipper, retryDelivery, awaitReturn, completeReturn, listShippers,
 } from '../controller/order.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
@@ -14,12 +15,18 @@ router.use(authenticate);
 
 router.get('/', getOrders);
 router.post('/', createOrder);
+router.get('/shippers', requireAdmin, listShippers);
 router.get('/user-cancel-requests', getUserCancelRequests);
 router.get('/cancel-requests', requireAdmin, getCancelRequests);
 router.post('/cancel-requests/:requestId/process', requireAdmin, processCancelRequest);
 router.get('/:id', getOrderById);
 router.post('/:id/cancel', cancelOrder);
 router.patch('/:id/confirm', requireAdmin, confirmOrder);
+router.patch('/:id/prepare', requireAdmin, prepareOrder);
+router.post('/:id/assign-shipper', requireAdmin, assignShipper);
+router.post('/:id/retry-delivery', requireAdmin, retryDelivery);
+router.post('/:id/await-return', requireAdmin, awaitReturn);
+router.post('/:id/complete-return', requireAdmin, completeReturn);
 router.patch('/:id/shipping-status', requireAdmin, patchShippingStatus);
 router.patch('/:id/mark-delivered', requireAdmin, markDelivered);
 router.patch('/:id/mark-delivery-failed', requireAdmin, markDeliveryFailed);

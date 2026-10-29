@@ -18,15 +18,24 @@ const NS = "OrderMapper";
 export type OrderListFilter = {
   id?: string;
   userId?: string;
+  shipperId?: string;
   status?: string;
+  statusIn?: string[];
   paymentStatus?: string;
   shippingStatus?: string;
   code?: string;
 };
 
+export type OrderShipperPublic = {
+  id: string;
+  name: string;
+  phone: string | null;
+};
+
 export type OrderWithItems = OrderEntity & {
   items: (OrderItemEntity & { variant?: unknown; size?: unknown; review?: unknown })[];
   user?: { id: string; name: string; email: string; phone?: string | null } | null;
+  shipper?: OrderShipperPublic | null;
   statusHistory?: OrderStatusHistoryEntity[];
   paymentHistory?: OrderPaymentHistoryEntity[];
   paymentTransactions?: PaymentTransactionEntity[];
@@ -34,7 +43,7 @@ export type OrderWithItems = OrderEntity & {
 };
 
 async function assembleOrderFull(order: OrderEntity, isAdmin: boolean): Promise<OrderWithItems> {
-  const [items, statusHistory, paymentHistory, paymentTransactions, cancelRequest, user] = await Promise.all([
+  const [items, statusHistory, paymentHistory, paymentTransactions, cancelRequest, user, shipper] = await Promise.all([
     pool.query<OrderItemEntity>(
       `SELECT order_item_id AS "id", order_id AS "orderId", variant_id AS "variantId",
               size_id AS "sizeId", product_name AS "productName", quantity, price, image
@@ -115,6 +124,12 @@ async function assembleOrderFull(order: OrderEntity, isAdmin: boolean): Promise<
           [order.userId]
         ).then((r) => r.rows[0] ?? null)
       : Promise.resolve(null),
+    order.shipperId
+      ? pool.query<OrderShipperPublic>(
+          `SELECT user_id AS "id", name, phone FROM "user" WHERE user_id = $1 LIMIT 1`,
+          [order.shipperId],
+        ).then((r) => r.rows[0] ?? null)
+      : Promise.resolve(null),
   ]);
 
   return {
@@ -125,6 +140,7 @@ async function assembleOrderFull(order: OrderEntity, isAdmin: boolean): Promise<
     paymentTransactions,
     cancelRequest,
     user,
+    shipper,
   };
 }
 
@@ -132,7 +148,9 @@ export const orderRepository = {
   findManyOrders(filter: OrderListFilter, skip: number, limit: number, isAdmin: boolean) {
     return selectList<OrderEntity>(NS, "findMany", {
       userId: filter.userId ?? null,
+      shipperId: filter.shipperId ?? null,
       status: filter.status ?? null,
+      statusIn: filter.statusIn ?? null,
       paymentStatus: filter.paymentStatus ?? null,
       shippingStatus: filter.shippingStatus ?? null,
       code: filter.code ?? null,
@@ -141,7 +159,8 @@ export const orderRepository = {
     }).then(async (orders) => {
       if (!orders.length) return orders as OrderWithItems[];
       const userIds = isAdmin ? [...new Set(orders.map((o) => o.userId))] : [];
-      const [orderItems, users] = await Promise.all([
+      const shipperIds = [...new Set(orders.map((o) => o.shipperId).filter((id): id is string => Boolean(id)))];
+      const [orderItems, users, shippers] = await Promise.all([
         pool.query<OrderItemEntity>(
           `SELECT order_item_id AS "id", order_id AS "orderId", variant_id AS "variantId",
                   size_id AS "sizeId", product_name AS "productName", quantity, price, image
@@ -153,6 +172,12 @@ export const orderRepository = {
               `SELECT user_id AS "id", name, email FROM "user" WHERE user_id = ANY($1)`, [userIds]
             ).then((r) => r.rows)
           : Promise.resolve([] as { id: string; name: string; email: string }[]),
+        shipperIds.length
+          ? pool.query<OrderShipperPublic>(
+              `SELECT user_id AS "id", name, phone FROM "user" WHERE user_id = ANY($1)`,
+              [shipperIds],
+            ).then((r) => r.rows)
+          : Promise.resolve([] as OrderShipperPublic[]),
       ]);
       const itemsByOrder = new Map<string, OrderItemEntity[]>();
       for (const item of orderItems) {
@@ -160,10 +185,12 @@ export const orderRepository = {
         itemsByOrder.get(item.orderId)!.push(item);
       }
       const userMap = new Map(users.map((u) => [u.id, u]));
+      const shipperMap = new Map(shippers.map((s) => [s.id, s]));
       return orders.map((o) => ({
         ...o,
         items: itemsByOrder.get(o.id) ?? [],
         user: isAdmin ? (userMap.get(o.userId) ?? null) : undefined,
+        shipper: o.shipperId ? (shipperMap.get(o.shipperId) ?? null) : null,
       })) as OrderWithItems[];
     });
   },
@@ -171,7 +198,9 @@ export const orderRepository = {
   countOrders(filter: OrderListFilter) {
     return selectOne<{ count: string }>(NS, "countMany", {
       userId: filter.userId ?? null,
+      shipperId: filter.shipperId ?? null,
       status: filter.status ?? null,
+      statusIn: filter.statusIn ?? null,
       paymentStatus: filter.paymentStatus ?? null,
       shippingStatus: filter.shippingStatus ?? null,
       code: filter.code ?? null,
@@ -438,6 +467,8 @@ export const orderRepository = {
       deliveredAt: "delivered_at", confirmedAt: "confirmed_at", shippingAt: "shipping_at",
       cancelledAt: "cancelled_at", cancelReason: "cancel_reason",
       hasCancelRequest: "has_cancel_request", inventoryDeducted: "inventory_deducted",
+      shipperId: "shipper_id", assignedAt: "assigned_at", pickedUpAt: "picked_up_at",
+      deliveryFailedAt: "delivery_failed_at", deliveryFailReason: "delivery_fail_reason",
     };
     for (const [key, val] of Object.entries(data)) {
       if (val === undefined) continue;

@@ -28,7 +28,7 @@ export const dashboardRepository = {
        FROM order_item oi
        JOIN variant v ON oi.variant_id = v.variant_id
        JOIN "order" o ON oi.order_id = o.order_id
-       WHERE o.status = 'completed'`,
+       WHERE o.status IN ('delivered', 'completed')`,
     ).then((r) => [{ total: BigInt(Math.round(Number(r.rows[0]?.total ?? 0))) }]);
   },
 
@@ -50,7 +50,7 @@ export const dashboardRepository = {
            COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
            COUNT(*)::bigint AS order_count
          FROM "order"
-         WHERE status = 'completed'
+         WHERE status IN ('delivered', 'completed')
            AND created_at >= $1
            AND created_at <= $2
          GROUP BY DATE(created_at)
@@ -62,7 +62,7 @@ export const dashboardRepository = {
          FROM order_item oi
          JOIN variant v ON oi.variant_id = v.variant_id
          JOIN "order" o ON oi.order_id = o.order_id
-         WHERE o.status = 'completed'
+         WHERE o.status IN ('delivered', 'completed')
            AND o.created_at >= $1
            AND o.created_at <= $2
          GROUP BY DATE(o.created_at)
@@ -95,7 +95,7 @@ export const dashboardRepository = {
            COALESCE(SUM(total_after_discount_and_shipping), 0) AS revenue,
            COUNT(*)::bigint AS order_count
          FROM "order"
-         WHERE status = 'completed'
+         WHERE status IN ('delivered', 'completed')
            AND EXTRACT(YEAR FROM created_at) = $1
          GROUP BY EXTRACT(MONTH FROM created_at)
        ) m
@@ -106,7 +106,7 @@ export const dashboardRepository = {
          FROM order_item oi
          JOIN variant v ON oi.variant_id = v.variant_id
          JOIN "order" o ON oi.order_id = o.order_id
-         WHERE o.status = 'completed'
+         WHERE o.status IN ('delivered', 'completed')
            AND EXTRACT(YEAR FROM o.created_at) = $1
          GROUP BY EXTRACT(MONTH FROM o.created_at)
        ) c ON m.month = c.month
@@ -146,7 +146,7 @@ export const dashboardRepository = {
        JOIN variant v ON oi.variant_id = v.variant_id
        JOIN product p ON v.product_id = p.product_id
        JOIN "order" o ON oi.order_id = o.order_id
-       WHERE o.status = 'completed'
+       WHERE o.status IN ('delivered', 'completed')
          AND o.created_at >= $1
          AND o.created_at <= $2
        GROUP BY p.product_id, p.name
