@@ -1007,18 +1007,15 @@ export const orderService = {
       ];
     }
     const orders = await orderRepository.findManyOrders(where, 0, 200, true);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const deliveredCount = orders.filter(
+      (o) => o.status === ORDER_STATUS.DELIVERED,
+    ).length;
     const stats = {
       awaitingShipper: orders.filter((o) => o.status === ORDER_STATUS.AWAITING_SHIPPER).length,
       pickedUp: orders.filter((o) => o.status === ORDER_STATUS.PICKED_UP).length,
       delivering: orders.filter((o) => o.status === ORDER_STATUS.DELIVERING).length,
-      deliveredToday: orders.filter(
-        (o) =>
-          o.status === ORDER_STATUS.DELIVERED &&
-          o.deliveredAt != null &&
-          new Date(o.deliveredAt) >= today,
-      ).length,
+      delivered: deliveredCount,
+      deliveredToday: deliveredCount,
       failed: orders.filter((o) => o.status === ORDER_STATUS.DELIVERY_FAILED).length,
       codPending: orders
         .filter(
