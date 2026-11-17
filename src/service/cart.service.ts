@@ -1,8 +1,10 @@
 import { AppError } from "../exceptions/app-error";
 import { DEFAULT_SHIPPING_FEE } from "../common/constants/order.constants";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
+import type { PoolClient } from "pg";
 import type {
   AddCartItemInput,
+  AddCartItemsBatchInput,
   PreviewOrderInput,
   UpdateCartItemInput,
 } from "../dto/cart/cart.schemas";
@@ -54,6 +56,73 @@ const assertStockAvailable = (available: number, requested: number) => {
   }
 };
 
+const getOrCreateCartInTx = async (tx: PoolClient, userId: string) => {
+  let cartRow = await tx
+    .query<{ id: string; userId: string }>(
+      `SELECT cart_id AS "id", user_id AS "userId" FROM cart WHERE user_id = $1 LIMIT 1`,
+      [userId],
+    )
+    .then((r) => r.rows[0] ?? null);
+  if (!cartRow) {
+    cartRow = await tx
+      .query<{ id: string; userId: string }>(
+        `INSERT INTO cart (user_id, updated_at) VALUES ($1, NOW())
+         RETURNING cart_id AS "id", user_id AS "userId"`,
+        [userId],
+      )
+      .then((r) => r.rows[0]);
+  }
+  return cartRow;
+};
+
+/** Upsert một dòng giỏ trong transaction đang mở. */
+const upsertCartLineInTx = async (
+  tx: PoolClient,
+  cartId: string,
+  input: AddCartItemInput,
+) => {
+  const { variantId, sizeId, quantity } = input;
+
+  const variant = await cartRepository.findActiveVariant(tx, variantId);
+  if (!variant) {
+    throw new AppError("Biến thể không tồn tại hoặc đã ngừng bán", 404);
+  }
+
+  const variantSize = await cartRepository.findVariantSize(
+    tx,
+    variantId,
+    sizeId,
+  );
+  if (!variantSize) {
+    throw new AppError("Size không khả dụng cho biến thể này", 404);
+  }
+
+  const existing = await cartRepository.findCartItem(
+    tx,
+    cartId,
+    variantId,
+    sizeId,
+  );
+
+  const newQty = existing ? existing.quantity + quantity : quantity;
+  assertStockAvailable(variantSize.quantity, newQty);
+
+  const productName = variant.product?.name ?? "";
+  const image =
+    variant.images[0]?.url || variant.product?.images?.[0]?.url || "";
+
+  await cartRepository.upsertCartItem(tx, {
+    existingId: existing?.id,
+    cartId,
+    variantId,
+    sizeId,
+    quantity: newQty,
+    price: variant.price,
+    productName,
+    image,
+  });
+};
+
 export const cartService = {
   async getCart(userId: string) {
     const cart = await getOrCreateCartRecord(userId);
@@ -62,61 +131,9 @@ export const cartService = {
   },
 
   async addItem(userId: string, input: AddCartItemInput) {
-    const { variantId, sizeId, quantity } = input;
-
     const cart = await cartRepository.runTransaction(async (tx) => {
-      const variant = await cartRepository.findActiveVariant(tx, variantId);
-      if (!variant) {
-        throw new AppError("Biến thể không tồn tại hoặc đã ngừng bán", 404);
-      }
-
-      const variantSize = await cartRepository.findVariantSize(
-        tx,
-        variantId,
-        sizeId,
-      );
-      if (!variantSize) {
-        throw new AppError("Size không khả dụng cho biến thể này", 404);
-      }
-
-      let cartRow = await tx.query<{ id: string; userId: string }>(
-        `SELECT cart_id AS "id", user_id AS "userId" FROM cart WHERE user_id = $1 LIMIT 1`,
-        [userId],
-      ).then((r) => r.rows[0] ?? null);
-      if (!cartRow) {
-        cartRow = await tx.query<{ id: string; userId: string }>(
-          `INSERT INTO cart (user_id, updated_at) VALUES ($1, NOW())
-           RETURNING cart_id AS "id", user_id AS "userId"`,
-          [userId],
-        ).then((r) => r.rows[0]);
-      }
-      const cartRecord = cartRow;
-
-      const existing = await cartRepository.findCartItem(
-        tx,
-        cartRecord.id,
-        variantId,
-        sizeId,
-      );
-
-      const newQty = existing ? existing.quantity + quantity : quantity;
-      assertStockAvailable(variantSize.quantity, newQty);
-
-      const productName = variant.product?.name ?? "";
-      const image =
-        variant.images[0]?.url || variant.product?.images?.[0]?.url || "";
-
-      await cartRepository.upsertCartItem(tx, {
-        existingId: existing?.id,
-        cartId: cartRecord.id,
-        variantId,
-        sizeId,
-        quantity: newQty,
-        price: variant.price,
-        productName,
-        image,
-      });
-
+      const cartRecord = await getOrCreateCartInTx(tx, userId);
+      await upsertCartLineInTx(tx, cartRecord.id, input);
       return cartRecord;
     });
 
@@ -124,6 +141,23 @@ export const cartService = {
     return {
       data,
       message: SuccessMessages.CART_ITEM_ADDED,
+      statusCode: 201,
+    };
+  },
+
+  async addItemsBatch(userId: string, input: AddCartItemsBatchInput) {
+    const cart = await cartRepository.runTransaction(async (tx) => {
+      const cartRecord = await getOrCreateCartInTx(tx, userId);
+      for (const item of input.items) {
+        await upsertCartLineInTx(tx, cartRecord.id, item);
+      }
+      return cartRecord;
+    });
+
+    const data = await loadPopulatedCart(cart.id);
+    return {
+      data,
+      message: SuccessMessages.CART_ITEMS_BATCH_ADDED,
       statusCode: 201,
     };
   },

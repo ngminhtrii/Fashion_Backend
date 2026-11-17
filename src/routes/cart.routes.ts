@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import {
-  getCart, addItem, updateItem, removeItem, clearCart,
+  getCart, addItem, addItemsBatch, updateItem, removeItem, clearCart,
   toggleSelectItem, selectAllItems, previewOrder,
 } from '../controller/cart.controller';
 import { authenticate } from '../middleware/auth.middleware';
@@ -10,6 +10,7 @@ const router = Router();
 router.use(authenticate);
 
 router.get('/', getCart);
+router.post('/items/batch', addItemsBatch);
 router.post('/items', addItem);
 router.put('/items/:itemId', updateItem);
 router.delete('/items/:itemId', removeItem);

@@ -11,6 +11,7 @@ import {
   isImageExtensionAllowed,
   isImageMimeTypeAllowed,
   PRODUCT_IMAGE_MAX_BYTES,
+  PRODUCT_SET_IMAGE_MAX_BYTES,
   SITE_BANNER_MAX_BYTES,
   UPLOAD_FOLDERS,
   VARIANT_IMAGE_MAX_BYTES,
@@ -80,5 +81,11 @@ export const uploadVariantImages = multer({
 export const uploadSiteBanner = multer({
   storage: diskStorageFor(UPLOAD_FOLDERS.siteBanners),
   limits: { fileSize: SITE_BANNER_MAX_BYTES, files: 1 },
+  fileFilter: imageFileFilter,
+});
+
+export const uploadProductSetImages = multer({
+  storage: diskStorageFor(UPLOAD_FOLDERS.productSets),
+  limits: { fileSize: PRODUCT_SET_IMAGE_MAX_BYTES },
   fileFilter: imageFileFilter,
 });

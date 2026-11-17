@@ -10,12 +10,13 @@ export const UPLOAD_FOLDERS = {
   variants: "variants",
   avatars: "avatars",
   siteBanners: "site-banners",
+  productSets: "product-sets",
 } as const;
 
 export type UploadFolder = (typeof UPLOAD_FOLDERS)[keyof typeof UPLOAD_FOLDERS];
 
 const LOCAL_UPLOAD_KEY_PATTERN =
-  /^(brands|products|variants|avatars|site-banners)\/[^/]+$/;
+  /^(brands|products|variants|avatars|site-banners|product-sets)\/[^/]+$/;
 
 export const IMAGE_ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 export const IMAGE_ALLOWED_MIME = new Set([
@@ -31,6 +32,7 @@ export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 export const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const VARIANT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const SITE_BANNER_MAX_BYTES = 5 * 1024 * 1024;
+export const PRODUCT_SET_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 
 export const getFileExtension = (originalname: string): string =>
   path.extname(originalname).toLowerCase();

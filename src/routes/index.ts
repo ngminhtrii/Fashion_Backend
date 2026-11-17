@@ -19,6 +19,7 @@ import homepageSettingRoutes from "./homepage-setting.routes";
 import adminUploadRoutes from "./admin-upload.routes";
 import aiRoutes from "./ai.routes";
 import blogRoutes from "./blog.routes";
+import productSetRoutes from "./product-set.routes";
 import { authenticate } from "../middleware/auth.middleware";
 import { requireAdmin } from "../middleware/role.middleware";
 
@@ -34,6 +35,7 @@ router.use("/colors", colorRoutes);
 router.use("/sizes", sizeRoutes);
 router.use("/products", productRoutes);
 router.use("/admin/products", authenticate, requireAdmin, productRoutes);
+router.use("/product-sets", productSetRoutes);
 router.use("/variants", variantRoutes);
 router.use("/cart", cartRoutes);
 router.use("/orders", orderRoutes);

@@ -1,0 +1,338 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="ProductSetMapper">
+
+  <sql id="setCols">
+    product_set_id,
+    name,
+    slug,
+    description,
+    cover_image_url,
+    cover_image_public_id,
+    is_active,
+    sale_status,
+    display_order,
+    deleted_at,
+    deleted_by_id,
+    created_at,
+    updated_at
+  </sql>
+
+  <sql id="imageCols">
+    product_set_image_id,
+    product_set_id,
+    source_type,
+    url,
+    public_id,
+    product_id,
+    product_image_id,
+    variant_image_id,
+    is_visible,
+    display_order,
+    created_at
+  </sql>
+
+  <sql id="itemCols">
+    product_set_item_id,
+    product_set_id,
+    product_id,
+    default_variant_id,
+    role_label,
+    is_required,
+    display_order
+  </sql>
+
+  <select id="findActiveById">
+    SELECT <include refid="setCols"/>
+    FROM product_set
+    WHERE product_set_id = #{setId} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findActiveBySlug">
+    SELECT <include refid="setCols"/>
+    FROM product_set
+    WHERE slug = #{slug} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="findActiveByName">
+    SELECT product_set_id
+    FROM product_set
+    WHERE deleted_at IS NULL AND LOWER(name) = LOWER(#{name})
+    LIMIT 1
+  </select>
+
+  <select id="listActive">
+    SELECT <include refid="setCols"/>
+    FROM product_set
+    WHERE deleted_at IS NULL
+      <if test="isActive != null"> AND is_active = #{isActive}</if>
+      <if test="saleStatus != null"> AND sale_status = #{saleStatus}</if>
+    ORDER BY display_order ASC, created_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countActive">
+    SELECT COUNT(*)::text AS count
+    FROM product_set
+    WHERE deleted_at IS NULL
+      <if test="isActive != null"> AND is_active = #{isActive}</if>
+      <if test="saleStatus != null"> AND sale_status = #{saleStatus}</if>
+  </select>
+
+  <select id="listByProductId">
+    SELECT DISTINCT s.product_set_id, s.name, s.slug, s.description,
+           s.cover_image_url, s.cover_image_public_id, s.is_active, s.sale_status,
+           s.display_order,
+           s.deleted_at, s.deleted_by_id, s.created_at, s.updated_at
+    FROM product_set s
+    INNER JOIN product_set_item i ON i.product_set_id = s.product_set_id
+    WHERE i.product_id = #{productId}
+      AND s.deleted_at IS NULL
+      AND s.sale_status = 'selling'
+    ORDER BY s.display_order ASC, s.created_at DESC
+  </select>
+
+  <insert id="createSet">
+    INSERT INTO product_set (
+      name, slug, description, cover_image_url, cover_image_public_id,
+      is_active, sale_status, display_order, updated_at
+    ) VALUES (
+      #{name}, #{slug}, #{description}, #{coverImageUrl}, #{coverImagePublicId},
+      #{isActive}, #{saleStatus}, #{displayOrder}, NOW()
+    )
+    RETURNING <include refid="setCols"/>
+  </insert>
+
+  <update id="updateSet">
+    UPDATE product_set
+    SET name = #{name},
+        slug = #{slug},
+        description = #{description},
+        cover_image_url = #{coverImageUrl},
+        cover_image_public_id = #{coverImagePublicId},
+        is_active = #{isActive},
+        sale_status = #{saleStatus},
+        display_order = #{displayOrder},
+        updated_at = NOW()
+    WHERE product_set_id = #{setId} AND deleted_at IS NULL
+    RETURNING <include refid="setCols"/>
+  </update>
+
+  <update id="updateCover">
+    UPDATE product_set
+    SET cover_image_url = #{coverImageUrl},
+        cover_image_public_id = #{coverImagePublicId},
+        updated_at = NOW()
+    WHERE product_set_id = #{setId} AND deleted_at IS NULL
+    RETURNING <include refid="setCols"/>
+  </update>
+
+  <update id="softDelete">
+    UPDATE product_set
+    SET deleted_at = NOW(),
+        deleted_by_id = #{deletedById},
+        is_active = false,
+        updated_at = NOW()
+    WHERE product_set_id = #{setId} AND deleted_at IS NULL
+    RETURNING <include refid="setCols"/>
+  </update>
+
+  <update id="toggleStatus">
+    UPDATE product_set
+    SET is_active = #{isActive},
+        sale_status = #{saleStatus},
+        updated_at = NOW()
+    WHERE product_set_id = #{setId} AND deleted_at IS NULL
+    RETURNING <include refid="setCols"/>
+  </update>
+
+  <select id="listItemsBySetId">
+    SELECT <include refid="itemCols"/>
+    FROM product_set_item
+    WHERE product_set_id = #{setId}
+    ORDER BY display_order ASC, product_set_item_id ASC
+  </select>
+
+  <select id="listItemsBySetIds">
+    SELECT <include refid="itemCols"/>
+    FROM product_set_item
+    WHERE product_set_id IN
+    <foreach collection="setIds" item="id" open="(" separator="," close=")">
+      #{id}
+    </foreach>
+    ORDER BY display_order ASC, product_set_item_id ASC
+  </select>
+
+  <!-- Giá set = tổng min/max giá (sau giảm) của từng sản phẩm trong set -->
+  <select id="sumPriceRangeBySetIds">
+    SELECT
+      i.product_set_id AS "product_set_id",
+      COALESCE(SUM(vp.min_price), 0)::float AS "min_price",
+      COALESCE(SUM(vp.max_price), 0)::float AS "max_price"
+    FROM product_set_item i
+    LEFT JOIN (
+      SELECT
+        v.product_id,
+        MIN(
+          CASE
+            WHEN v.percent_discount &gt; 0
+              THEN ROUND(v.price * (100 - v.percent_discount) / 100.0)
+            ELSE v.price
+          END
+        )::float AS min_price,
+        MAX(
+          CASE
+            WHEN v.percent_discount &gt; 0
+              THEN ROUND(v.price * (100 - v.percent_discount) / 100.0)
+            ELSE v.price
+          END
+        )::float AS max_price
+      FROM variant v
+      WHERE v.deleted_at IS NULL
+        AND v.is_active = true
+      GROUP BY v.product_id
+    ) vp ON vp.product_id = i.product_id
+    WHERE i.product_set_id IN
+    <foreach collection="setIds" item="id" open="(" separator="," close=")">
+      #{id}
+    </foreach>
+    GROUP BY i.product_set_id
+  </select>
+
+  <select id="listBrandsBySetIds">
+    SELECT
+      i.product_set_id AS "product_set_id",
+      COALESCE(
+        STRING_AGG(DISTINCT b.name, ', ' ORDER BY b.name),
+        ''
+      ) AS "brand_names"
+    FROM product_set_item i
+    INNER JOIN product p
+      ON p.product_id = i.product_id
+     AND p.deleted_at IS NULL
+    INNER JOIN brand b
+      ON b.brand_id = p.brand_id
+     AND b.deleted_at IS NULL
+    WHERE i.product_set_id IN
+    <foreach collection="setIds" item="id" open="(" separator="," close=")">
+      #{id}
+    </foreach>
+    GROUP BY i.product_set_id
+  </select>
+
+  <delete id="deleteItemsBySetId">
+    DELETE FROM product_set_item
+    WHERE product_set_id = #{setId}
+  </delete>
+
+  <insert id="insertItem">
+    INSERT INTO product_set_item (
+      product_set_id, product_id, default_variant_id, role_label, is_required, display_order
+    ) VALUES (
+      #{productSetId}, #{productId}, #{defaultVariantId}, #{roleLabel}, #{isRequired}, #{displayOrder}
+    )
+    RETURNING <include refid="itemCols"/>
+  </insert>
+
+  <!-- product_set_image -->
+  <select id="listImagesBySetId">
+    SELECT <include refid="imageCols"/>
+    FROM product_set_image
+    WHERE product_set_id = #{setId}
+    ORDER BY
+      CASE source_type WHEN 'upload' THEN 0 ELSE 1 END ASC,
+      display_order ASC,
+      product_set_image_id ASC
+  </select>
+
+  <select id="findImageById">
+    SELECT <include refid="imageCols"/>
+    FROM product_set_image
+    WHERE product_set_image_id = #{imageId} AND product_set_id = #{setId}
+    LIMIT 1
+  </select>
+
+  <select id="findLastUploadOrder">
+    SELECT display_order
+    FROM product_set_image
+    WHERE product_set_id = #{setId} AND source_type = 'upload'
+    ORDER BY display_order DESC
+    LIMIT 1
+  </select>
+
+  <insert id="insertImage">
+    INSERT INTO product_set_image (
+      product_set_id, source_type, url, public_id, product_id,
+      product_image_id, variant_image_id, is_visible, display_order
+    ) VALUES (
+      #{productSetId}, #{sourceType}, #{url}, #{publicId}, #{productId},
+      #{productImageId}, #{variantImageId}, #{isVisible}, #{displayOrder}
+    )
+    RETURNING <include refid="imageCols"/>
+  </insert>
+
+  <update id="updateImageVisibility">
+    UPDATE product_set_image
+    SET is_visible = #{isVisible}
+    WHERE product_set_image_id = #{imageId} AND product_set_id = #{setId}
+    RETURNING <include refid="imageCols"/>
+  </update>
+
+  <delete id="deleteImageById">
+    DELETE FROM product_set_image
+    WHERE product_set_image_id = #{imageId} AND product_set_id = #{setId}
+  </delete>
+
+  <delete id="deleteOrphanProductImages">
+    DELETE FROM product_set_image
+    WHERE product_set_id = #{setId}
+      AND source_type IN ('product', 'variant')
+      AND (product_id IS NULL OR product_id NOT IN
+        <foreach collection="productIds" item="id" open="(" separator="," close=")">
+          #{id}
+        </foreach>
+      )
+  </delete>
+
+  <delete id="deleteAllLinkedProductImages">
+    DELETE FROM product_set_image
+    WHERE product_set_id = #{setId}
+      AND source_type IN ('product', 'variant')
+  </delete>
+
+  <select id="listCatalogProductImages">
+    SELECT pi.product_image_id AS "id",
+           pi.product_id AS "productId",
+           pi.url AS "url",
+           pi.public_id AS "publicId",
+           pi.is_main AS "isMain",
+           pi.display_order AS "displayOrder"
+    FROM product_image pi
+    WHERE pi.product_id IN
+    <foreach collection="productIds" item="id" open="(" separator="," close=")">
+      #{id}
+    </foreach>
+    ORDER BY pi.product_id, pi.display_order ASC
+  </select>
+
+  <select id="listCatalogVariantImages">
+    SELECT vi.variant_image_id AS "id",
+           v.product_id AS "productId",
+           v.variant_id AS "variantId",
+           vi.url AS "url",
+           vi.public_id AS "publicId",
+           vi.is_main AS "isMain",
+           vi.display_order AS "displayOrder"
+    FROM variant_image vi
+    INNER JOIN variant v ON v.variant_id = vi.variant_id
+    WHERE v.deleted_at IS NULL
+      AND v.product_id IN
+    <foreach collection="productIds" item="id" open="(" separator="," close=")">
+      #{id}
+    </foreach>
+    ORDER BY v.product_id, vi.display_order ASC
+  </select>
+
+</mapper>

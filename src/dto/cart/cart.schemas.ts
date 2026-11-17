@@ -10,6 +10,16 @@ export const addCartItemSchema = z.object({
 });
 
 /**
+ * Schema thêm nhiều sản phẩm vào giỏ (vd. mua theo set)
+ */
+export const addCartItemsBatchSchema = z.object({
+  items: z
+    .array(addCartItemSchema)
+    .min(1, "Cần ít nhất 1 sản phẩm")
+    .max(20, "Tối đa 20 sản phẩm mỗi lần"),
+});
+
+/**
  * Schema để cập nhật số lượng sản phẩm trong giỏ hàng
  */
 export const updateCartItemSchema = z.object({
@@ -38,5 +48,6 @@ export const previewOrderSchema = z.object({
 });
 
 export type AddCartItemInput = z.infer<typeof addCartItemSchema>;
+export type AddCartItemsBatchInput = z.infer<typeof addCartItemsBatchSchema>;
 export type UpdateCartItemInput = z.infer<typeof updateCartItemSchema>;
 export type PreviewOrderInput = z.infer<typeof previewOrderSchema>;

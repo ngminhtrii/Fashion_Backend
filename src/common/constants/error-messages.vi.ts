@@ -9,6 +9,15 @@ export const ErrorMessages = {
 
   PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm",
   PRODUCT_NOT_FOUND_TRASH: "Không tìm thấy sản phẩm trong thùng rác",
+  PRODUCT_SET_NOT_FOUND: "Không tìm thấy SET đồ",
+  PRODUCT_SET_NAME_DUPLICATED: "Tên SET đồ đã tồn tại",
+  PRODUCT_SET_ITEMS_INVALID: "Danh sách sản phẩm trong set không hợp lệ",
+  PRODUCT_SET_VARIANT_MISMATCH:
+    "Biến thể mặc định không thuộc sản phẩm trong set",
+  PRODUCT_SET_DUPLICATE_PRODUCT: "Mỗi sản phẩm chỉ được xuất hiện một lần trong set",
+  PRODUCT_SET_IMAGE_NOT_FOUND: "Không tìm thấy ảnh SET đồ",
+  PRODUCT_SET_IMAGE_NOT_UPLOAD: "Chỉ có thể xóa ảnh đã upload",
+
   CATEGORY_NOT_FOUND: "Không tìm thấy danh mục",
   CATEGORY_NOT_FOUND_TRASH: "Không tìm thấy danh mục trong thùng rác",
   BRAND_NOT_FOUND: "Không tìm thấy thương hiệu",

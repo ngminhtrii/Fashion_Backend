@@ -47,7 +47,18 @@ export const SuccessMessages = {
 
   CART_RETRIEVED: "Lấy giỏ hàng thành công",
   CART_ITEM_ADDED: "Thêm vào giỏ hàng thành công",
+  CART_ITEMS_BATCH_ADDED: "Thêm các sản phẩm vào giỏ hàng thành công",
   CART_UPDATED: "Cập nhật giỏ hàng thành công",
+  PRODUCT_SET_RETRIEVED: "Lấy thông tin SET đồ thành công",
+  PRODUCT_SET_CREATED: "Tạo SET đồ thành công",
+  PRODUCT_SET_UPDATED: "Cập nhật SET đồ thành công",
+  PRODUCT_SET_DELETED: "Xóa SET đồ thành công",
+  PRODUCT_SET_STATUS_UPDATED: "Cập nhật trạng thái SET đồ thành công",
+  PRODUCT_SET_IMAGES_UPLOADED: "Tải ảnh SET đồ thành công",
+  PRODUCT_SET_IMAGE_DELETED: "Xóa ảnh SET đồ thành công",
+  PRODUCT_SET_IMAGE_VISIBILITY_UPDATED: "Cập nhật hiển thị ảnh SET đồ thành công",
+  PRODUCT_SET_IMAGES_SYNCED: "Đồng bộ ảnh sản phẩm vào SET đồ thành công",
+
   CART_ITEM_REMOVED: "Xóa sản phẩm khỏi giỏ thành công",
   CART_CLEARED: "Đã xóa toàn bộ giỏ hàng",
   CART_ITEM_SELECTION_UPDATED: "Cập nhật chọn sản phẩm thành công",

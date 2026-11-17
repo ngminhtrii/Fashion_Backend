@@ -33,6 +33,9 @@ const findRecordBySlug = async (
   } else if (model === SLUG_MODEL.CATEGORY) {
     sql = `SELECT category_id AS "id" FROM category WHERE slug = $1 LIMIT 1`;
     idCol = "category_id";
+  } else if (model === SLUG_MODEL.PRODUCT_SET) {
+    sql = `SELECT product_set_id AS "id" FROM product_set WHERE slug = $1 LIMIT 1`;
+    idCol = "product_set_id";
   } else {
     sql = `SELECT product_id AS "id" FROM product WHERE slug = $1 LIMIT 1`;
     idCol = "product_id";

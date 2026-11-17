@@ -6,6 +6,7 @@ import { readPathParam } from "../common/utils/request";
 import { cartService } from "../service/cart.service";
 import {
   addCartItemSchema,
+  addCartItemsBatchSchema,
   previewOrderSchema,
   selectAllCartItemsSchema,
   toggleCartItemSelectSchema,
@@ -35,6 +36,17 @@ export const addItem = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const body = addCartItemSchema.parse(req.body);
     const result = await cartService.addItem(req.user!.id, body);
+    respondSuccess(res, result);
+  },
+);
+
+/**
+ * Thêm nhiều sản phẩm vào giỏ (mua theo set / chọn một phần set)
+ */
+export const addItemsBatch = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const body = addCartItemsBatchSchema.parse(req.body);
+    const result = await cartService.addItemsBatch(req.user!.id, body);
     respondSuccess(res, result);
   },
 );
