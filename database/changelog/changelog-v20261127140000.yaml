@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: fashion.backend
+      changes:
+        - sqlFile:
+            path: sql/create_table_product_question_20261127140000.sql
+            relativeToChangelogFile: true
+            splitStatements: false

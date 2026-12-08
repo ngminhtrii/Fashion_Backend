@@ -20,6 +20,7 @@ import adminUploadRoutes from "./admin-upload.routes";
 import aiRoutes from "./ai.routes";
 import blogRoutes from "./blog.routes";
 import productSetRoutes from "./product-set.routes";
+import productQuestionAdminRoutes from "./product-question.routes";
 import { authenticate } from "../middleware/auth.middleware";
 import { requireAdmin } from "../middleware/role.middleware";
 
@@ -46,6 +47,7 @@ router.use("/reviews", reviewRoutes);
 router.use("/ai", aiRoutes);
 router.use("/blog", blogRoutes);
 router.use("/admin/dashboard", dashboardRoutes);
+router.use("/admin/product-questions", productQuestionAdminRoutes);
 router.use("/admin", authenticate, requireAdmin, adminUploadRoutes);
 
 export default router;

@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="ProductQuestionMapper">
+
+  <select id="findSellableProduct">
+    SELECT product_id AS "id", name, is_active AS "isActive"
+    FROM product
+    WHERE product_id = #{productId} AND deleted_at IS NULL
+    LIMIT 1
+  </select>
+
+  <select id="countByUserAndProduct">
+    SELECT
+      COUNT(*) FILTER (WHERE status != 'hidden') AS "openCount",
+      COUNT(*) FILTER (WHERE status = 'pending') AS "pendingCount"
+    FROM product_question
+    WHERE user_id = #{userId} AND product_id = #{productId}
+  </select>
+
+  <insert id="create">
+    INSERT INTO product_question (product_id, user_id, content, updated_at)
+    VALUES (#{productId}, #{userId}, #{content}, NOW())
+    RETURNING product_question_id AS "id", product_id AS "productId",
+              user_id AS "userId", content, status, answer,
+              answered_by AS "answeredBy", answered_at AS "answeredAt",
+              created_at AS "createdAt", updated_at AS "updatedAt"
+  </insert>
+
+  <select id="listAnsweredByProduct">
+    SELECT q.product_question_id AS "id",
+           q.content,
+           q.answer,
+           u.name AS "askedByName",
+           q.created_at AS "createdAt",
+           q.answered_at AS "answeredAt"
+    FROM product_question q
+    JOIN "user" u ON q.user_id = u.user_id
+    WHERE q.product_id = #{productId} AND q.status = 'answered'
+    ORDER BY q.answered_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countAnsweredByProduct">
+    SELECT COUNT(*) AS count
+    FROM product_question
+    WHERE product_id = #{productId} AND status = 'answered'
+  </select>
+
+  <sql id="adminFilters">
+    <if test="status != null"> AND q.status = #{status}</if>
+    <if test="search != null">
+      AND (
+        position(lower(#{search}) in lower(q.content)) &gt; 0
+        OR position(lower(#{search}) in lower(p.name)) &gt; 0
+      )
+    </if>
+  </sql>
+
+  <select id="listAdmin">
+    SELECT q.product_question_id AS "id",
+           q.product_id AS "productId",
+           p.name AS "productName",
+           p.slug AS "productSlug",
+           q.content,
+           q.status,
+           q.answer,
+           u.name AS "askedByName",
+           a.name AS "answeredByName",
+           q.created_at AS "createdAt",
+           q.answered_at AS "answeredAt"
+    FROM product_question q
+    JOIN product p ON q.product_id = p.product_id
+    JOIN "user" u ON q.user_id = u.user_id
+    LEFT JOIN "user" a ON q.answered_by = a.user_id
+    WHERE 1 = 1
+    <include refid="adminFilters"/>
+    ORDER BY CASE WHEN q.status = 'pending' THEN 0 ELSE 1 END, q.created_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countAdmin">
+    SELECT COUNT(*) AS count
+    FROM product_question q
+    JOIN product p ON q.product_id = p.product_id
+    WHERE 1 = 1
+    <include refid="adminFilters"/>
+  </select>
+
+  <select id="findById">
+    SELECT product_question_id AS "id", product_id AS "productId",
+           user_id AS "userId", content, status, answer,
+           answered_by AS "answeredBy", answered_at AS "answeredAt",
+           created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM product_question
+    WHERE product_question_id = #{id}
+    LIMIT 1
+  </select>
+
+  <update id="answer">
+    UPDATE product_question
+    SET answer = #{answer},
+        status = 'answered',
+        answered_by = #{answeredBy},
+        answered_at = NOW(),
+        updated_at = NOW()
+    WHERE product_question_id = #{id} AND status = 'pending'
+    RETURNING product_question_id AS "id", status, answer,
+              answered_at AS "answeredAt"
+  </update>
+
+  <update id="hide">
+    UPDATE product_question
+    SET status = 'hidden', updated_at = NOW()
+    WHERE product_question_id = #{id} AND status != 'hidden'
+    RETURNING product_question_id AS "id", status
+  </update>
+
+</mapper>

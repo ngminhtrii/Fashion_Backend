@@ -45,6 +45,55 @@ type VariantSizeRow = {
   sizeType: string;
 };
 
+type ProductReviewRow = {
+  id: string;
+  userId: string;
+  productId: string;
+  orderItemId: string | null;
+  rating: number | string;
+  content: string | null;
+  numberOfLikes: number | string | null;
+  isActive: boolean;
+  deletedAt: Date | null;
+  deletedById: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  userName: string | null;
+  userAvatarUrl: string | null;
+  orderItemProductName: string | null;
+  orderItemImage: string | null;
+};
+
+function mapPublicReview(row: ProductReviewRow) {
+  return {
+    id: row.id,
+    user: {
+      id: row.userId,
+      name: row.userName ?? "Khách hàng",
+      avatar: row.userAvatarUrl
+        ? { url: row.userAvatarUrl, publicId: "" }
+        : undefined,
+    },
+    product: {
+      id: row.productId,
+      name: row.orderItemProductName ?? "",
+      slug: "",
+      images: row.orderItemImage
+        ? [{ url: row.orderItemImage, publicId: "", isMain: true }]
+        : undefined,
+    },
+    orderItem: row.orderItemId ?? "",
+    rating: Number(row.rating),
+    content: row.content ?? "",
+    numberOfLikes: Number(row.numberOfLikes ?? 0),
+    isActive: row.isActive,
+    deletedAt: row.deletedAt,
+    deletedBy: row.deletedById,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
 function buildProductWithRelations(
   row: ProductRow,
   images: ProductImageEntity[],
@@ -331,10 +380,13 @@ export const productRepository = {
       offset: pagination.skip,
     };
     const [rows, countRow] = await Promise.all([
-      selectList("ProductMapper", "findReviews", param),
+      selectList<ProductReviewRow>("ProductMapper", "findReviews", param),
       selectOne<{ count: string }>("ProductMapper", "countReviews", param),
     ]);
-    return [rows, parseInt(countRow?.count ?? "0", 10)] as [unknown[], number];
+    return [rows.map(mapPublicReview), parseInt(countRow?.count ?? "0", 10)] as [
+      ReturnType<typeof mapPublicReview>[],
+      number,
+    ];
   },
 
   findImageById(productId: string, imageId: string) {

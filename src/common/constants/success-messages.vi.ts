@@ -118,6 +118,10 @@ export const SuccessMessages = {
   STORE_STATS_RETRIEVED: "Lấy thống kê cửa hàng thành công",
 
   REVIEW_RETRIEVED: "Lấy thông tin đánh giá thành công",
+  QUESTION_LIST_RETRIEVED: "Lấy danh sách câu hỏi thành công",
+  QUESTION_CREATED: "Đã gửi câu hỏi. Câu trả lời sẽ hiện sau khi cửa hàng phản hồi.",
+  QUESTION_ANSWERED: "Đã trả lời câu hỏi",
+  QUESTION_HIDDEN: "Đã ẩn câu hỏi",
   REVIEW_ACTIVATED: "Kích hoạt đánh giá thành công",
   REVIEW_DEACTIVATED: "Vô hiệu hóa đánh giá thành công",
 

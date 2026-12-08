@@ -5,6 +5,12 @@ import {
   createProduct, updateProduct, deleteProduct, restoreProduct, toggleProductStatus,
   getProductReviews, getStoreStats, deleteProductImage, refreshProductStockStatus, uploadProductImages, setProductMainImage, reorderProductImages,
 } from '../controller/product.controller';
+import {
+  createProductQuestion,
+  listAnsweredQuestions,
+} from '../controller/product-question.controller';
+import { createProductQuestionSchema } from '../dto/product-question/product-question.schemas';
+import { validateBody } from '../middleware/validate.middleware';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
 import { uploadProductImages as multerUploadProductImages } from '../config/upload';
@@ -25,6 +31,8 @@ router.get('/deleted', authenticate, requireAdmin, getDeletedProducts);
 router.get('/slug/:slug', getProductBySlug);
 router.get('/:id', getProductById);
 router.get('/:id/reviews', getProductReviews);
+router.get('/:id/questions', listAnsweredQuestions);
+router.post('/:id/questions', authenticate, validateBody(createProductQuestionSchema), createProductQuestion);
 router.post('/', authenticate, requireAdmin, multerUploadProductImages.array('images', 10), validateCreateProduct, createProduct);
 router.put('/:id', authenticate, requireAdmin, validateUpdateProduct, updateProduct);
 router.delete('/:id', authenticate, requireAdmin, deleteProduct);

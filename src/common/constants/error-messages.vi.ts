@@ -88,6 +88,13 @@ export const ErrorMessages = {
   WISHLIST_ITEM_NOT_FOUND: "Không tìm thấy mục yêu thích",
   RECENTLY_VIEWED_NOT_FOUND: "Không tìm thấy sản phẩm trong danh sách đã xem",
   REVIEW_NOT_FOUND: "Không tìm thấy đánh giá",
+  QUESTION_NOT_FOUND: "Không tìm thấy câu hỏi",
+  QUESTION_PRODUCT_UNAVAILABLE: "Sản phẩm không còn mở để đặt câu hỏi",
+  QUESTION_PENDING_EXISTS: "Bạn đang có một câu hỏi chờ trả lời cho sản phẩm này",
+  QUESTION_LIMIT_REACHED: "Bạn đã đạt số câu hỏi tối đa cho sản phẩm này",
+  QUESTION_ALREADY_ANSWERED: "Câu hỏi này đã được trả lời",
+  QUESTION_ALREADY_HIDDEN: "Câu hỏi này đã bị ẩn",
+  QUESTION_STATUS_INVALID: "Trạng thái câu hỏi không hợp lệ",
   REVIEW_ORDER_ITEM_INVALID:
     "Không tìm thấy mục đơn hoặc chưa đủ điều kiện đánh giá",
   REVIEW_ALREADY_EXISTS: "Bạn đã đánh giá mục này rồi",
