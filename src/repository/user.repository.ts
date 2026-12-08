@@ -202,6 +202,157 @@ export const userRepository = {
     return execute(NS, "deleteWishlistItem", { id });
   },
 
+  async recordProductView(userId: string, productId: string) {
+    return withTransaction(async (client) => {
+      const inserted = await client.query<{
+        id: string;
+        userId: string;
+        productId: string;
+        viewedAt: Date;
+      }>(
+        `INSERT INTO product_view (user_id, product_id, viewed_at)
+         VALUES ($1, $2, CURRENT_TIMESTAMP)
+         ON CONFLICT (user_id, product_id)
+         DO UPDATE SET viewed_at = CURRENT_TIMESTAMP
+         RETURNING product_view_id AS "id", user_id AS "userId",
+                   product_id AS "productId", viewed_at AS "viewedAt"`,
+        [userId, productId],
+      );
+
+      await client.query(
+        `DELETE FROM product_view
+         WHERE user_id = $1
+           AND viewed_at < NOW() - INTERVAL '30 days'`,
+        [userId],
+      );
+
+      await client.query(
+        `DELETE FROM product_view
+         WHERE user_id = $1
+           AND product_view_id IN (
+             SELECT product_view_id
+             FROM product_view
+             WHERE user_id = $1
+             ORDER BY viewed_at DESC
+             OFFSET 50
+           )`,
+        [userId],
+      );
+
+      return inserted.rows[0];
+    });
+  },
+
+  async listRecentlyViewed(userId: string, range: "all" | "today" | "week") {
+    const rangeSql =
+      range === "today"
+        ? `AND pv.viewed_at >= (date_trunc('day', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh')`
+        : range === "week"
+          ? `AND pv.viewed_at >= (date_trunc('week', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh')`
+          : "";
+
+    const rows = await pool
+      .query<{
+        id: string;
+        viewedAt: Date;
+        productId: string;
+        name: string;
+        slug: string;
+        rating: number;
+        numReviews: number;
+        imageUrl: string | null;
+        minPrice: string | null;
+        maxPrice: string | null;
+        maxListPrice: string | null;
+        maxDiscountPercent: number | null;
+      }>(
+        `SELECT
+           pv.product_view_id AS "id",
+           pv.viewed_at AS "viewedAt",
+           p.product_id AS "productId",
+           p.name,
+           p.slug,
+           p.rating,
+           p.num_reviews AS "numReviews",
+           img.url AS "imageUrl",
+           prices.min_price AS "minPrice",
+           prices.max_price AS "maxPrice",
+           prices.max_list_price AS "maxListPrice",
+           prices.max_discount AS "maxDiscountPercent"
+         FROM product_view pv
+         JOIN product p
+           ON p.product_id = pv.product_id
+          AND p.deleted_at IS NULL
+          AND p.is_active = true
+         LEFT JOIN LATERAL (
+           SELECT url
+           FROM product_image
+           WHERE product_id = p.product_id
+           ORDER BY is_main DESC, display_order ASC
+           LIMIT 1
+         ) img ON true
+         LEFT JOIN LATERAL (
+           SELECT
+             MIN(ROUND(price * (1 - LEAST(GREATEST(percent_discount, 0), 100) / 100.0))) AS min_price,
+             MAX(ROUND(price * (1 - LEAST(GREATEST(percent_discount, 0), 100) / 100.0))) AS max_price,
+             MAX(price) AS max_list_price,
+             MAX(LEAST(GREATEST(percent_discount, 0), 100)) AS max_discount
+           FROM variant
+           WHERE product_id = p.product_id
+             AND deleted_at IS NULL
+             AND is_active = true
+         ) prices ON true
+         WHERE pv.user_id = $1
+           AND pv.viewed_at >= NOW() - INTERVAL '30 days'
+           ${rangeSql}
+         ORDER BY pv.viewed_at DESC
+         LIMIT 50`,
+        [userId],
+      )
+      .then((result) => result.rows);
+
+    return rows.map((row) => {
+      const min = row.minPrice == null ? null : Number(row.minPrice);
+      const max = row.maxPrice == null ? null : Number(row.maxPrice);
+      const discount = row.maxDiscountPercent ?? 0;
+      const single = min != null && max != null && min === max;
+      return {
+        id: row.id,
+        viewedAt: row.viewedAt,
+        product: {
+          id: row.productId,
+          name: row.name,
+          slug: row.slug,
+          rating: row.rating,
+          numReviews: row.numReviews,
+          images: row.imageUrl ? [{ url: row.imageUrl }] : [],
+          price: min,
+          originalPrice:
+            single && discount > 0 && row.maxListPrice != null
+              ? Number(row.maxListPrice)
+              : null,
+          priceRange: {
+            min,
+            max,
+            isSinglePrice: single,
+          },
+          hasDiscount: discount > 0,
+          discountPercent: discount,
+          salePercentage: discount,
+        },
+      };
+    });
+  },
+
+  async deleteRecentlyViewed(userId: string, productId: string) {
+    const result = await pool.query(
+      `DELETE FROM product_view
+       WHERE user_id = $1 AND product_id = $2`,
+      [userId, productId],
+    );
+    return result.rowCount ?? 0;
+  },
+
   async listMyReviews(
     where: { userId: string; deletedAt?: null; isActive?: boolean },
     skip: number,

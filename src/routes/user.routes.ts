@@ -3,6 +3,7 @@ import {
   getProfile, updateProfile,
   getAddresses, createAddress, updateAddress, deleteAddress,
   getWishlist, addToWishlist, removeFromWishlist,
+  getRecentlyViewed, recordProductView, removeRecentlyViewed,
   getMyReviews, createReview, updateReview, deleteReview, toggleLikeReview, getReviewableProducts,
   getAdminUsers, getAdminUserById, getAdminSessions, blockAdminUser, logoutAdminUser,
 } from '../controller/user.controller';
@@ -24,6 +25,10 @@ router.delete('/addresses/:id', deleteAddress);
 router.get('/wishlist', getWishlist);
 router.post('/wishlist', addToWishlist);
 router.delete('/wishlist/:id', removeFromWishlist);
+
+router.get('/recently-viewed', getRecentlyViewed);
+router.post('/recently-viewed', recordProductView);
+router.delete('/recently-viewed/:productId', removeRecentlyViewed);
 
 router.get('/reviews/my-reviews', getMyReviews);
 router.get('/reviews/reviewable-products', getReviewableProducts);

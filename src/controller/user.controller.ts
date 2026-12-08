@@ -15,6 +15,8 @@ import {
   addressSchema,
   addressUpdateSchema,
   wishlistSchema,
+  recentlyViewedQuerySchema,
+  recordProductViewSchema,
   createReviewSchema,
   updateReviewSchema,
   blockUserSchema,
@@ -140,6 +142,42 @@ export const removeFromWishlist = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "wishlist item id");
     const result = await userService.removeFromWishlist(req.user!.id, id);
+    respondSuccess(res, result);
+  },
+);
+
+/**
+ * Lấy sản phẩm đã xem
+ */
+export const getRecentlyViewed = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const { range } = recentlyViewedQuerySchema.parse(req.query);
+    const result = await userService.getRecentlyViewed(req.user!.id, range);
+    respondSuccess(res, result);
+  },
+);
+
+/**
+ * Ghi nhận sản phẩm vừa xem
+ */
+export const recordProductView = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const body = recordProductViewSchema.parse(req.body);
+    const result = await userService.recordProductView(req.user!.id, body);
+    respondSuccess(res, result);
+  },
+);
+
+/**
+ * Xóa một sản phẩm khỏi danh sách đã xem
+ */
+export const removeRecentlyViewed = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const productId = readPathParam(req.params.productId, "product id");
+    const result = await userService.removeRecentlyViewed(
+      req.user!.id,
+      productId,
+    );
     respondSuccess(res, result);
   },
 );

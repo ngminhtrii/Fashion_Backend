@@ -3,6 +3,7 @@
  */
 export const SuccessMessages = {
   LIST_RETRIEVED: "Lấy danh sách thành công",
+  COMPARE_RETRIEVED: "Lấy bảng so sánh sản phẩm thành công",
   LIST_RETRIEVED_SUCCESSFULLY: "Lấy danh sách thành công",
   REVIEW_RETRIEVED_SUCCESSFULLY: "Lấy thông tin đánh giá thành công",
   SIZE_CREATED_SUCCESSFULLY: "Tạo kích thước thành công",
@@ -134,6 +135,9 @@ export const SuccessMessages = {
   WISHLIST_RETRIEVED: "Lấy danh sách yêu thích thành công",
   WISHLIST_ITEM_ADDED: "Đã thêm vào danh sách yêu thích",
   WISHLIST_ITEM_REMOVED: "Đã xóa khỏi danh sách yêu thích",
+  RECENTLY_VIEWED_RETRIEVED: "Lấy sản phẩm đã xem thành công",
+  RECENTLY_VIEWED_RECORDED: "Đã lưu sản phẩm đã xem",
+  RECENTLY_VIEWED_REMOVED: "Đã xóa khỏi sản phẩm đã xem",
   USER_REVIEW_CREATED: "Tạo đánh giá thành công",
   USER_REVIEW_UPDATED: "Cập nhật đánh giá thành công",
   USER_REVIEW_DELETED: "Xóa đánh giá thành công",

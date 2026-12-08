@@ -187,6 +187,33 @@ export const productRepository = {
     return buildProductWithRelations(row, imageRows, variantRows, colorMap, variantImages, variantSizes) as ProductDetail;
   },
 
+  async findActiveBySlugs(slugs: string[]): Promise<ProductDetail[]> {
+    if (!slugs.length) return [];
+    const rows = await selectList<ProductRow>("ProductMapper", "findBySlugs", { slugs });
+    if (!rows.length) return [];
+    const { colorMap, variantImages, variantSizes, variantRows, imageRows } =
+      await loadRelationsForProducts(rows);
+    return rows.map((row) =>
+      buildProductWithRelations(row, imageRows, variantRows, colorMap, variantImages, variantSizes),
+    );
+  },
+
+  searchCompareCandidates(param: {
+    categoryType: string;
+    searchTerm: string | null;
+    excludeSlugs: string[] | null;
+    limit: number;
+  }) {
+    return selectList<{
+      id: string;
+      name: string;
+      slug: string;
+      categoryType: string;
+      categoryName: string;
+      imageUrl: string | null;
+    }>("ProductMapper", "searchCompareCandidates", param);
+  },
+
   async findByIdForStockSummary(id: string): Promise<ProductStockDetail | null> {
     return this.findById(id) as Promise<ProductStockDetail | null>;
   },

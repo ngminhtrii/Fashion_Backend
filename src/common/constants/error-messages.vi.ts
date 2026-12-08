@@ -8,6 +8,10 @@ export const ErrorMessages = {
   ADMIN_ONLY: "Chỉ quản trị viên mới được truy cập",
 
   PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm",
+  COMPARE_SLUGS_INVALID: "Chọn từ 2 đến 3 sản phẩm để so sánh",
+  COMPARE_PRODUCTS_NOT_FOUND: "Không tìm thấy đủ sản phẩm đang bán để so sánh",
+  COMPARE_TYPE_MISMATCH: "Chỉ so sánh được các sản phẩm cùng loại",
+  COMPARE_TYPE_REQUIRED: "Thiếu loại sản phẩm để tìm sản phẩm so sánh",
   PRODUCT_NOT_FOUND_TRASH: "Không tìm thấy sản phẩm trong thùng rác",
   PRODUCT_SET_NOT_FOUND: "Không tìm thấy SET đồ",
   PRODUCT_SET_NAME_DUPLICATED: "Tên SET đồ đã tồn tại",
@@ -82,6 +86,7 @@ export const ErrorMessages = {
   ADDRESS_NOT_FOUND: "Không tìm thấy địa chỉ",
   WISHLIST_EXISTS: "Sản phẩm đã có trong danh sách yêu thích",
   WISHLIST_ITEM_NOT_FOUND: "Không tìm thấy mục yêu thích",
+  RECENTLY_VIEWED_NOT_FOUND: "Không tìm thấy sản phẩm trong danh sách đã xem",
   REVIEW_NOT_FOUND: "Không tìm thấy đánh giá",
   REVIEW_ORDER_ITEM_INVALID:
     "Không tìm thấy mục đơn hoặc chưa đủ điều kiện đánh giá",

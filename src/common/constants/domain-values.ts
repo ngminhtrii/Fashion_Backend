@@ -2,13 +2,6 @@ export type UserRole = "user" | "admin" | "shipper";
 
 export type OtpType = "email_verify" | "password_reset";
 
-export type CategoryType =
-  | "clothing"
-  | "footwear"
-  | "headwear"
-  | "bag"
-  | "belt";
-
 export type ColorType = "solid" | "half";
 
 export type OrderStatus =

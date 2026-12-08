@@ -22,6 +22,14 @@ export const wishlistSchema = z.object({
   variantId: z.string().min(1).optional(),
 });
 
+export const recentlyViewedQuerySchema = z.object({
+  range: z.enum(["all", "today", "week"]).optional().default("all"),
+});
+
+export const recordProductViewSchema = z.object({
+  productId: z.string().min(1),
+});
+
 export const createReviewSchema = z.object({
   orderItemId: z.string().min(1),
   orderId: z.string().min(1).optional(),
@@ -42,5 +50,9 @@ export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type AddressInput = z.infer<typeof addressSchema>;
 export type AddressUpdateInput = z.infer<typeof addressUpdateSchema>;
 export type WishlistInput = z.infer<typeof wishlistSchema>;
+export type RecentlyViewedRange = z.infer<
+  typeof recentlyViewedQuerySchema
+>["range"];
+export type RecordProductViewInput = z.infer<typeof recordProductViewSchema>;
 export type CreateReviewInput = z.infer<typeof createReviewSchema>;
 export type UpdateReviewInput = z.infer<typeof updateReviewSchema>;

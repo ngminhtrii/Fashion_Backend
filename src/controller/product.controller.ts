@@ -9,6 +9,7 @@ import { readPathParam, firstQueryString } from "../common/utils/request";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { asyncHandler } from "../common/utils/async-handler";
 import { productService } from "../service/product/product.service";
+import { productCompareService } from "../service/product/product-compare.service";
 
 type ProductUploadFile = Express.Multer.File & {
   path: string;
@@ -86,6 +87,26 @@ export const getProductById = asyncHandler(
  * @param res - Response
  * @returns void
  */
+export const compareProducts = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const result = await productCompareService.compare(
+      firstQueryString(req.query.slugs),
+    );
+    respondSuccess(res, result);
+  },
+);
+
+export const searchCompareProducts = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const result = await productCompareService.searchCandidates({
+      type: firstQueryString(req.query.type),
+      q: firstQueryString(req.query.q),
+      exclude: firstQueryString(req.query.exclude),
+    });
+    respondSuccess(res, result);
+  },
+);
+
 export const getProductBySlug = asyncHandler(
   async (req: Request, res: Response): Promise<void> => {
     const slug = readPathParam(req.params.slug, "slug");

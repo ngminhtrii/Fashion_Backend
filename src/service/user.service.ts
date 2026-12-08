@@ -11,6 +11,8 @@ import type {
   UpdateProfileInput,
   UpdateReviewInput,
   WishlistInput,
+  RecentlyViewedRange,
+  RecordProductViewInput,
 } from "../dto/user/user.schemas";
 
 export const userService = {
@@ -169,6 +171,36 @@ export const userService = {
 
     await userRepository.deleteWishlistItem(wishlistItemId);
     return { data: null, message: SuccessMessages.WISHLIST_ITEM_REMOVED };
+  },
+
+  /**
+   * Lấy sản phẩm đã xem trong 30 ngày, lọc hôm nay hoặc tuần này.
+   */
+  async getRecentlyViewed(userId: string, range: RecentlyViewedRange) {
+    const data = await userRepository.listRecentlyViewed(userId, range);
+    return { data, message: SuccessMessages.RECENTLY_VIEWED_RETRIEVED };
+  },
+
+  /**
+   * Ghi nhận lần xem trang chi tiết. Cập nhật thời điểm nếu đã xem trước đó.
+   */
+  async recordProductView(userId: string, input: RecordProductViewInput) {
+    const product = await userRepository.findActiveProduct(input.productId);
+    if (!product) throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
+
+    const item = await userRepository.recordProductView(userId, input.productId);
+    return { data: item, message: SuccessMessages.RECENTLY_VIEWED_RECORDED };
+  },
+
+  /**
+   * Xóa một sản phẩm khỏi danh sách đã xem.
+   */
+  async removeRecentlyViewed(userId: string, productId: string) {
+    const removed = await userRepository.deleteRecentlyViewed(userId, productId);
+    if (!removed) {
+      throw new AppError(ErrorMessages.RECENTLY_VIEWED_NOT_FOUND, 404);
+    }
+    return { data: null, message: SuccessMessages.RECENTLY_VIEWED_REMOVED };
   },
 
   /**

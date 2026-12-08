@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getProducts, getDeletedProducts, getProductById, getProductBySlug,
+  compareProducts, searchCompareProducts,
   createProduct, updateProduct, deleteProduct, restoreProduct, toggleProductStatus,
   getProductReviews, getStoreStats, deleteProductImage, refreshProductStockStatus, uploadProductImages, setProductMainImage, reorderProductImages,
 } from '../controller/product.controller';
@@ -17,6 +18,8 @@ import {
 const router = Router();
 
 router.get('/', validateGetProductsQuery, getProducts);
+router.get('/compare', compareProducts);
+router.get('/compare/suggestions', searchCompareProducts);
 router.get('/store-stats', getStoreStats);
 router.get('/deleted', authenticate, requireAdmin, getDeletedProducts);
 router.get('/slug/:slug', getProductBySlug);

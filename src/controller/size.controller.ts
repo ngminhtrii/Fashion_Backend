@@ -8,23 +8,12 @@ import {
 import { getPaginationParams } from "../common/utils/pagination";
 import { readPathParam, firstQueryString } from "../common/utils/request";
 import { AuthRequest } from "../middleware/auth.middleware";
-import type { SizeCategoryType } from "../common/constants/size.constants";
 import { sizeService } from "../service/size.service";
 import { sizeCreateSchema, sizeUpdateSchema } from "../dto/size/size.schemas";
 
-const parseSizeTypeQuery = (
-  raw: string | undefined,
-): SizeCategoryType | undefined => {
-  if (
-    raw === "clothing" ||
-    raw === "footwear" ||
-    raw === "headwear" ||
-    raw === "bag" ||
-    raw === "belt"
-  ) {
-    return raw;
-  }
-  return undefined;
+const parseSizeTypeQuery = (raw: string | undefined): string | undefined => {
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed : undefined;
 };
 
 /**

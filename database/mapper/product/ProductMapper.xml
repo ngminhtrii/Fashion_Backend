@@ -33,6 +33,44 @@
     LIMIT 1
   </select>
 
+  <select id="findBySlugs">
+    SELECT <include refid="productCols"/>,
+           c.category_id AS "catId", c.name AS "categoryName", c.slug AS "categorySlug", c.type AS "categoryType",
+           b.brand_id AS "brandId2", b.name AS "brandName", b.slug AS "brandSlug", b.logo_url AS "brandLogoUrl"
+    FROM product p
+    LEFT JOIN category c ON p.category_id = c.category_id
+    LEFT JOIN brand b ON p.brand_id = b.brand_id
+    WHERE p.slug = ANY(#{slugs}::text[])
+      AND p.deleted_at IS NULL
+      AND p.is_active = true
+  </select>
+
+  <select id="searchCompareCandidates">
+    SELECT p.product_id AS "id", p.name, p.slug,
+           c.type AS "categoryType", c.name AS "categoryName",
+           (
+             SELECT pi.url
+             FROM product_image pi
+             WHERE pi.product_id = p.product_id
+             ORDER BY pi.is_main DESC, pi.display_order ASC
+             LIMIT 1
+           ) AS "imageUrl"
+    FROM product p
+    JOIN category c ON p.category_id = c.category_id
+    WHERE p.deleted_at IS NULL
+      AND p.is_active = true
+      AND c.deleted_at IS NULL
+      AND c.type = #{categoryType}
+      <if test="searchTerm != null">
+        AND LOWER(p.name) LIKE LOWER('%' || #{searchTerm} || '%')
+      </if>
+      <if test="excludeSlugs != null">
+        AND NOT (p.slug = ANY(#{excludeSlugs}::text[]))
+      </if>
+    ORDER BY p.rating DESC, p.created_at DESC
+    LIMIT #{limit}
+  </select>
+
   <select id="findActiveById">
     SELECT <include refid="productCols"/>
     FROM product p

@@ -57,7 +57,7 @@ const validateCategoryDto =
 
 const getCategoriesQuerySchema = z.object({
   isActive: z.enum(["true", "false"]).optional(),
-  type: z.enum(["clothing", "footwear", "headwear", "bag", "belt"]).optional(),
+  type: z.string().trim().min(1).max(50).optional(),
 });
 
 export const validateGetCategoriesQuery = (
