@@ -19,6 +19,7 @@ export interface UserEntity {
   blockedAt: Date | null;
   avatarUrl: string | null;
   avatarPublicId: string | null;
+  notifyNewProducts: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 export const updateProfileSchema = z.object({
   name: z.string().min(2).max(100).optional(),
   phone: z.string().max(20).optional(),
+  notifyNewProducts: z.boolean().optional(),
 });
 
 export const addressSchema = z.object({
@@ -46,6 +47,10 @@ export const blockUserSchema = z.object({
   is_block: z.boolean(),
 });
 
+export const updateUserRoleSchema = z.object({
+  role: z.enum(["user", "admin", "shipper"]),
+});
+
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type AddressInput = z.infer<typeof addressSchema>;
 export type AddressUpdateInput = z.infer<typeof addressUpdateSchema>;
@@ -56,3 +61,4 @@ export type RecentlyViewedRange = z.infer<
 export type RecordProductViewInput = z.infer<typeof recordProductViewSchema>;
 export type CreateReviewInput = z.infer<typeof createReviewSchema>;
 export type UpdateReviewInput = z.infer<typeof updateReviewSchema>;
+export type UpdateUserRoleInput = z.infer<typeof updateUserRoleSchema>;

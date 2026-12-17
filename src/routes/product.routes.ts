@@ -3,6 +3,7 @@ import {
   getProducts, getDeletedProducts, getProductById, getProductBySlug,
   compareProducts, searchCompareProducts,
   createProduct, updateProduct, deleteProduct, restoreProduct, toggleProductStatus,
+  downloadProductImportTemplate, importProducts,
   getProductReviews, getStoreStats, deleteProductImage, refreshProductStockStatus, uploadProductImages, setProductMainImage, reorderProductImages,
 } from '../controller/product.controller';
 import {
@@ -13,7 +14,7 @@ import { createProductQuestionSchema } from '../dto/product-question/product-que
 import { validateBody } from '../middleware/validate.middleware';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
-import { uploadProductImages as multerUploadProductImages } from '../config/upload';
+import { uploadProductImages as multerUploadProductImages, uploadProductImportFile } from '../config/upload';
 import {
   validateCreateProduct,
   validateGetProductsQuery,
@@ -28,6 +29,14 @@ router.get('/compare', compareProducts);
 router.get('/compare/suggestions', searchCompareProducts);
 router.get('/store-stats', getStoreStats);
 router.get('/deleted', authenticate, requireAdmin, getDeletedProducts);
+router.get('/import/template', authenticate, requireAdmin, downloadProductImportTemplate);
+router.post(
+  '/import',
+  authenticate,
+  requireAdmin,
+  uploadProductImportFile.single('importFile'),
+  importProducts,
+);
 router.get('/slug/:slug', getProductBySlug);
 router.get('/:id', getProductById);
 router.get('/:id/reviews', getProductReviews);

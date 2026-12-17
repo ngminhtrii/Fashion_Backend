@@ -42,8 +42,40 @@ export const authRepository = {
     });
   },
 
-  createOtp(data: { email: string; code: string; type: string; expiresAt: Date }) {
+  async createBootstrapAdmin(data: { name: string; email: string; password: string }) {
+    return withTransaction(async (client: PoolClient) => {
+      const latest = await selectOne<{ userCode: number | null }>(
+        "AuthMapper", "findLatestUserCode", {}, client
+      );
+      const nextUserCode = (latest?.userCode ?? 0) + 1;
+      if (nextUserCode > USER_CODE_MAX) {
+        throw new Error("USER_CODE_LIMIT_REACHED");
+      }
+      const user = await selectOne<Pick<UserEntity, "id" | "email" | "role">>(
+        "AuthMapper", "createBootstrapAdmin",
+        {
+          name: data.name,
+          email: data.email,
+          password: data.password,
+          userCode: nextUserCode,
+        },
+        client
+      );
+      if (!user) throw new Error("USER_CREATION_FAILED");
+      return user;
+    });
+  },
+
+  createOtp(data: { email: string; code: string; type: string }) {
     return selectOne<OtpEntity>("AuthMapper", "createOtp", data);
+  },
+
+  findLatestOtp(email: string, type: string) {
+    return selectOne<OtpEntity & { isExpired: boolean }>(
+      "AuthMapper",
+      "findLatestOtpByEmailAndType",
+      { email, type },
+    );
   },
 
   findValidEmailVerifyOtp(email: string, code: string) {

@@ -22,17 +22,23 @@
     LIMIT 1
   </select>
 
-  <select id="findActiveByValue">
+  <select id="findActiveByValueAndType">
     SELECT <include refid="sizeCols"/>
     FROM size
-    WHERE value = #{value} AND deleted_at IS NULL
+    WHERE value = #{value}
+      AND type = #{type}
+      AND deleted_at IS NULL
+      <if test="excludeId != null">AND size_id != #{excludeId}</if>
     LIMIT 1
   </select>
 
-  <select id="findTrashedByValue">
+  <select id="findTrashedByValueAndType">
     SELECT <include refid="sizeCols"/>
     FROM size
-    WHERE value = #{value} AND deleted_at IS NOT NULL
+    WHERE value = #{value}
+      AND type = #{type}
+      AND deleted_at IS NOT NULL
+      <if test="excludeId != null">AND size_id != #{excludeId}</if>
     LIMIT 1
   </select>
 

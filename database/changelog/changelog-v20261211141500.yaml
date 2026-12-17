@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: fashion.backend
+      changes:
+        - sqlFile:
+            path: sql/alter_size_unique_type_value_20261211141500.sql
+            relativeToChangelogFile: true
+            splitStatements: false

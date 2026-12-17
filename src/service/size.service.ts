@@ -5,6 +5,20 @@ import type { SizeCreateInput } from "../dto/size/size.schemas";
 import type { SizeUpdateInput } from "../dto/size/size.schemas";
 import { sizeRepository } from "../repository/size.repository";
 
+async function assertSizeValueAvailable(
+  value: number,
+  type: string,
+  excludeId?: string,
+) {
+  if (await sizeRepository.findActiveByValueAndType(value, type, excludeId)) {
+    throw new AppError(ErrorMessages.SIZE_VALUE_DUPLICATED, 409);
+  }
+
+  if (await sizeRepository.findTrashedByValueAndType(value, type, excludeId)) {
+    throw new AppError(ErrorMessages.SIZE_VALUE_DUPLICATED_IN_TRASH, 409);
+  }
+}
+
 export const sizeService = {
   /**
    * Lấy danh sách kích thước
@@ -105,15 +119,10 @@ export const sizeService = {
    * @returns Kích thước
    */
   async createSize(input: SizeCreateInput) {
-    if (await sizeRepository.findActiveByValue(input.value)) {
-      throw new AppError(ErrorMessages.SIZE_VALUE_DUPLICATED, 409);
-    }
+    const type = input.type.trim();
+    await assertSizeValueAvailable(input.value, type);
 
-    if (await sizeRepository.findTrashedByValue(input.value)) {
-      throw new AppError(ErrorMessages.SIZE_VALUE_DUPLICATED_IN_TRASH, 409);
-    }
-
-    const createdSize = await sizeRepository.create(input);
+    const createdSize = await sizeRepository.create({ ...input, type });
     return {
       data: createdSize,
       message: SuccessMessages.SIZE_CREATED_SUCCESSFULLY,
@@ -133,12 +142,18 @@ export const sizeService = {
       throw new AppError(ErrorMessages.SIZE_NOT_FOUND, 404);
     }
 
+    const nextValue = input.value ?? size.value;
+    const nextType = input.type?.trim() ?? size.type;
+    if (nextValue !== size.value || nextType !== size.type) {
+      await assertSizeValueAvailable(nextValue, nextType, id);
+    }
+
     const updatedSize = await sizeRepository.update(id, {
       ...(input.value !== undefined && { value: input.value }),
       ...(input.description !== undefined && {
         description: input.description,
       }),
-      ...(input.type !== undefined && { type: input.type }),
+      ...(input.type !== undefined && { type: nextType }),
     });
 
     return {
@@ -177,6 +192,10 @@ export const sizeService = {
     const size = await sizeRepository.findTrashedById(id);
     if (!size) {
       throw new AppError(ErrorMessages.SIZE_NOT_FOUND_TRASH, 404);
+    }
+
+    if (await sizeRepository.findActiveByValueAndType(size.value, size.type)) {
+      throw new AppError(ErrorMessages.SIZE_VALUE_DUPLICATED, 409);
     }
 
     const restoredSize = await sizeRepository.restore(id);

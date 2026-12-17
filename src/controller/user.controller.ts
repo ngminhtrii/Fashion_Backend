@@ -20,6 +20,7 @@ import {
   createReviewSchema,
   updateReviewSchema,
   blockUserSchema,
+  updateUserRoleSchema,
 } from "../dto/user/user.schemas";
 
 /**
@@ -339,6 +340,21 @@ export const logoutAdminUser = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const userId = readPathParam(req.params.id, "user id");
     const result = await userService.logoutAdminUser(userId);
+    respondSuccess(res, result);
+  },
+);
+
+/**
+ * Đổi vai trò người dùng (admin)
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
+export const updateAdminUserRole = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const userId = readPathParam(req.params.id, "user id");
+    const { role } = updateUserRoleSchema.parse(req.body);
+    const result = await userService.updateAdminUserRole(req.user!.id, userId, role);
     respondSuccess(res, result);
   },
 );

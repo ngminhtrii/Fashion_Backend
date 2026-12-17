@@ -19,7 +19,7 @@ export const userRepository = {
   },
 
   findProfile(id: string) {
-    return selectOne<Pick<UserEntity, "id" | "name" | "email" | "phone" | "role" | "isVerified" | "isActive" | "avatarUrl" | "createdAt" | "updatedAt">>(NS, "findProfile", { id });
+    return selectOne<Pick<UserEntity, "id" | "name" | "email" | "phone" | "role" | "isVerified" | "isActive" | "avatarUrl" | "notifyNewProducts" | "createdAt" | "updatedAt">>(NS, "findProfile", { id });
   },
 
   async updateProfile(id: string, data: Partial<UserEntity & { avatarPublicId?: string }>) {
@@ -29,6 +29,7 @@ export const userRepository = {
     const colMap: Record<string, string> = {
       name: "name", email: "email", phone: "phone",
       avatarUrl: "avatar_url", avatarPublicId: "avatar_public_id",
+      notifyNewProducts: "notify_new_products",
     };
     for (const [key, val] of Object.entries(data)) {
       if (val === undefined) continue;
@@ -36,9 +37,10 @@ export const userRepository = {
       if (col) { setClauses.push(`${col} = $${idx++}`); values.push(val); }
     }
     values.push(id);
-    return pool.query<Pick<UserEntity, "id" | "name" | "email" | "phone" | "avatarUrl" | "updatedAt">>(
+    return pool.query<Pick<UserEntity, "id" | "name" | "email" | "phone" | "avatarUrl" | "notifyNewProducts" | "updatedAt">>(
       `UPDATE "user" SET ${setClauses.join(", ")} WHERE user_id = $${idx}
-       RETURNING user_id AS "id", name, email, phone, avatar_url AS "avatarUrl", updated_at AS "updatedAt"`,
+       RETURNING user_id AS "id", name, email, phone, avatar_url AS "avatarUrl",
+                 notify_new_products AS "notifyNewProducts", updated_at AS "updatedAt"`,
       values,
     ).then((r) => r.rows[0] ?? null);
   },
@@ -574,6 +576,14 @@ export const userRepository = {
 
   findUserRole(id: string) {
     return selectOne<Pick<UserEntity, "id" | "role">>(NS, "findUserRole", { id });
+  },
+
+  countAdmins() {
+    return selectOne<{ count: number }>(NS, "countAdmins", {});
+  },
+
+  updateUserRole(userId: string, role: string) {
+    return execute(NS, "updateUserRole", { userId, role });
   },
 
   listActiveSessions() {

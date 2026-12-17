@@ -24,6 +24,22 @@ import { SuccessMessages } from "../common/constants/success-messages.vi";
 const generateOtp = (): string =>
   Math.floor(100000 + Math.random() * 900000).toString();
 
+const assertUsableOtp = <T extends { code: string; isUsed: boolean; isExpired: boolean }>(
+  record: T | null,
+  otp: string,
+): T => {
+  if (!record || record.code !== otp.trim()) {
+    throw new AppError(ErrorMessages.OTP_INCORRECT, 400);
+  }
+  if (record.isUsed) {
+    throw new AppError(ErrorMessages.OTP_USED, 400);
+  }
+  if (record.isExpired) {
+    throw new AppError(ErrorMessages.OTP_EXPIRED, 400);
+  }
+  return record;
+};
+
 const detectBrowserName = (userAgent: string): string => {
   const ua = userAgent.toLowerCase();
 
@@ -95,7 +111,6 @@ export const authService = {
       email,
       code: otp,
       type: "email_verify",
-      expiresAt: new Date(Date.now() + 15 * 60 * 1000),
     });
     try {
       await sendOtpEmail(email, otp, "verify");
@@ -125,8 +140,10 @@ export const authService = {
    */
   async verifyOtp(payload: VerifyOtpInput) {
     const { email, otp } = payload;
-    const otpRecord = await authRepository.findValidEmailVerifyOtp(email, otp);
-    if (!otpRecord) throw new AppError(ErrorMessages.OTP_INVALID, 400);
+    const otpRecord = assertUsableOtp(
+      await authRepository.findLatestOtp(email, "email_verify"),
+      otp,
+    );
 
     await authRepository.verifyEmailWithOtp(otpRecord.id, email);
     return { message: SuccessMessages.VERIFY_OTP, data: null };
@@ -272,7 +289,6 @@ export const authService = {
         email,
         code: otp,
         type: "password_reset",
-        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
       });
       await sendOtpEmail(email, otp, "reset");
     }
@@ -289,11 +305,10 @@ export const authService = {
    */
   async resetPassword(payload: ResetPasswordInput) {
     const { email, otp, password } = payload;
-    const otpRecord = await authRepository.findValidPasswordResetOtp(
-      email,
+    const otpRecord = assertUsableOtp(
+      await authRepository.findLatestOtp(email, "password_reset"),
       otp,
     );
-    if (!otpRecord) throw new AppError(ErrorMessages.OTP_INVALID, 400);
 
     const user = await authRepository.userIdOnlyByEmail(email);
     if (!user) throw new AppError(ErrorMessages.USER_NOT_FOUND, 404);

@@ -31,12 +31,20 @@ export const sizeRepository = {
     return selectOne<SizeEntity>("SizeMapper", "findTrashedById", { id });
   },
 
-  findActiveByValue(value: number) {
-    return selectOne<SizeEntity>("SizeMapper", "findActiveByValue", { value });
+  findActiveByValueAndType(value: number, type: string, excludeId?: string) {
+    return selectOne<SizeEntity>("SizeMapper", "findActiveByValueAndType", {
+      value,
+      type,
+      excludeId: excludeId ?? null,
+    });
   },
 
-  findTrashedByValue(value: number) {
-    return selectOne<SizeEntity>("SizeMapper", "findTrashedByValue", { value });
+  findTrashedByValueAndType(value: number, type: string, excludeId?: string) {
+    return selectOne<SizeEntity>("SizeMapper", "findTrashedByValueAndType", {
+      value,
+      type,
+      excludeId: excludeId ?? null,
+    });
   },
 
   create(data: { value: number; description?: string | null; type: string }) {

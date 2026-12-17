@@ -11,6 +11,7 @@
   <select id="findProfile">
     SELECT user_id AS "id", name, email, phone, role,
            is_verified AS "isVerified", is_active AS "isActive", avatar_url AS "avatarUrl",
+           notify_new_products AS "notifyNewProducts",
            created_at AS "createdAt", updated_at AS "updatedAt"
     FROM "user"
     WHERE user_id = #{id}
@@ -30,6 +31,16 @@
   <select id="findUserRole">
     SELECT user_id AS "id", role FROM "user" WHERE user_id = #{id}
   </select>
+
+  <select id="countAdmins">
+    SELECT COUNT(*)::int AS "count" FROM "user" WHERE role = 'admin'
+  </select>
+
+  <update id="updateUserRole">
+    UPDATE "user"
+    SET role = #{role}, updated_at = NOW()
+    WHERE user_id = #{userId}
+  </update>
 
   <select id="findAdminUser">
     SELECT user_id AS "id", user_code AS "userCode", name, email, phone, role,

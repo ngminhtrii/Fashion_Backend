@@ -54,6 +54,12 @@
     RETURNING user_id AS "id", user_code AS "userCode", name, email, role, avatar_url AS "avatarUrl"
   </insert>
 
+  <insert id="createBootstrapAdmin">
+    INSERT INTO "user" (name, email, password, user_code, role, is_verified, is_active, updated_at)
+    VALUES (#{name}, #{email}, #{password}, #{userCode}, 'admin', true, true, NOW())
+    RETURNING user_id AS "id", email, role
+  </insert>
+
   <update id="verifyUserByEmail">
     UPDATE "user" SET is_verified = true, updated_at = NOW()
     WHERE email = #{email}
@@ -82,13 +88,24 @@
 
   <insert id="createOtp">
     INSERT INTO otp (email, code, type, expires_at)
-    VALUES (#{email}, #{code}, #{type}, #{expiresAt})
+    VALUES (#{email}, #{code}, #{type}, NOW() + INTERVAL '15 minutes')
     RETURNING otp_id AS "id", email, code, type, expires_at AS "expiresAt", is_used AS "isUsed", created_at AS "createdAt"
   </insert>
 
   <update id="markOtpUsed">
     UPDATE otp SET is_used = true WHERE otp_id = #{otpId}
   </update>
+
+  <select id="findLatestOtpByEmailAndType">
+    SELECT otp_id AS "id", email, code, type, expires_at AS "expiresAt",
+           is_used AS "isUsed", created_at AS "createdAt",
+           (expires_at &lt;= NOW()) AS "isExpired"
+    FROM otp
+    WHERE email = #{email}
+      AND type = #{type}
+    ORDER BY created_at DESC
+    LIMIT 1
+  </select>
 
   <select id="findValidEmailVerifyOtp">
     SELECT otp_id AS "id", email, code, type, expires_at AS "expiresAt", is_used AS "isUsed", created_at AS "createdAt"

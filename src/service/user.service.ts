@@ -1,9 +1,10 @@
 import { AppError } from "../exceptions/app-error";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
-import { isAdminRole } from "../common/constants/auth.constants";
+import { isAdminRole, USER_ROLE } from "../common/constants/auth.constants";
 import { toAdminSessionDto, toAdminUserDto } from "../mapper/user-admin.mapper";
 import { userRepository } from "../repository/user.repository";
+import { weeklyDigestWhenLabel } from "./weekly-digest.window";
 import type {
   AddressInput,
   AddressUpdateInput,
@@ -13,6 +14,7 @@ import type {
   WishlistInput,
   RecentlyViewedRange,
   RecordProductViewInput,
+  UpdateUserRoleInput,
 } from "../dto/user/user.schemas";
 
 export const userService = {
@@ -24,7 +26,10 @@ export const userService = {
   async getProfile(userId: string) {
     const user = await userRepository.findProfile(userId);
     if (!user) throw new AppError(ErrorMessages.USER_NOT_FOUND, 404);
-    return { data: user, message: SuccessMessages.PROFILE_RETRIEVED };
+    return {
+      data: { ...user, newProductDigestLabel: weeklyDigestWhenLabel() },
+      message: SuccessMessages.PROFILE_RETRIEVED,
+    };
   },
 
   /**
@@ -417,5 +422,40 @@ export const userService = {
 
     await userRepository.logoutUserSessions(userId);
     return { data: null, message: SuccessMessages.USER_SESSIONS_LOGGED_OUT };
+  },
+
+  /**
+   * Đổi vai trò người dùng (admin). Hủy mọi phiên để JWT cũ không còn hiệu lực.
+   * @param actorId ID quản trị viên đang thao tác
+   * @param userId ID người dùng bị đổi vai trò
+   * @param role Vai trò mới
+   * @returns Promise<{ data: null; message: string }>
+   */
+  async updateAdminUserRole(
+    actorId: string,
+    userId: string,
+    role: UpdateUserRoleInput["role"],
+  ) {
+    if (actorId === userId) {
+      throw new AppError(ErrorMessages.USER_CANNOT_CHANGE_OWN_ROLE, 400);
+    }
+
+    const existing = await userRepository.findUserRole(userId);
+    if (!existing) throw new AppError(ErrorMessages.USER_NOT_FOUND, 404);
+
+    if (existing.role === role) {
+      return { data: null, message: SuccessMessages.USER_ROLE_UPDATED };
+    }
+
+    if (isAdminRole(existing.role) && role !== USER_ROLE.ADMIN) {
+      const counted = await userRepository.countAdmins();
+      if (Number(counted?.count ?? 0) <= 1) {
+        throw new AppError(ErrorMessages.USER_CANNOT_DEMOTE_LAST_ADMIN, 400);
+      }
+    }
+
+    await userRepository.updateUserRole(userId, role);
+    await userRepository.logoutUserSessions(userId);
+    return { data: null, message: SuccessMessages.USER_ROLE_UPDATED };
   },
 };

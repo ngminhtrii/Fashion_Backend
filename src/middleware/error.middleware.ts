@@ -73,7 +73,9 @@ export const errorMiddleware = (
   if (err instanceof multer.MulterError) {
     const message =
       err.code === "LIMIT_FILE_SIZE"
-        ? ErrorMessages.BRAND_LOGO_TOO_LARGE
+        ? err.field === "importFile"
+          ? ErrorMessages.PRODUCT_IMPORT_TOO_LARGE
+          : ErrorMessages.BRAND_LOGO_TOO_LARGE
         : err.code === "LIMIT_UNEXPECTED_FILE" ||
             err.code === "LIMIT_FILE_COUNT"
           ? ErrorMessages.BRAND_LOGO_UNEXPECTED_FIELD
@@ -85,7 +87,8 @@ export const errorMiddleware = (
   if (
     err.message === ErrorMessages.BRAND_LOGO_INVALID_TYPE ||
     err.message === ErrorMessages.BRAND_LOGO_UNEXPECTED_FIELD ||
-    err.message === ErrorMessages.UPLOAD_IMAGE_INVALID_TYPE
+    err.message === ErrorMessages.UPLOAD_IMAGE_INVALID_TYPE ||
+    err.message === ErrorMessages.PRODUCT_IMPORT_INVALID_FILE
   ) {
     res.status(400).json({ success: false, message: err.message, errors: [] });
     return;

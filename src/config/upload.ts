@@ -66,6 +66,18 @@ export const uploadAvatar = multer({
   fileFilter: imageFileFilter,
 });
 
+export const uploadProductImportFile = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (file.originalname.toLowerCase().endsWith(".xlsx")) {
+      cb(null, true);
+      return;
+    }
+    cb(new Error(ErrorMessages.PRODUCT_IMPORT_INVALID_FILE));
+  },
+});
+
 export const uploadProductImages = multer({
   storage: diskStorageFor(UPLOAD_FOLDERS.products),
   limits: { fileSize: PRODUCT_IMAGE_MAX_BYTES },

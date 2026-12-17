@@ -10,6 +10,9 @@ import { AuthRequest } from "../middleware/auth.middleware";
 import { asyncHandler } from "../common/utils/async-handler";
 import { productService } from "../service/product/product.service";
 import { productCompareService } from "../service/product/product-compare.service";
+import { productImportService } from "../service/product/product-import.service";
+import { AppError } from "../exceptions/app-error";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
 
 type ProductUploadFile = Express.Multer.File & {
   path: string;
@@ -121,6 +124,38 @@ export const getProductBySlug = asyncHandler(
  * @param res - Response
  * @returns void
  */
+export const downloadProductImportTemplate = asyncHandler(
+  async (_req: Request, res: Response): Promise<void> => {
+    const buffer = await productImportService.buildTemplate();
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="mau-nhap-san-pham.xlsx"',
+    );
+    res.status(200).send(buffer);
+  },
+);
+
+export const importProducts = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    if (!req.file?.buffer) {
+      throw new AppError(ErrorMessages.PRODUCT_IMPORT_FILE_REQUIRED, 400);
+    }
+    const modeValue = String(req.body?.mode ?? req.query.mode ?? "preview");
+    if (modeValue !== "preview" && modeValue !== "commit") {
+      throw new AppError(ErrorMessages.PRODUCT_IMPORT_MODE_INVALID, 400);
+    }
+    const result = await productImportService.importFromBuffer(
+      req.file.buffer,
+      modeValue,
+    );
+    respondSuccess(res, result);
+  },
+);
+
 export const createProduct = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const files = req.files as ProductUploadFile[] | undefined;

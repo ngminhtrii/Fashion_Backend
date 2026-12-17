@@ -33,6 +33,7 @@ export const SuccessMessages = {
   LOGIN: "Đăng nhập thành công",
   PROFILE_RETRIEVED: "Lấy thông tin hồ sơ thành công",
   PROFILE_UPDATED: "Cập nhật hồ sơ thành công",
+  WEEKLY_DIGEST_PROCESSED: "Đã xử lý bản tin sản phẩm mới trong tuần",
   ACCOUNT_DEACTIVATED: "Vô hiệu hóa tài khoản thành công",
   LOGOUT: "Đăng xuất thành công",
   TOKEN_REFRESHED: "Làm mới token thành công",
@@ -105,6 +106,8 @@ export const SuccessMessages = {
 
   PRODUCT_RETRIEVED_SUCCESSFULLY: "Lấy thông tin sản phẩm thành công",
   PRODUCT_CREATED: "Tạo sản phẩm thành công",
+  PRODUCT_IMPORT_PREVIEW: "File hợp lệ, chưa ghi sản phẩm",
+  PRODUCT_IMPORT_COMMITTED: "Nhập sản phẩm từ file thành công",
   PRODUCT_UPDATED: "Cập nhật sản phẩm thành công",
   PRODUCT_DELETED: "Xóa sản phẩm thành công",
   PRODUCT_RESTORED: "Khôi phục sản phẩm thành công",
@@ -154,6 +157,7 @@ export const SuccessMessages = {
   USER_BLOCKED: "Khóa tài khoản thành công",
   USER_UNBLOCKED: "Mở khóa tài khoản thành công",
   USER_SESSIONS_LOGGED_OUT: "Đã đăng xuất tất cả phiên của người dùng",
+  USER_ROLE_UPDATED: "Cập nhật vai trò thành công",
 
   VARIANT_RETRIEVED: "Lấy thông tin biến thể thành công",
   VARIANTS_BY_PRODUCT_RETRIEVED:

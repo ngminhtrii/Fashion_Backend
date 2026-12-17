@@ -21,12 +21,14 @@ import aiRoutes from "./ai.routes";
 import blogRoutes from "./blog.routes";
 import productSetRoutes from "./product-set.routes";
 import productQuestionAdminRoutes from "./product-question.routes";
+import weeklyDigestRoutes from "./weekly-digest.routes";
 import { authenticate } from "../middleware/auth.middleware";
 import { requireAdmin } from "../middleware/role.middleware";
 
 const router = Router();
 
 router.use("/auth", authRoutes);
+router.use("/jobs", weeklyDigestRoutes);
 router.use("/users", userRoutes);
 router.use("/images", imageRoutes);
 router.use("/brands", brandRoutes);

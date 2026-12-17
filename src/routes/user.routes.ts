@@ -6,6 +6,7 @@ import {
   getRecentlyViewed, recordProductView, removeRecentlyViewed,
   getMyReviews, createReview, updateReview, deleteReview, toggleLikeReview, getReviewableProducts,
   getAdminUsers, getAdminUserById, getAdminSessions, blockAdminUser, logoutAdminUser,
+  updateAdminUserRole,
 } from '../controller/user.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
@@ -41,6 +42,7 @@ router.get('/admin/users', requireAdmin, getAdminUsers);
 router.get('/admin/users/:id', requireAdmin, getAdminUserById);
 router.get('/admin/sessions', requireAdmin, getAdminSessions);
 router.patch('/admin/users/:id/block', requireAdmin, blockAdminUser);
+router.patch('/admin/users/:id/role', requireAdmin, updateAdminUserRole);
 router.delete('/admin/users/:id/sessions', requireAdmin, logoutAdminUser);
 
 export default router;

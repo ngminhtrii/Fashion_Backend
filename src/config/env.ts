@@ -25,4 +25,10 @@ export const env = {
   geminiModelFallback:
     process.env.GEMINI_MODEL_FALLBACK?.trim() || 'gemini-2.0-flash-lite',
   aiEnabled: process.env.AI_ENABLED !== 'false',
+  /** Tài khoản quản trị tạo lúc khởi động. Để trống email hoặc mật khẩu thì bỏ qua. */
+  adminName: process.env.ADMIN_NAME?.trim() || 'Quản trị viên',
+  adminEmail: process.env.ADMIN_EMAIL?.trim() || '',
+  adminPassword: process.env.ADMIN_PASSWORD ?? '',
+  /** Khóa để scheduler (hoặc cron ngoài) gọi API gửi bản tin hàng tuần. */
+  cronSecret: process.env.CRON_SECRET?.trim() || '',
 } as const;
