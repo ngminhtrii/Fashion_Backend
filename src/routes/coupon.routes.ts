@@ -6,6 +6,7 @@ import {
   createCoupon,
   updateCoupon,
   deleteCoupon,
+  restoreCoupon,
   collectCoupon,
   getMyCoupons,
   validateCoupon,
@@ -37,5 +38,6 @@ router.put(
   updateCoupon,
 );
 router.delete("/:id", authenticate, requireAdmin, deleteCoupon);
+router.post("/:id/restore", authenticate, requireAdmin, restoreCoupon);
 
 export default router;

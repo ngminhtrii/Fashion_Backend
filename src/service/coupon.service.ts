@@ -217,6 +217,22 @@ export const couponService = {
   },
 
   /**
+   * Khôi phục coupon đã lưu trữ
+   * @param id ID coupon
+   * @returns Promise<{ data: CouponEntity, message: string }>
+   */
+  async restoreCoupon(id: string) {
+    const existing = await couponRepository.findById(id);
+    if (!existing) throw new AppError(ErrorMessages.COUPON_NOT_FOUND, 404);
+    if (existing.status !== "archived") {
+      throw new AppError(ErrorMessages.COUPON_NOT_ARCHIVED, 400);
+    }
+
+    const coupon = await couponRepository.update(id, { status: "active" });
+    return { data: coupon, message: SuccessMessages.COUPON_RESTORED };
+  },
+
+  /**
    * Thu thập coupon
    * @param userId ID người dùng
    * @param code Mã coupon

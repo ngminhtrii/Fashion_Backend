@@ -145,6 +145,20 @@ export const deleteCoupon = asyncHandler(
 );
 
 /**
+ * Khôi phục coupon đã lưu trữ
+ * @param req - Request
+ * @param res - Response
+ * @returns void
+ */
+export const restoreCoupon = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "coupon id");
+    const result = await couponService.restoreCoupon(id);
+    respondSuccess(res, result);
+  },
+);
+
+/**
  * Thu thập coupon
  * @param req - Request
  * @param res - Response

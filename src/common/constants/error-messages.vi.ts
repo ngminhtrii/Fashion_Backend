@@ -88,6 +88,7 @@ export const ErrorMessages = {
   ORDER_DELIVERY_PROOF_REQUIRED: "Vui lòng chụp ảnh xác nhận giao hàng thành công",
 
   COUPON_NOT_FOUND: "Không tìm thấy mã giảm giá",
+  COUPON_NOT_ARCHIVED: "Mã giảm giá chưa được lưu trữ",
   COUPON_CODE_EXISTS: "Mã giảm giá đã tồn tại",
   COUPON_UNAVAILABLE: "Mã giảm giá không tồn tại hoặc không khả dụng",
   COUPON_ALREADY_COLLECTED: "Bạn đã lưu mã giảm giá này rồi",

@@ -72,6 +72,7 @@ export const SuccessMessages = {
   COUPON_CREATED: "Tạo mã giảm giá thành công",
   COUPON_UPDATED: "Cập nhật mã giảm giá thành công",
   COUPON_ARCHIVED: "Đã lưu trữ mã giảm giá",
+  COUPON_RESTORED: "Khôi phục mã giảm giá thành công",
   COUPON_COLLECTED: "Lưu mã giảm giá thành công",
   COUPON_VALID: "Mã giảm giá hợp lệ",
 
