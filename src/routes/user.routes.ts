@@ -10,6 +10,7 @@ import {
 } from '../controller/user.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
+import { uploadReviewImages } from '../config/upload';
 
 const router = Router();
 
@@ -33,8 +34,8 @@ router.delete('/recently-viewed/:productId', removeRecentlyViewed);
 
 router.get('/reviews/my-reviews', getMyReviews);
 router.get('/reviews/reviewable-products', getReviewableProducts);
-router.post('/reviews', createReview);
-router.put('/reviews/:id', updateReview);
+router.post('/reviews', uploadReviewImages.array('images', 5), createReview);
+router.put('/reviews/:id', uploadReviewImages.array('images', 5), updateReview);
 router.delete('/reviews/:id', deleteReview);
 router.post('/reviews/:id/like', toggleLikeReview);
 

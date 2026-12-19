@@ -2,6 +2,7 @@ import { AppError } from "../exceptions/app-error";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
 import { reviewRepository } from "../repository/review.repository";
+import { attachReviewImages } from "../repository/review-image.repository";
 
 const buildAdminListWhere = (isActive?: string): { deletedAt: null; isActive?: boolean } => {
   const where: { deletedAt: null; isActive?: boolean } = { deletedAt: null };
@@ -29,7 +30,7 @@ export const reviewService = {
       pagination.limit,
     );
     return {
-      data: reviews,
+      data: await attachReviewImages(reviews),
       total,
       message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
       statusCode: 200,
@@ -47,8 +48,9 @@ export const reviewService = {
       throw new AppError(ErrorMessages.REVIEW_NOT_FOUND, 404);
     }
 
+    const [reviewWithImages] = await attachReviewImages([review]);
     return {
-      data: review,
+      data: reviewWithImages,
       message: SuccessMessages.REVIEW_RETRIEVED_SUCCESSFULLY,
       statusCode: 200,
     };

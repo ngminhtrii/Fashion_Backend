@@ -38,9 +38,30 @@ export const createReviewSchema = z.object({
   content: z.string().min(10).max(2000),
 });
 
+const removeImageIdsSchema = z
+  .union([z.array(z.string().min(1)), z.string()])
+  .optional()
+  .transform((value) => {
+    if (value == null || value === "") return [];
+    if (Array.isArray(value)) return value;
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => String(item)).filter(Boolean);
+      }
+    } catch {
+      return value
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+    }
+    return [];
+  });
+
 export const updateReviewSchema = z.object({
   rating: z.coerce.number().int().min(1).max(5).optional(),
   content: z.string().min(10).max(2000).optional(),
+  removeImageIds: removeImageIdsSchema,
 });
 
 export const blockUserSchema = z.object({

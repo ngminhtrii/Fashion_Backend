@@ -214,7 +214,8 @@ export const getMyReviews = asyncHandler(
 export const createReview = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const body = createReviewSchema.parse(req.body);
-    const result = await userService.createReview(req.user!.id, body);
+    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    const result = await userService.createReview(req.user!.id, body, files);
     respondSuccess(res, result);
   },
 );
@@ -229,7 +230,8 @@ export const updateReview = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "review id");
     const body = updateReviewSchema.parse(req.body);
-    const result = await userService.updateReview(req.user!.id, id, body);
+    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    const result = await userService.updateReview(req.user!.id, id, body, files);
     respondSuccess(res, result);
   },
 );

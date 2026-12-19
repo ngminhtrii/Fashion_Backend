@@ -1,5 +1,6 @@
 import { pool } from "../config/database";
 import { selectOne, selectList, execute } from "../config/sql-mapper";
+import { attachReviewImages } from "./review-image.repository";
 import type {
   ProductEntity,
   ProductImageEntity,
@@ -406,8 +407,11 @@ export const productRepository = {
       selectList<ProductReviewRow>("ProductMapper", "findReviews", param),
       selectOne<{ count: string }>("ProductMapper", "countReviews", param),
     ]);
-    return [rows.map(mapPublicReview), parseInt(countRow?.count ?? "0", 10)] as [
-      ReturnType<typeof mapPublicReview>[],
+    return [
+      await attachReviewImages(rows.map(mapPublicReview)),
+      parseInt(countRow?.count ?? "0", 10),
+    ] as [
+      Array<ReturnType<typeof mapPublicReview> & { images: { id: string; url: string; publicId: string }[] }>,
       number,
     ];
   },

@@ -111,6 +111,8 @@ export const ErrorMessages = {
   REVIEW_ORDER_ITEM_INVALID:
     "Không tìm thấy mục đơn hoặc chưa đủ điều kiện đánh giá",
   REVIEW_ALREADY_EXISTS: "Bạn đã đánh giá mục này rồi",
+  REVIEW_IMAGE_LIMIT: "Mỗi đánh giá chỉ được gửi tối đa 5 ảnh",
+  REVIEW_IMAGE_NOT_FOUND: "Không tìm thấy ảnh đánh giá",
   NO_AVATAR: "Chưa có ảnh đại diện để xóa",
 
   EMAIL_REGISTERED: "Email đã được đăng ký",

@@ -4,6 +4,17 @@ import { SuccessMessages } from "../common/constants/success-messages.vi";
 import { isAdminRole, USER_ROLE } from "../common/constants/auth.constants";
 import { toAdminSessionDto, toAdminUserDto } from "../mapper/user-admin.mapper";
 import { userRepository } from "../repository/user.repository";
+import {
+  attachReviewImages,
+  reviewImageRepository,
+} from "../repository/review-image.repository";
+import {
+  deleteLocalUploadFile,
+  deleteUploadedFile,
+  finalizeLocalUploads,
+  REVIEW_IMAGE_MAX_COUNT,
+  UPLOAD_FOLDERS,
+} from "../common/utils/file-storage";
 import { weeklyDigestWhenLabel } from "./weekly-digest.window";
 import type {
   AddressInput,
@@ -227,7 +238,11 @@ export const userService = {
       skip,
       limit,
     );
-    return { data: reviews, total, message: SuccessMessages.LIST_RETRIEVED };
+    return {
+      data: await attachReviewImages(reviews),
+      total,
+      message: SuccessMessages.LIST_RETRIEVED,
+    };
   },
 
   /**
@@ -236,7 +251,11 @@ export const userService = {
    * @param input Input
    * @returns Promise<{ data: Review; message: string; statusCode: number }>
    */
-  async createReview(userId: string, input: CreateReviewInput) {
+  async createReview(
+    userId: string,
+    input: CreateReviewInput,
+    files: Express.Multer.File[] = [],
+  ) {
     const orderItem = await userRepository.findCompletedOrderItem(
       input.orderItemId,
       userId,
@@ -251,25 +270,56 @@ export const userService = {
     );
     if (existing) throw new AppError(ErrorMessages.REVIEW_ALREADY_EXISTS, 409);
 
-    const review = await userRepository.runTransaction((tx) =>
-      userRepository.createReviewWithProductStats(
-        tx,
-        {
-          userId,
-          productId,
-          orderItemId: input.orderItemId,
-          rating: input.rating,
-          content: input.content,
-        },
-        productId,
-      ),
-    );
+    if (files.length > REVIEW_IMAGE_MAX_COUNT) {
+      throw new AppError(ErrorMessages.REVIEW_IMAGE_LIMIT, 400);
+    }
 
-    return {
-      data: review,
-      message: SuccessMessages.USER_REVIEW_CREATED,
-      statusCode: 201,
-    };
+    const uploadedFiles =
+      files.length > 0
+        ? await finalizeLocalUploads(
+            files,
+            UPLOAD_FOLDERS.reviews,
+            (index) => `review-${userId.slice(0, 8)}-${Date.now()}-${index + 1}`,
+          )
+        : [];
+
+    try {
+      const review = await userRepository.runTransaction(async (tx) => {
+        const created = await userRepository.createReviewWithProductStats(
+          tx,
+          {
+            userId,
+            productId,
+            orderItemId: input.orderItemId,
+            rating: input.rating,
+            content: input.content,
+          },
+          productId,
+        );
+        if (uploadedFiles.length > 0) {
+          await reviewImageRepository.insertMany(
+            tx,
+            created.id,
+            uploadedFiles.map((file, index) => ({
+              url: file.path,
+              publicId: file.filename,
+              sortOrder: index,
+            })),
+          );
+        }
+        return created;
+      });
+
+      const [reviewWithImages] = await attachReviewImages([review]);
+      return {
+        data: reviewWithImages,
+        message: SuccessMessages.USER_REVIEW_CREATED,
+        statusCode: 201,
+      };
+    } catch (error) {
+      await Promise.all(uploadedFiles.map((file) => deleteUploadedFile(file)));
+      throw error;
+    }
   },
 
   /**
@@ -283,21 +333,80 @@ export const userService = {
     userId: string,
     reviewId: string,
     input: UpdateReviewInput,
+    files: Express.Multer.File[] = [],
   ) {
     const review = await userRepository.findUserReview(reviewId, userId);
     if (!review) throw new AppError(ErrorMessages.REVIEW_NOT_FOUND, 404);
 
-    const updated = await userRepository.runTransaction((tx) =>
-      userRepository.updateReviewWithProductStats(
-        tx,
-        reviewId,
-        input,
-        review.productId,
-        input.rating !== undefined,
-      ),
-    );
+    const existingImages = await reviewImageRepository.listByReviewId(reviewId);
+    const removeImageIds = input.removeImageIds ?? [];
+    const remainingCount =
+      existingImages.filter((image) => !removeImageIds.includes(image.id))
+        .length + files.length;
+    if (remainingCount > REVIEW_IMAGE_MAX_COUNT) {
+      throw new AppError(ErrorMessages.REVIEW_IMAGE_LIMIT, 400);
+    }
 
-    return { data: updated, message: SuccessMessages.USER_REVIEW_UPDATED };
+    const uploadedFiles =
+      files.length > 0
+        ? await finalizeLocalUploads(
+            files,
+            UPLOAD_FOLDERS.reviews,
+            (index) =>
+              `review-${userId.slice(0, 8)}-${Date.now()}-${index + 1}`,
+          )
+        : [];
+
+    try {
+      const { updated, removedImages } = await userRepository.runTransaction(
+        async (tx) => {
+          const nextReview = await userRepository.updateReviewWithProductStats(
+            tx,
+            reviewId,
+            {
+              rating: input.rating,
+              content: input.content,
+            },
+            review.productId,
+            input.rating !== undefined,
+          );
+          const deleted = await reviewImageRepository.deleteByIds(
+            tx,
+            reviewId,
+            removeImageIds,
+          );
+          if (uploadedFiles.length > 0) {
+            const startOrder =
+              existingImages.filter(
+                (image) => !removeImageIds.includes(image.id),
+              ).length;
+            await reviewImageRepository.insertMany(
+              tx,
+              reviewId,
+              uploadedFiles.map((file, index) => ({
+                url: file.path,
+                publicId: file.filename,
+                sortOrder: startOrder + index,
+              })),
+            );
+          }
+          return { updated: nextReview, removedImages: deleted };
+        },
+      );
+
+      await Promise.all(
+        removedImages.map((image) => deleteLocalUploadFile(image.publicId)),
+      );
+
+      const [reviewWithImages] = await attachReviewImages([updated]);
+      return {
+        data: reviewWithImages,
+        message: SuccessMessages.USER_REVIEW_UPDATED,
+      };
+    } catch (error) {
+      await Promise.all(uploadedFiles.map((file) => deleteUploadedFile(file)));
+      throw error;
+    }
   },
 
   /**

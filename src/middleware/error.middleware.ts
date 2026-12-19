@@ -75,11 +75,15 @@ export const errorMiddleware = (
       err.code === "LIMIT_FILE_SIZE"
         ? err.field === "importFile"
           ? ErrorMessages.PRODUCT_IMPORT_TOO_LARGE
-          : ErrorMessages.BRAND_LOGO_TOO_LARGE
-        : err.code === "LIMIT_UNEXPECTED_FILE" ||
-            err.code === "LIMIT_FILE_COUNT"
-          ? ErrorMessages.BRAND_LOGO_UNEXPECTED_FIELD
-          : err.message;
+          : err.field === "images"
+            ? ErrorMessages.UPLOAD_IMAGE_TOO_LARGE
+            : ErrorMessages.BRAND_LOGO_TOO_LARGE
+        : err.code === "LIMIT_FILE_COUNT" && err.field === "images"
+          ? ErrorMessages.REVIEW_IMAGE_LIMIT
+          : err.code === "LIMIT_UNEXPECTED_FILE" ||
+              err.code === "LIMIT_FILE_COUNT"
+            ? ErrorMessages.BRAND_LOGO_UNEXPECTED_FIELD
+            : err.message;
     res.status(400).json({ success: false, message, errors: [] });
     return;
   }
