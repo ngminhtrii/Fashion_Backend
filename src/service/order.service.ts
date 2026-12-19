@@ -4,7 +4,7 @@ import type { OrderStatus, PaymentStatus, PaymentMethod } from "../common/consta
 import { orderRepository } from "../repository/order.repository";
 import { userRepository } from "../repository/user.repository";
 import { generateOrderCode } from "../common/utils/order-code";
-import { DEFAULT_SHIPPING_FEE } from "../common/constants/order.constants";
+import { calcShippingFee } from "../common/constants/order.constants";
 import {
   ADMIN_ASSIGNABLE_STATUSES,
   ORDER_STATUS,
@@ -250,7 +250,7 @@ async function loadCheckoutContext(
     (acc, item) => acc + Number(item.price) * item.quantity,
     0,
   );
-  const shippingFee = DEFAULT_SHIPPING_FEE;
+  const shippingFee = calcShippingFee(subTotal);
   let discount = 0;
   let couponData: CouponData = null;
 
@@ -585,6 +585,7 @@ async function executeMarkDelivered(
   actorId: string,
   role: string,
   note?: string,
+  deliveryProofUrl?: string,
 ) {
   const order = await orderRepository.findOrderById(orderId);
   if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
@@ -604,6 +605,7 @@ async function executeMarkDelivered(
     note: note ?? ORDER_STATUS_LABEL.delivered,
     extra: {
       deliveredAt: new Date(),
+      ...(deliveryProofUrl ? { deliveryProofUrl } : {}),
       ...(paymentStatusChanged
         ? {
             paymentStatus: nextPay,
@@ -889,8 +891,12 @@ export const orderService = {
     actorId: string,
     role: string,
     note?: string,
+    deliveryProofUrl?: string,
   ) {
-    await executeMarkDelivered(orderId, actorId, role, note);
+    if (isShipperRole(role) && !deliveryProofUrl) {
+      throw new AppError(ErrorMessages.ORDER_DELIVERY_PROOF_REQUIRED, 400);
+    }
+    await executeMarkDelivered(orderId, actorId, role, note, deliveryProofUrl);
     return { data: null, message: SuccessMessages.ORDER_DELIVERED };
   },
 
@@ -899,7 +905,11 @@ export const orderService = {
     actorId: string,
     role: string,
     note?: string,
+    pickupProofUrl?: string,
   ) {
+    if (!pickupProofUrl) {
+      throw new AppError(ErrorMessages.ORDER_PICKUP_PROOF_REQUIRED, 400);
+    }
     const order = await orderRepository.findOrderById(orderId);
     if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
     assertOrderAssignedToShipper(order, actorId, role);
@@ -909,7 +919,7 @@ export const orderService = {
       to: ORDER_STATUS.PICKED_UP,
       actorId,
       note: note ?? ORDER_STATUS_LABEL.picked_up,
-      extra: { pickedUpAt: new Date() },
+      extra: { pickedUpAt: new Date(), pickupProofUrl },
     });
     return { data: null, message: SuccessMessages.ORDER_PICKED_UP };
   },

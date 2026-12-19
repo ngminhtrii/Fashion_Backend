@@ -12,6 +12,7 @@ import type {
   VariantSizeEntity,
 } from "../types/entities";
 import type { OrderStatus } from "../common/constants/domain-values";
+import { calcShippingFee } from "../common/constants/order.constants";
 
 const NS = "OrderMapper";
 
@@ -334,7 +335,10 @@ export const orderRepository = {
       [
         data.code, data.userId, data.shippingName, data.shippingPhone,
         data.shippingProvince, data.shippingDistrict, data.shippingWard, data.shippingDetail,
-        data.note ?? null, data.subTotal, data.shippingFee ?? 30000, data.discount ?? 0,
+        data.note ?? null,
+        data.subTotal,
+        data.shippingFee ?? calcShippingFee(Number(data.subTotal ?? 0)),
+        data.discount ?? 0,
         data.totalAfterDiscountAndShipping, data.status ?? 'pending',
         data.shippingStatus ?? 'pending', data.couponId ?? null, data.couponCode ?? null,
         data.couponType ?? null, data.couponValue ?? null, data.couponMaxDiscount ?? null,
@@ -468,6 +472,7 @@ export const orderRepository = {
       cancelledAt: "cancelled_at", cancelReason: "cancel_reason",
       hasCancelRequest: "has_cancel_request", inventoryDeducted: "inventory_deducted",
       shipperId: "shipper_id", assignedAt: "assigned_at", pickedUpAt: "picked_up_at",
+      pickupProofUrl: "pickup_proof_url", deliveryProofUrl: "delivery_proof_url",
       deliveryFailedAt: "delivery_failed_at", deliveryFailReason: "delivery_fail_reason",
     };
     for (const [key, val] of Object.entries(data)) {

@@ -11,7 +11,9 @@
     o.discount, o.total_after_discount_and_shipping AS "totalAfterDiscountAndShipping",
     o.status, o.shipping_status AS "shippingStatus",
     o.shipper_id AS "shipperId", o.assigned_at AS "assignedAt",
-    o.picked_up_at AS "pickedUpAt", o.delivery_failed_at AS "deliveryFailedAt",
+    o.picked_up_at AS "pickedUpAt", o.pickup_proof_url AS "pickupProofUrl",
+    o.delivery_proof_url AS "deliveryProofUrl",
+    o.delivery_failed_at AS "deliveryFailedAt",
     o.delivery_fail_reason AS "deliveryFailReason",
     o.inventory_deducted AS "inventoryDeducted",
     o.coupon_id AS "couponId", o.coupon_code AS "couponCode",
@@ -124,6 +126,8 @@
       <if test="shipperId != null">, shipper_id = #{shipperId}</if>
       <if test="assignedAt != null">, assigned_at = #{assignedAt}</if>
       <if test="pickedUpAt != null">, picked_up_at = #{pickedUpAt}</if>
+      <if test="pickupProofUrl != null">, pickup_proof_url = #{pickupProofUrl}</if>
+      <if test="deliveryProofUrl != null">, delivery_proof_url = #{deliveryProofUrl}</if>
       <if test="deliveryFailedAt != null">, delivery_failed_at = #{deliveryFailedAt}</if>
       <if test="deliveryFailReason != null">, delivery_fail_reason = #{deliveryFailReason}</if>
     WHERE order_id = #{id}

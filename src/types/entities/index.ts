@@ -233,6 +233,8 @@ export interface OrderEntity {
   shipperId: string | null;
   assignedAt: Date | null;
   pickedUpAt: Date | null;
+  pickupProofUrl: string | null;
+  deliveryProofUrl: string | null;
   deliveryFailedAt: Date | null;
   deliveryFailReason: string | null;
   inventoryDeducted: boolean;

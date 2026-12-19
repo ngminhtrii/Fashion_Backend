@@ -21,6 +21,7 @@ export type ProductFilters = {
   brandId?: string;
   searchTerm?: string;
   sortBy?: string;
+  requireSellableVariant?: boolean;
 };
 
 export const productListCriteria = {
@@ -41,7 +42,10 @@ export const productListCriteria = {
   toWhere(query: NormalizedProductListQuery): ProductFilters {
     const where: ProductFilters = {};
 
-    if (!query.includeInactiveFlag) where.isActive = true;
+    if (!query.includeInactiveFlag) {
+      where.isActive = true;
+      where.requireSellableVariant = true;
+    }
     if (query.categorySlug) {
       where.categorySlug = query.categorySlug;
     } else if (query.categoryId) {
@@ -49,12 +53,14 @@ export const productListCriteria = {
     }
     if (query.brandId) where.brandId = query.brandId;
     if (query.searchTerm) where.searchTerm = query.searchTerm;
+    where.sortBy = this.toOrderBy(query.sortVal);
 
     return where;
   },
 
   toOrderBy(sortVal?: string): string {
     if (sortVal === PRODUCT_SORT.RATING) return "rating";
+    if (sortVal === PRODUCT_SORT.BEST_SELLING) return "best_selling";
     return "newest";
   },
 };

@@ -18,7 +18,9 @@ const getProductsQuerySchema = z.object({
   minPrice: z.string().optional(),
   maxPrice: z.string().optional(),
   stockStatus: z.enum(["in_stock", "low_stock", "out_of_stock"]).optional(),
-  sort: z.enum(["price_asc", "price_desc", "newest", "rating"]).optional(),
+  sort: z
+    .enum(["price_asc", "price_desc", "newest", "rating", "best_selling"])
+    .optional(),
   includeInactive: z.enum(["true", "false"]).optional(),
 });
 

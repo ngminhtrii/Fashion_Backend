@@ -101,3 +101,9 @@ export const uploadProductSetImages = multer({
   limits: { fileSize: PRODUCT_SET_IMAGE_MAX_BYTES },
   fileFilter: imageFileFilter,
 });
+
+export const uploadDeliveryProof = multer({
+  storage: diskStorageFor(UPLOAD_FOLDERS.deliveryProofs),
+  limits: { fileSize: PRODUCT_IMAGE_MAX_BYTES, files: 1 },
+  fileFilter: imageFileFilter,
+});

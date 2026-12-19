@@ -281,16 +281,22 @@ export const authService = {
    * @returns Promise<{ data: null; message: string }>
    */
   async forgotPassword(payload: ForgotPasswordInput) {
-    const { email } = payload;
+    const email = payload.email.trim();
     const exists = await authRepository.findUserByEmail(email);
-    if (exists) {
-      const otp = generateOtp();
-      await authRepository.createOtp({
-        email,
-        code: otp,
-        type: "password_reset",
-      });
+    if (!exists) {
+      throw new AppError(ErrorMessages.EMAIL_NOT_FOUND, 404);
+    }
+
+    const otp = generateOtp();
+    await authRepository.createOtp({
+      email,
+      code: otp,
+      type: "password_reset",
+    });
+    try {
       await sendOtpEmail(email, otp, "reset");
+    } catch {
+      throw new AppError(ErrorMessages.FORGOT_PASSWORD_EMAIL_FAILED, 500);
     }
     return {
       message: SuccessMessages.FORGOT_PASSWORD,
@@ -304,7 +310,8 @@ export const authService = {
    * @returns Promise<{ data: null; message: string }>
    */
   async resetPassword(payload: ResetPasswordInput) {
-    const { email, otp, password } = payload;
+    const email = payload.email.trim();
+    const { otp, password } = payload;
     const otpRecord = assertUsableOtp(
       await authRepository.findLatestOtp(email, "password_reset"),
       otp,

@@ -75,7 +75,12 @@ export const blogContentAiService = {
     const userPrompt = blogPromptBuilder.buildUserPrompt(input, catalog);
 
     try {
-      const raw = await geminiService.generateJson<unknown>(system, userPrompt);
+      const raw = await geminiService.generateJson<unknown>(system, userPrompt, {
+        maxOutputTokens: 8192,
+        temperature: 0.6,
+        responseMimeType: "application/json",
+        thinkingBudget: 0,
+      });
       const parsed = blogAiOutputSchema.parse(raw);
 
       const allowedIds = new Set(products.map((p) => p.id));

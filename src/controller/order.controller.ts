@@ -1,5 +1,12 @@
 import { Response } from "express";
+import { AppError } from "../exceptions/app-error";
+import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { asyncHandler } from "../common/utils/async-handler";
+import {
+  UPLOAD_FOLDERS,
+  deleteUploadedFile,
+  finalizeLocalUpload,
+} from "../common/utils/file-storage";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { orderService } from "../service/order.service";
 import {
@@ -181,14 +188,28 @@ export const patchShippingStatus = asyncHandler(
 export const markDelivered = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "order id");
-    const { note } = confirmOrderBodySchema.parse(req.body);
-    const result = await orderService.markDelivered(
-      id,
-      req.user!.id,
-      req.user!.role,
-      note,
-    );
-    respondSuccess(res, result);
+    const { note } = confirmOrderBodySchema.parse(req.body ?? {});
+    const file = req.file;
+    const isShipper = req.user!.role === "shipper";
+    if (isShipper && (!file || file.size === 0)) {
+      throw new AppError(ErrorMessages.ORDER_DELIVERY_PROOF_REQUIRED, 400);
+    }
+    try {
+      const proofUrl = file
+        ? (await finalizeLocalUpload(file, UPLOAD_FOLDERS.deliveryProofs, `delivery-${id}`)).url
+        : undefined;
+      const result = await orderService.markDelivered(
+        id,
+        req.user!.id,
+        req.user!.role,
+        note,
+        proofUrl,
+      );
+      respondSuccess(res, result);
+    } catch (error) {
+      await deleteUploadedFile(file, UPLOAD_FOLDERS.deliveryProofs);
+      throw error;
+    }
   },
 );
 
@@ -315,13 +336,28 @@ export const shipperAcceptOrder = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "order id");
     const { note } = confirmOrderBodySchema.parse(req.body ?? {});
-    const result = await orderService.shipperAcceptOrder(
-      id,
-      req.user!.id,
-      req.user!.role,
-      note,
-    );
-    respondSuccess(res, result);
+    const file = req.file;
+    if (!file || file.size === 0) {
+      throw new AppError(ErrorMessages.ORDER_PICKUP_PROOF_REQUIRED, 400);
+    }
+    try {
+      const uploaded = await finalizeLocalUpload(
+        file,
+        UPLOAD_FOLDERS.deliveryProofs,
+        `pickup-${id}`,
+      );
+      const result = await orderService.shipperAcceptOrder(
+        id,
+        req.user!.id,
+        req.user!.role,
+        note,
+        uploaded.url,
+      );
+      respondSuccess(res, result);
+    } catch (error) {
+      await deleteUploadedFile(file, UPLOAD_FOLDERS.deliveryProofs);
+      throw error;
+    }
   },
 );
 

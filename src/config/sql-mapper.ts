@@ -57,10 +57,41 @@ const normalizeMapperParams = (
 ): Record<string, unknown> => {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(param)) {
+    // mybatis-mapper rewrites `!=` to `!==`, so an explicit undefined makes
+    // `<if test="field != null">` true and then leaves `#{field}` unsubstituted.
+    if (value === undefined) continue;
+    // Dates are objects; mybatis JSON.stringifies them and wraps extra quotes
+    // that PostgreSQL rejects for timestamp columns.
+    if (value instanceof Date) {
+      out[key] = value.toISOString();
+      continue;
+    }
     out[key] = Array.isArray(value) ? toPgTextArrayLiteral(value) : value;
   }
   return out;
 };
+
+/**
+ * mybatis-mapper escapes values with MySQL rules (\%, \\, \n, \').
+ * PostgreSQL stores those backslashes literally, so each save adds another one.
+ * Restore standard SQL string literals before the query runs.
+ */
+const restorePostgresStringLiterals = (sql: string): string =>
+  sql.replace(/'(?:[^']|'')*'/g, (literal) => {
+    const body = literal.slice(1, -1);
+    const restored = body
+      .replace(/\\\\\\"/g, '"')
+      .replace(/\\''/g, "''")
+      .replace(/\\\\/g, "\u0001")
+      .replace(/\\n/g, "\n")
+      .replace(/\\r/g, "\r")
+      .replace(/\\t/g, "\t")
+      .replace(/\\0/g, "\0")
+      .replace(/\\%/g, "%")
+      .replace(/\\"/g, '"')
+      .replace(/\u0001/g, "\\");
+    return `'${restored}'`;
+  });
 
 export const getSql = (
   namespace: string,
@@ -69,11 +100,12 @@ export const getSql = (
 ): string => {
   initSqlMapper();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return mybatisMapper.getStatement(
+  const sql = mybatisMapper.getStatement(
     namespace,
     statementId,
     normalizeMapperParams(param) as any,
   );
+  return restorePostgresStringLiterals(sql);
 };
 
 type DbClient = Pool | PoolClient;

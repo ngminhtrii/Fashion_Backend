@@ -14,7 +14,7 @@ export type GetProductsQuery = {
   minPrice?: string;
   maxPrice?: string;
   stockStatus?: "in_stock" | "low_stock" | "out_of_stock";
-  sort?: "price_asc" | "price_desc" | "newest" | "rating";
+  sort?: "price_asc" | "price_desc" | "newest" | "rating" | "best_selling";
   includeInactive?: "true" | "false";
 };
 

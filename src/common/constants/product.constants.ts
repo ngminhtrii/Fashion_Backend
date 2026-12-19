@@ -19,11 +19,12 @@ export const STOCK_STATUS = {
 /**
  * Product sort
  * @description The sort order of a product
- * @returns { "price_asc" | "newest" | "rating" }
+ * @returns { "price_asc" | "newest" | "rating" | "best_selling" }
  */
 export const PRODUCT_SORT = {
   PRICE_ASC: "price_asc",
   PRICE_DESC: "price_desc",
   NEWEST: "newest",
   RATING: "rating",
+  BEST_SELLING: "best_selling",
 } as const;

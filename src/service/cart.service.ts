@@ -1,5 +1,5 @@
 import { AppError } from "../exceptions/app-error";
-import { DEFAULT_SHIPPING_FEE } from "../common/constants/order.constants";
+import { calcShippingFee } from "../common/constants/order.constants";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
 import type { PoolClient } from "pg";
 import type {
@@ -243,7 +243,7 @@ export const cartService = {
       (acc, item) => acc + Number(item.price) * item.quantity,
       0,
     );
-    const shippingFee = DEFAULT_SHIPPING_FEE;
+    const shippingFee = calcShippingFee(subTotal);
     let discount = 0;
     let couponInfo: {
       id: string;

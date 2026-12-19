@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
+import path from "node:path";
+import type { Attachment } from "nodemailer/lib/mailer";
 import { env } from "../config/env";
 import { sendEmail } from "../config/mail";
+import { resolveLocalUploadFile } from "../common/utils/file-storage";
 import { userRepository } from "../repository/user.repository";
 import { weeklyDigestRepository } from "../repository/weekly-digest.repository";
 import {
@@ -29,9 +32,37 @@ export type WeeklyDigestResult = {
 type ShownProduct = {
   name: string;
   slug: string;
-  imageUrl: string | null;
+  imageSrc: string | null;
   price: number | null;
 };
+
+function prepareShownProducts(
+  rows: { name: string; slug: string; imageUrl: string | null; price: string | null }[],
+): { products: ShownProduct[]; attachments: Attachment[] } {
+  const attachments: Attachment[] = [];
+  const products = rows.map((row, index) => {
+    const localPath = resolveLocalUploadFile(row.imageUrl);
+    let imageSrc = row.imageUrl;
+    if (localPath) {
+      const cid = `product-${index}`;
+      imageSrc = `cid:${cid}`;
+      attachments.push({
+        filename: path.basename(localPath),
+        path: localPath,
+        cid,
+      });
+    } else if (row.imageUrl && /\/uploads\//i.test(row.imageUrl)) {
+      imageSrc = null;
+    }
+    return {
+      name: row.name,
+      slug: row.slug,
+      imageSrc,
+      price: row.price == null ? null : Number(row.price),
+    };
+  });
+  return { products, attachments };
+}
 
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -98,8 +129,8 @@ function productCards(products: ShownProduct[]) {
   return products
     .map((product) => {
       const href = `${env.clientUrl.replace(/\/$/, "")}/product/${encodeURIComponent(product.slug)}`;
-      const image = product.imageUrl
-        ? `<img src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.name)}" width="160" style="display:block;width:160px;height:200px;object-fit:cover;border-radius:8px;background:#f3f3f3;" />`
+      const image = product.imageSrc
+        ? `<img src="${escapeHtml(product.imageSrc)}" alt="${escapeHtml(product.name)}" width="160" style="display:block;width:160px;height:200px;object-fit:cover;border-radius:8px;background:#f3f3f3;" />`
         : `<div style="width:160px;height:200px;border-radius:8px;background:#f3f3f3;"></div>`;
       const price =
         product.price == null ? "Đang cập nhật giá" : formatVnd(product.price);
@@ -225,12 +256,7 @@ export const weeklyDigestService = {
       return emptyResult(window, "no_subscribers", { productCount, skipped: true });
     }
 
-    const products: ShownProduct[] = rows.map((row) => ({
-      name: row.name,
-      slug: row.slug,
-      imageUrl: row.imageUrl,
-      price: row.price == null ? null : Number(row.price),
-    }));
+    const { products, attachments } = prepareShownProducts(rows);
 
     let sentCount = 0;
     let failedCount = 0;
@@ -248,6 +274,7 @@ export const weeklyDigestService = {
             window,
             unsubscribeUrl,
           }),
+          attachments,
         });
         sentCount += 1;
       } catch (error) {

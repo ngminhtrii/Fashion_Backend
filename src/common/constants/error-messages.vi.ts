@@ -84,6 +84,8 @@ export const ErrorMessages = {
   ORDER_NOT_ASSIGNED_TO_SHIPPER: "Đơn hàng chưa được phân công cho bạn",
   ORDER_CANNOT_ASSIGN_SHIPPER: "Không thể phân công shipper cho đơn ở trạng thái hiện tại",
   ORDER_SHIPPER_NOTE_REQUIRED: "Vui lòng nhập lý do giao thất bại",
+  ORDER_PICKUP_PROOF_REQUIRED: "Vui lòng chụp ảnh xác nhận lấy hàng",
+  ORDER_DELIVERY_PROOF_REQUIRED: "Vui lòng chụp ảnh xác nhận giao hàng thành công",
 
   COUPON_NOT_FOUND: "Không tìm thấy mã giảm giá",
   COUPON_CODE_EXISTS: "Mã giảm giá đã tồn tại",
@@ -111,6 +113,9 @@ export const ErrorMessages = {
   NO_AVATAR: "Chưa có ảnh đại diện để xóa",
 
   EMAIL_REGISTERED: "Email đã được đăng ký",
+  EMAIL_NOT_FOUND: "Email không tồn tại trong hệ thống",
+  FORGOT_PASSWORD_EMAIL_FAILED:
+    "Không gửi được email đặt lại mật khẩu. Vui lòng thử lại sau",
   OTP_INVALID: "Mã OTP không hợp lệ hoặc đã hết hạn",
   OTP_INCORRECT: "Mã OTP không chính xác",
   OTP_EXPIRED: "Mã OTP đã hết hạn",
@@ -129,6 +134,8 @@ export const ErrorMessages = {
   AI_NOT_CONFIGURED: "Dịch vụ AI chưa được cấu hình. Liên hệ quản trị viên.",
   AI_EMPTY_RESPONSE: "AI không trả về nội dung",
   AI_INVALID_JSON: "AI trả về dữ liệu JSON không hợp lệ",
+  AI_OUTPUT_TRUNCATED:
+    "AI bị cắt nội dung vì bài quá dài. Hãy chọn độ dài ngắn hơn rồi thử lại.",
   AI_UNAVAILABLE: "Dịch vụ AI tạm thời không khả dụng",
   CHAT_MESSAGE_REQUIRED: "Nội dung tin nhắn là bắt buộc",
   CHAT_SESSION_NOT_FOUND: "Không tìm thấy phiên chat",

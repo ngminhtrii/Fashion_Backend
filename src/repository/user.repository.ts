@@ -286,6 +286,12 @@ export const userRepository = {
            ON p.product_id = pv.product_id
           AND p.deleted_at IS NULL
           AND p.is_active = true
+          AND EXISTS (
+            SELECT 1 FROM variant v
+            WHERE v.product_id = p.product_id
+              AND v.deleted_at IS NULL
+              AND v.is_active = true
+          )
          LEFT JOIN LATERAL (
            SELECT url
            FROM product_image

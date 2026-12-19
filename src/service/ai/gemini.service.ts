@@ -2,7 +2,9 @@ import {
   getGeminiModel,
   getGeminiModelCandidates,
   isGeminiConfigured,
+  type GeminiCallOptions,
 } from "../../config/gemini";
+import { FinishReason } from "@google/generative-ai";
 import { AppError } from "../../exceptions/app-error";
 import { ErrorMessages } from "../../common/constants/error-messages.vi";
 import { extractJsonObject } from "../../common/utils/ai-parse.util";
@@ -69,20 +71,26 @@ export const geminiService = {
   async generateText(
     systemInstruction: string,
     userPrompt: string,
+    options?: GeminiCallOptions,
   ): Promise<string> {
     this.assertAvailable();
     const models = getGeminiModelCandidates();
 
     for (const modelName of models) {
       try {
-        const model = getGeminiModel(systemInstruction, modelName);
+        const model = getGeminiModel(systemInstruction, modelName, options);
         const result = await model.generateContent(userPrompt);
+        const finish = result.response.candidates?.[0]?.finishReason;
+        if (finish === FinishReason.MAX_TOKENS) {
+          throw new AppError(ErrorMessages.AI_OUTPUT_TRUNCATED, 502);
+        }
         const text = result.response.text();
         if (!text?.trim()) {
           throw new AppError(ErrorMessages.AI_EMPTY_RESPONSE, 502);
         }
         return text.trim();
       } catch (err) {
+        if (err instanceof AppError) throw err;
         if (isGeminiQuotaOrRateLimitError(err)) {
           continue;
         }
@@ -105,10 +113,12 @@ export const geminiService = {
   async generateJson<T>(
     systemInstruction: string,
     userPrompt: string,
+    options?: GeminiCallOptions,
   ): Promise<T> {
     const raw = await this.generateText(
       `${systemInstruction}\n\nRespond with valid JSON only. No markdown.`,
       userPrompt,
+      options,
     );
     try {
       return extractJsonObject(raw) as T;

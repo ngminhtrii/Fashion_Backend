@@ -241,17 +241,20 @@ export const aiRepository = {
   async findChatSessionById(id: string) {
     const session = await selectOne<ChatSessionEntity>("AiMapper", "findChatSessionById", { id });
     if (!session) return null;
-    const messages = await selectList<ChatMessageEntity>("AiMapper", "listMessages", { sessionId: id, limit: 30 });
+    const messages = await selectList<ChatMessageEntity>("AiMapper", "getRecentMessages", { sessionId: id, limit: 30 });
     return { ...session, messages };
   },
 
   async findChatSessionForOwner(id: string, userId?: string, guestId?: string) {
     if (!userId && !guestId) return null;
-    const session = await selectOne<ChatSessionEntity>("AiMapper", "findChatSessionForOwner", {
+    const statement = userId
+      ? "findChatSessionForOwnerByUser"
+      : "findChatSessionForOwnerByGuest";
+    const session = await selectOne<ChatSessionEntity>("AiMapper", statement, {
       id, userId: userId ?? null, guestId: guestId ?? null,
     });
     if (!session) return null;
-    const messages = await selectList<ChatMessageEntity>("AiMapper", "listMessages", { sessionId: id, limit: 30 });
+    const messages = await selectList<ChatMessageEntity>("AiMapper", "getRecentMessages", { sessionId: id, limit: 30 });
     return { ...session, messages };
   },
 
@@ -263,9 +266,9 @@ export const aiRepository = {
 
   createChatMessage(data: { sessionId: string; role: ChatMessageRole; content: string; metadata?: unknown }) {
     return pool.query<ChatMessageEntity>(
-      `INSERT INTO chat_message (session_id, role, content, metadata)
-       VALUES ($1, $2, $3, $4)
-       RETURNING chat_message_id AS "id", session_id AS "sessionId", role, content,
+      `INSERT INTO chat_message (chat_session_id, role, content, metadata)
+       VALUES ($1, $2, $3, $4::jsonb)
+       RETURNING chat_message_id AS "id", chat_session_id AS "sessionId", role, content,
                  metadata, created_at AS "createdAt"`,
       [data.sessionId, data.role, data.content, data.metadata ? JSON.stringify(data.metadata) : null],
     ).then((r) => r.rows[0]);
@@ -273,8 +276,8 @@ export const aiRepository = {
 
   getRecentMessages(sessionId: string, limit = 20) {
     return pool.query<ChatMessageEntity>(
-      `SELECT chat_message_id AS "id", session_id AS "sessionId", role, content, metadata, created_at AS "createdAt"
-       FROM chat_message WHERE session_id = $1
+      `SELECT chat_message_id AS "id", chat_session_id AS "sessionId", role, content, metadata, created_at AS "createdAt"
+       FROM chat_message WHERE chat_session_id = $1
        ORDER BY created_at DESC
        LIMIT $2`,
       [sessionId, limit],

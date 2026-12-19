@@ -11,12 +11,13 @@ export const UPLOAD_FOLDERS = {
   avatars: "avatars",
   siteBanners: "site-banners",
   productSets: "product-sets",
+  deliveryProofs: "delivery-proofs",
 } as const;
 
 export type UploadFolder = (typeof UPLOAD_FOLDERS)[keyof typeof UPLOAD_FOLDERS];
 
 const LOCAL_UPLOAD_KEY_PATTERN =
-  /^(brands|products|variants|avatars|site-banners|product-sets)\/[^/]+$/;
+  /^(brands|products|variants|avatars|site-banners|product-sets|delivery-proofs)\/[^/]+$/;
 
 export const IMAGE_ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 export const IMAGE_ALLOWED_MIME = new Set([
@@ -278,4 +279,37 @@ export const deleteLocalUploadFile = async (
   const absolute = path.resolve(root, storageKey);
   if (!absolute.startsWith(`${root}${path.sep}`)) return;
   await fsPromises.unlink(absolute).catch(() => undefined);
+};
+
+/**
+ * Đường dẫn file trên đĩa nếu URL trỏ vào thư mục upload local.
+ * Trả về null khi ảnh nằm chỗ khác hoặc file không còn trên đĩa.
+ */
+export const resolveLocalUploadFile = (
+  storedUrl: string | null | undefined,
+): string | null => {
+  if (!storedUrl) return null;
+  let pathname = storedUrl;
+  if (/^https?:\/\//i.test(storedUrl)) {
+    try {
+      pathname = new URL(storedUrl).pathname;
+    } catch {
+      return null;
+    }
+  }
+  const marker = "/uploads/";
+  const markerIndex = pathname.indexOf(marker);
+  if (markerIndex < 0) return null;
+  let key: string;
+  try {
+    key = decodeURIComponent(pathname.slice(markerIndex + marker.length));
+  } catch {
+    return null;
+  }
+  if (!LOCAL_UPLOAD_KEY_PATTERN.test(key)) return null;
+  const root = path.resolve(getUploadRoot());
+  const absolute = path.resolve(root, key);
+  if (!absolute.startsWith(`${root}${path.sep}`)) return null;
+  if (!fs.existsSync(absolute)) return null;
+  return absolute;
 };

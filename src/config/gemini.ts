@@ -1,5 +1,13 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, type GenerationConfig } from '@google/generative-ai';
 import { env } from './env';
+
+export type GeminiCallOptions = {
+  maxOutputTokens?: number;
+  temperature?: number;
+  responseMimeType?: GenerationConfig['responseMimeType'];
+  /** 0 turns off Gemini 2.5 thinking so the token budget is used for the answer. */
+  thinkingBudget?: number;
+};
 
 let client: GoogleGenerativeAI | null = null;
 
@@ -16,15 +24,29 @@ export const getGeminiClient = (): GoogleGenerativeAI => {
   return client;
 };
 
-export const getGeminiModel = (systemInstruction?: string, modelName?: string) => {
+export const getGeminiModel = (
+  systemInstruction?: string,
+  modelName?: string,
+  options?: GeminiCallOptions,
+) => {
   const genAI = getGeminiClient();
+  const model = modelName ?? env.geminiModel;
+  const generationConfig: GenerationConfig & {
+    thinkingConfig?: { thinkingBudget: number };
+  } = {
+    temperature: options?.temperature ?? 0.4,
+    maxOutputTokens: options?.maxOutputTokens ?? 1024,
+  };
+  if (options?.responseMimeType) {
+    generationConfig.responseMimeType = options.responseMimeType;
+  }
+  if (options?.thinkingBudget != null && model.includes('2.5')) {
+    generationConfig.thinkingConfig = { thinkingBudget: options.thinkingBudget };
+  }
   return genAI.getGenerativeModel({
-    model: modelName ?? env.geminiModel,
+    model,
     systemInstruction,
-    generationConfig: {
-      temperature: 0.4,
-      maxOutputTokens: 1024,
-    },
+    generationConfig,
   });
 };
 

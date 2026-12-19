@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: fashion.backend
+      changes:
+        - sqlFile:
+            path: sql/alter_order_proof_images_20261218120000.sql
+            relativeToChangelogFile: true
+            splitStatements: true

@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import type { Attachment } from 'nodemailer/lib/mailer';
 
 const transporter = nodemailer.createTransport({
   host: process.env.EMAIL_HOST,
@@ -14,6 +15,7 @@ export interface EmailOptions {
   to: string;
   subject: string;
   html: string;
+  attachments?: Attachment[];
 }
 
 export const sendEmail = async (options: EmailOptions): Promise<void> => {
@@ -22,6 +24,7 @@ export const sendEmail = async (options: EmailOptions): Promise<void> => {
     to: options.to,
     subject: options.subject,
     html: options.html,
+    attachments: options.attachments,
   });
 };
 

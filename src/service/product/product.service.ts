@@ -70,14 +70,21 @@ export const productService = {
    */
   async getProductBySlug(slug: string) {
     const product = await productRepository.findBySlug(slug);
-    if (!product) {
+    if (!product || !product.isActive) {
+      throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
+    }
+
+    const publicVariants = product.variants.filter(
+      (variant) => variant.isActive && !variant.deletedAt,
+    );
+    if (!publicVariants.length) {
       throw new AppError(ErrorMessages.PRODUCT_NOT_FOUND, 404);
     }
 
     return {
       data: productMapper.withSummary(
-        product,
-        productStockService.computeVariantSummary(product.variants),
+        { ...product, variants: publicVariants },
+        productStockService.computeVariantSummary(publicVariants),
       ),
       message: SuccessMessages.PRODUCT_RETRIEVED_SUCCESSFULLY,
       statusCode: 200,

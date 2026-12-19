@@ -94,6 +94,23 @@ function mapPublicReview(row: ProductReviewRow) {
   };
 }
 
+/** Undo backslashes already stored by older MySQL-style escapes, e.g. 100\% -> 100%. */
+function restoreStoredText(value: string): string {
+  let current = value;
+  for (let i = 0; i < 5; i += 1) {
+    const next = current
+      .replace(/\\\\/g, "\\")
+      .replace(/\\%/g, "%")
+      .replace(/\\n/g, "\n")
+      .replace(/\\r/g, "\r")
+      .replace(/\\"/g, '"')
+      .replace(/\\'/g, "'");
+    if (next === current) break;
+    current = next;
+  }
+  return current;
+}
+
 function buildProductWithRelations(
   row: ProductRow,
   images: ProductImageEntity[],
@@ -132,7 +149,7 @@ function buildProductWithRelations(
     productCode: row.productCode,
     name: row.name,
     slug: row.slug,
-    description: row.description,
+    description: restoreStoredText(row.description ?? ""),
     categoryId: row.categoryId,
     brandId: row.brandId,
     gender: row.gender,
@@ -275,17 +292,23 @@ export const productRepository = {
       searchTerm?: string;
       categorySlug?: string;
       sortBy?: string;
+      requireSellableVariant?: boolean;
     },
     pagination: ProductPagination,
-    _orderBy?: unknown,
+    orderBy?: unknown,
   ): Promise<[ProductListItem[], number]> {
+    const sortBy =
+      typeof orderBy === "string" && orderBy
+        ? orderBy
+        : (filters.sortBy ?? null);
     const param = {
       isActive: filters.isActive ?? null,
       categoryId: filters.categoryId ?? null,
       brandId: filters.brandId ?? null,
       searchTerm: filters.searchTerm ?? null,
       categorySlug: filters.categorySlug ?? null,
-      sortBy: filters.sortBy ?? null,
+      sortBy,
+      requireSellableVariant: filters.requireSellableVariant ? true : null,
       limit: pagination.limit,
       offset: pagination.skip,
     };
