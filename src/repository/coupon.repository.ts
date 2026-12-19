@@ -15,6 +15,7 @@ export type UserCouponWithCoupon = UserCouponEntity & {
   couponCurrentUses: number;
   couponStatus: string;
   couponIsPublic: boolean;
+  couponImageUrl: string | null;
 };
 
 export const activePublicCouponWhere = {
@@ -24,13 +25,20 @@ export const activePublicCouponWhere = {
 
 export const couponRepository = {
   async list(
-    filters: { status?: string; isPublic?: boolean },
+    filters: {
+      status?: string;
+      isPublic?: boolean;
+      currentlyValid?: boolean;
+      type?: string;
+    },
     skip: number,
     limit: number,
   ): Promise<[CouponEntity[], number]> {
     const param = {
       status: filters.status ?? null,
       isPublic: filters.isPublic ?? null,
+      currentlyValid: filters.currentlyValid ?? null,
+      type: filters.type ?? null,
       limit,
       offset: skip,
     };
@@ -69,6 +77,8 @@ export const couponRepository = {
     maxUses?: number | null;
     status: string;
     isPublic: boolean;
+    imageUrl?: string | null;
+    imagePublicId?: string | null;
   }) {
     return selectOne<CouponEntity>("CouponMapper", "create", {
       code: data.code,
@@ -82,6 +92,8 @@ export const couponRepository = {
       maxUses: data.maxUses ?? null,
       status: data.status,
       isPublic: data.isPublic,
+      imageUrl: data.imageUrl ?? null,
+      imagePublicId: data.imagePublicId ?? null,
     });
   },
 
@@ -97,6 +109,8 @@ export const couponRepository = {
     status?: string;
     isPublic?: boolean;
     code?: string;
+    imageUrl?: string | null;
+    imagePublicId?: string | null;
   }) {
     return selectOne<CouponEntity>("CouponMapper", "update", {
       id,
@@ -111,6 +125,8 @@ export const couponRepository = {
       status: data.status ?? null,
       isPublic: data.isPublic ?? null,
       code: data.code ?? null,
+      imageUrl: data.imageUrl ?? null,
+      imagePublicId: data.imagePublicId ?? null,
     });
   },
 

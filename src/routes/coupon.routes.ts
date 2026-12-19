@@ -12,6 +12,7 @@ import {
 } from "../controller/coupon.controller";
 import { authenticate } from "../middleware/auth.middleware";
 import { requireAdmin } from "../middleware/role.middleware";
+import { uploadCouponImage } from "../config/upload";
 
 const router = Router();
 
@@ -21,8 +22,20 @@ router.get("/my-coupons", authenticate, getMyCoupons);
 router.post("/collect", authenticate, collectCoupon);
 router.post("/validate", authenticate, validateCoupon);
 router.get("/:id", authenticate, requireAdmin, getCouponById);
-router.post("/", authenticate, requireAdmin, createCoupon);
-router.put("/:id", authenticate, requireAdmin, updateCoupon);
+router.post(
+  "/",
+  authenticate,
+  requireAdmin,
+  uploadCouponImage.single("image"),
+  createCoupon,
+);
+router.put(
+  "/:id",
+  authenticate,
+  requireAdmin,
+  uploadCouponImage.single("image"),
+  updateCoupon,
+);
 router.delete("/:id", authenticate, requireAdmin, deleteCoupon);
 
 export default router;

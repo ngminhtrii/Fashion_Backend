@@ -8,6 +8,7 @@
     start_date AS "startDate", end_date AS "endDate",
     max_uses AS "maxUses", current_uses AS "currentUses",
     status, is_public AS "isPublic",
+    image_url AS "imageUrl", image_public_id AS "imagePublicId",
     created_at AS "createdAt", updated_at AS "updatedAt"
   </sql>
 
@@ -52,6 +53,11 @@
     WHERE 1=1
       <if test="status != null"> AND status = #{status}</if>
       <if test="isPublic != null"> AND is_public = #{isPublic}</if>
+      <if test="type != null"> AND type = #{type}</if>
+      <if test="currentlyValid != null and currentlyValid == true">
+        AND start_date &lt;= NOW()
+        AND end_date &gt;= NOW()
+      </if>
     ORDER BY created_at DESC
     LIMIT #{limit} OFFSET #{offset}
   </select>
@@ -61,15 +67,22 @@
     WHERE 1=1
       <if test="status != null"> AND status = #{status}</if>
       <if test="isPublic != null"> AND is_public = #{isPublic}</if>
+      <if test="type != null"> AND type = #{type}</if>
+      <if test="currentlyValid != null and currentlyValid == true">
+        AND start_date &lt;= NOW()
+        AND end_date &gt;= NOW()
+      </if>
   </select>
 
   <insert id="create">
     INSERT INTO coupon (
       code, description, type, value, max_discount, min_order_value,
-      start_date, end_date, max_uses, status, is_public, updated_at
+      start_date, end_date, max_uses, status, is_public,
+      image_url, image_public_id, updated_at
     ) VALUES (
       #{code}, #{description}, #{type}, #{value}, #{maxDiscount}, #{minOrderValue},
-      #{startDate}, #{endDate}, #{maxUses}, #{status}, #{isPublic}, NOW()
+      #{startDate}, #{endDate}, #{maxUses}, #{status}, #{isPublic},
+      #{imageUrl}, #{imagePublicId}, NOW()
     )
     RETURNING <include refid="couponCols"/>
   </insert>
@@ -87,6 +100,8 @@
       <if test="maxUses != null">, max_uses = #{maxUses}</if>
       <if test="status != null">, status = #{status}</if>
       <if test="isPublic != null">, is_public = #{isPublic}</if>
+      <if test="imageUrl != null">, image_url = #{imageUrl}</if>
+      <if test="imagePublicId != null">, image_public_id = #{imagePublicId}</if>
     WHERE coupon_id = #{id}
     RETURNING <include refid="couponCols"/>
   </update>
@@ -125,7 +140,8 @@
            c.min_order_value AS "couponMinOrderValue",
            c.start_date AS "couponStartDate", c.end_date AS "couponEndDate",
            c.max_uses AS "couponMaxUses", c.current_uses AS "couponCurrentUses",
-           c.status AS "couponStatus", c.is_public AS "couponIsPublic"
+           c.status AS "couponStatus", c.is_public AS "couponIsPublic",
+           c.image_url AS "couponImageUrl"
     FROM user_coupon uc
     JOIN coupon c ON uc.coupon_id = c.coupon_id
     WHERE uc.user_id = #{userId}

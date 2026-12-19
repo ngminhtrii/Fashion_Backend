@@ -17,6 +17,30 @@ import {
   validateCouponSchema,
 } from "../dto/coupon/coupon.schemas";
 
+const toNumberIfPresent = (value: unknown) => {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value === "number") return value;
+  if (typeof value === "string") return Number(value);
+  return value;
+};
+
+const toBooleanIfPresent = (value: unknown) => {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value === "boolean") return value;
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return value;
+};
+
+const normalizeCouponBody = (body: Record<string, unknown>) => ({
+  ...body,
+  value: toNumberIfPresent(body.value),
+  maxDiscount: toNumberIfPresent(body.maxDiscount),
+  minOrderValue: toNumberIfPresent(body.minOrderValue),
+  maxUses: toNumberIfPresent(body.maxUses),
+  isPublic: toBooleanIfPresent(body.isPublic),
+});
+
 /**
  * Lấy danh sách coupon
  * @param req - Request
@@ -81,8 +105,10 @@ export const getCouponById = asyncHandler(
  */
 export const createCoupon = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
-    const body = couponCreateSchema.parse(req.body);
-    const result = await couponService.createCoupon(body);
+    const body = couponCreateSchema.parse(
+      normalizeCouponBody(req.body as Record<string, unknown>),
+    );
+    const result = await couponService.createCoupon(body, req.file);
     respondSuccess(res, result);
   },
 );
@@ -96,8 +122,10 @@ export const createCoupon = asyncHandler(
 export const updateCoupon = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "coupon id");
-    const body = couponUpdateSchema.parse(req.body);
-    const result = await couponService.updateCoupon(id, body);
+    const body = couponUpdateSchema.parse(
+      normalizeCouponBody(req.body as Record<string, unknown>),
+    );
+    const result = await couponService.updateCoupon(id, body, req.file);
     respondSuccess(res, result);
   },
 );

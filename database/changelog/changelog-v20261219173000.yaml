@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: fashion.backend
+      changes:
+        - sqlFile:
+            path: sql/alter_coupon_image_20261219173000.sql
+            relativeToChangelogFile: true
+            splitStatements: true

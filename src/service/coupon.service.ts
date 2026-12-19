@@ -10,6 +10,12 @@ import type {
   CouponUpdateInput,
 } from "../dto/coupon/coupon.schemas";
 import { applyCouponDiscount } from "../common/utils/coupon-discount.util";
+import {
+  deleteLocalUploadFile,
+  finalizeLocalUpload,
+  slugifyFilenameBase,
+  UPLOAD_FOLDERS,
+} from "../common/utils/file-storage";
 
 export type ResolvedCoupon = {
   coupon: NonNullable<
@@ -48,7 +54,9 @@ export const couponService = {
     isAdmin: boolean,
     pagination: { skip: number; limit: number },
   ) {
-    const where = isAdmin ? {} : activePublicCouponWhere;
+    const where = isAdmin
+      ? {}
+      : { ...activePublicCouponWhere, currentlyValid: true };
     const [coupons, total] = await couponRepository.list(
       where,
       pagination.skip,
@@ -75,6 +83,7 @@ export const couponService = {
       type === "percent" || type === "fixed" ? type : undefined;
     const where = {
       ...activePublicCouponWhere,
+      currentlyValid: true,
       ...(typeFilter ? { type: typeFilter as "percent" | "fixed" } : {}),
     };
     const [coupons, total] = await couponRepository.list(
@@ -105,29 +114,51 @@ export const couponService = {
    * @param input Dữ liệu coupon
    * @returns Promise<{ data: CouponEntity, message: string, statusCode: number }>
    */
-  async createCoupon(input: CouponCreateInput) {
+  async createCoupon(
+    input: CouponCreateInput,
+    imageFile?: Express.Multer.File,
+  ) {
     const existing = await couponRepository.findByCode(input.code);
     if (existing) throw new AppError(ErrorMessages.COUPON_CODE_EXISTS, 409);
 
-    const coupon = await couponRepository.create({
-      code: input.code,
-      description: input.description,
-      type: input.type,
-      value: input.value,
-      maxDiscount: input.maxDiscount,
-      minOrderValue: input.minOrderValue,
-      startDate: new Date(input.startDate),
-      endDate: new Date(input.endDate),
-      maxUses: input.maxUses,
-      isPublic: input.isPublic,
-      status: "active",
-    });
+    let imageUrl: string | null = null;
+    let imagePublicId: string | null = null;
+    if (imageFile) {
+      const uploaded = await finalizeLocalUpload(
+        imageFile,
+        UPLOAD_FOLDERS.coupons,
+        `coupon-${slugifyFilenameBase(input.code, "coupon")}`,
+      );
+      imageUrl = uploaded.url;
+      imagePublicId = uploaded.publicId;
+    }
 
-    return {
-      data: coupon,
-      message: SuccessMessages.COUPON_CREATED,
-      statusCode: 201,
-    };
+    try {
+      const coupon = await couponRepository.create({
+        code: input.code,
+        description: input.description,
+        type: input.type,
+        value: input.value,
+        maxDiscount: input.maxDiscount,
+        minOrderValue: input.minOrderValue,
+        startDate: new Date(input.startDate),
+        endDate: new Date(input.endDate),
+        maxUses: input.maxUses,
+        isPublic: input.isPublic,
+        status: "active",
+        imageUrl,
+        imagePublicId,
+      });
+
+      return {
+        data: coupon,
+        message: SuccessMessages.COUPON_CREATED,
+        statusCode: 201,
+      };
+    } catch (error) {
+      await deleteLocalUploadFile(imagePublicId);
+      throw error;
+    }
   },
 
   /**
@@ -136,15 +167,40 @@ export const couponService = {
    * @param input Dữ liệu coupon
    * @returns Promise<{ data: CouponEntity, message: string }>
    */
-  async updateCoupon(id: string, input: CouponUpdateInput) {
+  async updateCoupon(
+    id: string,
+    input: CouponUpdateInput,
+    imageFile?: Express.Multer.File,
+  ) {
     const existing = await couponRepository.findById(id);
     if (!existing) throw new AppError(ErrorMessages.COUPON_NOT_FOUND, 404);
 
-    const coupon = await couponRepository.update(
-      id,
-      buildCouponUpdateInput(input),
-    );
-    return { data: coupon, message: SuccessMessages.COUPON_UPDATED };
+    const patch = buildCouponUpdateInput(input);
+    let uploadedPublicId: string | null = null;
+    if (imageFile) {
+      const uploaded = await finalizeLocalUpload(
+        imageFile,
+        UPLOAD_FOLDERS.coupons,
+        `coupon-${slugifyFilenameBase(existing.code, "coupon")}`,
+      );
+      patch.imageUrl = uploaded.url;
+      patch.imagePublicId = uploaded.publicId;
+      uploadedPublicId = uploaded.publicId;
+    }
+
+    try {
+      const coupon = await couponRepository.update(
+        id,
+        patch as Parameters<typeof couponRepository.update>[1],
+      );
+      if (uploadedPublicId && existing.imagePublicId) {
+        await deleteLocalUploadFile(existing.imagePublicId);
+      }
+      return { data: coupon, message: SuccessMessages.COUPON_UPDATED };
+    } catch (error) {
+      await deleteLocalUploadFile(uploadedPublicId);
+      throw error;
+    }
   },
 
   /**

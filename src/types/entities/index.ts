@@ -357,6 +357,8 @@ export interface CouponEntity {
   currentUses: number;
   status: string;
   isPublic: boolean;
+  imageUrl: string | null;
+  imagePublicId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
