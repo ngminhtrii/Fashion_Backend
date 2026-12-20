@@ -25,6 +25,29 @@ export const confirmOrderBodySchema = z.object({
   note: z.string().optional(),
 });
 
+export const shipperDeclineOrderBodySchema = z.object({
+  note: z.string().max(500).optional(),
+});
+
+export const shipperCodReconciliationQuerySchema = z
+  .object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  })
+  .refine(
+    ({ from, to }) => {
+      const isValidDate = (value: string) => {
+        const date = new Date(`${value}T00:00:00.000Z`);
+        return (
+          !Number.isNaN(date.getTime()) &&
+          date.toISOString().slice(0, 10) === value
+        );
+      };
+      return isValidDate(from) && isValidDate(to) && from <= to;
+    },
+    { message: "Khoảng ngày đối soát không hợp lệ" },
+  );
+
 export const updateShippingStatusBodySchema = z.object({
   status: z.enum([
     "pending",

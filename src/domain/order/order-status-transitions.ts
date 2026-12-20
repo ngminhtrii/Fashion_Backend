@@ -23,6 +23,7 @@ const ORDER_NEXT: Record<OrderStatus, OrderStatus[]> = {
     ORDER_STATUS.REFUNDED,
   ],
   awaiting_shipper: [
+    ORDER_STATUS.PREPARING,
     ORDER_STATUS.PICKED_UP,
     ORDER_STATUS.CANCELLED,
     ORDER_STATUS.REFUNDED,

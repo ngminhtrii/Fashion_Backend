@@ -484,6 +484,56 @@ export const orderRepository = {
     return tx.query(`UPDATE "order" SET ${setClauses.join(", ")} WHERE order_id = $${idx}`, values);
   },
 
+  async findShipperCodReconciliation(
+    shipperId: string,
+    from: string,
+    to: string,
+  ) {
+    const result = await pool.query<{
+      totalOrders: number;
+      totalAmount: string;
+      orders: Array<{
+        id: string;
+        code: string;
+        customerName: string;
+        deliveredAt: string;
+        amount: string;
+      }>;
+    }>(
+      `WITH cod_orders AS (
+         SELECT o.order_id AS id, o.code, o.shipping_name AS "customerName",
+                o.delivered_at AT TIME ZONE 'UTC' AS "deliveredAt",
+                o.total_after_discount_and_shipping AS amount
+         FROM "order" o
+         WHERE o.shipper_id = $1
+           AND o.status = 'delivered'
+           AND o.payment_method = 'cod'
+           AND o.payment_status = 'paid'
+           -- Dates selected in the interface follow Vietnam time; DB timestamps are UTC without timezone.
+           AND o.delivered_at >= ($2::date::timestamp - INTERVAL '7 hours')
+           AND o.delivered_at < (($3::date + INTERVAL '1 day')::timestamp - INTERVAL '7 hours')
+       )
+       SELECT COUNT(*)::int AS "totalOrders",
+              COALESCE(SUM(amount), 0)::text AS "totalAmount",
+              COALESCE(
+                json_agg(
+                  json_build_object(
+                    'id', id,
+                    'code', code,
+                    'customerName', "customerName",
+                    'deliveredAt', "deliveredAt",
+                    'amount', amount
+                  )
+                  ORDER BY "deliveredAt" DESC
+                ),
+                '[]'::json
+              ) AS orders
+       FROM cod_orders`,
+      [shipperId, from, to],
+    );
+    return result.rows[0];
+  },
+
   async updateOrderStatusWithHistory(
     orderId: string,
     orderUpdate: Record<string, unknown>,

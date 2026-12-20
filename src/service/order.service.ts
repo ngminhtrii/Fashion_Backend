@@ -563,16 +563,39 @@ async function executeAssignShipper(
 ) {
   const order = await orderRepository.findOrderById(orderId);
   if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
-  if (!ADMIN_ASSIGNABLE_STATUSES.includes(order.status as OrderStatus)) {
+  const isPendingReassignment =
+    order.status === ORDER_STATUS.AWAITING_SHIPPER && Boolean(order.shipperId);
+  if (
+    !isPendingReassignment &&
+    !ADMIN_ASSIGNABLE_STATUSES.includes(order.status as OrderStatus)
+  ) {
     throw new AppError(ErrorMessages.ORDER_CANNOT_ASSIGN_SHIPPER, 400);
   }
+  if (order.shipperId === shipperId) {
+    throw new AppError(ErrorMessages.ORDER_SHIPPER_ALREADY_ASSIGNED, 400);
+  }
   await loadActiveShipper(shipperId);
+  if (isPendingReassignment) {
+    await orderRepository.runTransaction(async (tx) => {
+      await orderRepository.updateOrder(tx, orderId, {
+        shipperId,
+        assignedAt: new Date(),
+      });
+      await orderRepository.createOrderStatusHistory(tx, {
+        orderId,
+        status: ORDER_STATUS.AWAITING_SHIPPER,
+        note: note ?? `Đổi người giao hàng từ #${order.shipperId} sang #${shipperId}`,
+        updatedById: adminUserId,
+      });
+    });
+    return;
+  }
   await transitionOrder({
     orderId,
     from: order.status as OrderStatus,
     to: ORDER_STATUS.AWAITING_SHIPPER,
     actorId: adminUserId,
-    note: note ?? `Phân công shipper #${shipperId}`,
+    note: note ?? `Phân công người giao hàng #${shipperId}`,
     extra: { shipperId, assignedAt: new Date() },
   });
 }
@@ -657,6 +680,33 @@ export const orderService = {
       data: orders.map((o) => mapPublicOrder(o)),
       total,
       message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
+    };
+  },
+
+  async getShipperCodReconciliation(
+    userId: string,
+    role: UserRole,
+    from: string,
+    to: string,
+  ) {
+    if (!isShipperRole(role)) {
+      throw new AppError(ErrorMessages.ORDER_NOT_ASSIGNED_TO_SHIPPER, 403);
+    }
+    const report = await orderRepository.findShipperCodReconciliation(
+      userId,
+      from,
+      to,
+    );
+    return {
+      data: {
+        totalOrders: Number(report?.totalOrders ?? 0),
+        totalAmount: Number(report?.totalAmount ?? 0),
+        orders: (report?.orders ?? []).map((order) => ({
+          ...order,
+          amount: Number(order.amount),
+        })),
+      },
+      message: SuccessMessages.SHIPPER_COD_RECONCILIATION_RETRIEVED,
     };
   },
 
@@ -922,6 +972,32 @@ export const orderService = {
       extra: { pickedUpAt: new Date(), pickupProofUrl },
     });
     return { data: null, message: SuccessMessages.ORDER_PICKED_UP };
+  },
+
+  async shipperDeclineOrder(
+    orderId: string,
+    actorId: string,
+    role: string,
+    note?: string,
+  ) {
+    const order = await orderRepository.findOrderById(orderId);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+    assertOrderAssignedToShipper(order, actorId, role);
+    if (order.status !== ORDER_STATUS.AWAITING_SHIPPER) {
+      throw new AppError(ErrorMessages.ORDER_SHIPPER_DECLINE_INVALID_STATE, 400);
+    }
+    await transitionOrder({
+      orderId,
+      from: ORDER_STATUS.AWAITING_SHIPPER,
+      to: ORDER_STATUS.PREPARING,
+      actorId,
+      note: note?.trim() || "Người giao hàng từ chối nhận đơn",
+      extra: { shipperId: null, assignedAt: null },
+    });
+    return {
+      data: null,
+      message: SuccessMessages.ORDER_SHIPPER_ASSIGNMENT_DECLINED,
+    };
   },
 
   async shipperStartDelivery(

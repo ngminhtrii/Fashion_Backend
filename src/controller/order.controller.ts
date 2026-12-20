@@ -19,6 +19,8 @@ import {
   markDeliveryFailedBodySchema,
   refundOrderBodySchema,
   assignShipperBodySchema,
+  shipperCodReconciliationQuerySchema,
+  shipperDeclineOrderBodySchema,
 } from "../dto/order/order.schemas";
 import {
   respondSuccess,
@@ -332,6 +334,22 @@ export const getShipperDashboard = asyncHandler(
   },
 );
 
+export const getShipperCodReconciliation = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const { from, to } = shipperCodReconciliationQuerySchema.parse({
+      from: firstQueryString(req.query.from),
+      to: firstQueryString(req.query.to),
+    });
+    const result = await orderService.getShipperCodReconciliation(
+      req.user!.id,
+      req.user!.role,
+      from,
+      to,
+    );
+    respondSuccess(res, result);
+  },
+);
+
 export const shipperAcceptOrder = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
     const id = readPathParam(req.params.id, "order id");
@@ -358,6 +376,20 @@ export const shipperAcceptOrder = asyncHandler(
       await deleteUploadedFile(file, UPLOAD_FOLDERS.deliveryProofs);
       throw error;
     }
+  },
+);
+
+export const shipperDeclineOrder = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const { note } = shipperDeclineOrderBodySchema.parse(req.body ?? {});
+    const result = await orderService.shipperDeclineOrder(
+      id,
+      req.user!.id,
+      req.user!.role,
+      note,
+    );
+    respondSuccess(res, result);
   },
 );
 
