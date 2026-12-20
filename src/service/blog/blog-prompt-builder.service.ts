@@ -2,12 +2,11 @@ import type { BlogContentType } from '../../common/constants/blog.enums';
 import type { BlogGenerateInput } from '../../types/blog.types';
 
 const CONTENT_TYPE_LABELS: Record<BlogContentType, string> = {
-  seo_article: 'bài SEO chuyên sâu',
-  fashion_blog: 'bài blog thời trang editorial',
-  trend_article: 'bài xu hướng (trend)',
-  product_marketing: 'bài marketing sản phẩm',
-  outfit_inspiration: 'cảm hứng phối đồ (outfit inspiration)',
-  styling_guide: 'hướng dẫn phối đồ (styling guide)',
+  fashion_blog: 'bài viết thời trang',
+  trend_article: 'bài viết về xu hướng',
+  product_marketing: 'bài viết giới thiệu sản phẩm',
+  outfit_inspiration: 'bài viết gợi ý trang phục',
+  styling_guide: 'bài viết hướng dẫn phối đồ',
 };
 
 const LENGTH_WORDS: Record<NonNullable<BlogGenerateInput['length']>, string> = {
@@ -29,9 +28,9 @@ export type CatalogLine = {
 
 export const blogPromptBuilder = {
   buildSystemInstruction(): string {
-    return `Bạn là biên tập viên thời trang cao cấp cho một cửa hàng ecommerce Việt Nam.
-Viết tiếng Việt tự nhiên, giọng editorial tinh tế — không văn AI generic, không spam từ khóa.
-Mỗi bài có cấu trúc heading rõ (markdown ##, ###), đoạn ngắn, CTA mềm, section "Shop The Look".
+    return `Bạn là biên tập viên thời trang cao cấp cho một cửa hàng bán lẻ trực tuyến tại Việt Nam.
+Viết hoàn toàn bằng tiếng Việt tự nhiên, tinh tế, không lặp từ khóa và không dùng tiếng Anh nếu có cách diễn đạt tiếng Việt tương đương.
+Mỗi bài có tiêu đề mục rõ ràng bằng markdown, đoạn văn ngắn, lời mời mua hàng tự nhiên và mục sản phẩm gợi ý.
 Trả lời CHỈ bằng JSON hợp lệ theo schema đã cho — không markdown fence, không giải thích thêm.`;
   },
 
@@ -39,38 +38,41 @@ Trả lời CHỈ bằng JSON hợp lệ theo schema đã cho — không markdow
     input: BlogGenerateInput,
     catalog: CatalogLine[],
   ): string {
-    const typeLabel = CONTENT_TYPE_LABELS[input.contentType];
+    const typeLabel =
+      CONTENT_TYPE_LABELS[input.contentType as BlogContentType] ??
+      input.contentType;
     const length = LENGTH_WORDS[input.length ?? 'medium'];
     const catalogJson = JSON.stringify(catalog.slice(0, 25));
 
-    return `Tạo ${typeLabel} cho shop thời trang.
+    return `Tạo ${typeLabel} cho cửa hàng thời trang Việt Nam.
 
 INPUT:
 - Chủ đề: ${input.topic}
-- Tone: ${input.tone}
+- Giọng văn: ${input.tone}
 - Đối tượng: ${input.audience}
-- Ngôn ngữ: ${input.language ?? 'vi'}
-- Mùa: ${input.season ?? 'không rõ'}
-- Giới tính: ${input.gender ?? 'unisex'}
-- Phong cách: ${input.style ?? 'contemporary'}
+- Ngôn ngữ: tiếng Việt
+- Mùa: ${input.season ?? 'không giới hạn'}
+- Đối tượng giới tính: ${input.gender === 'unisex' ? 'mọi giới tính' : input.gender ?? 'mọi giới tính'}
+- Phong cách: ${input.style ?? 'hiện đại'}
 - Độ dài: ${length}
+${input.productIds?.length ? `- Sản phẩm người biên tập đã chọn (chỉ dùng các sản phẩm này): ${input.productIds.join(', ')}` : ''}
 
-CATALOG (chỉ gợi ý product id/slug có trong danh sách):
+Danh sách sản phẩm (chỉ sử dụng mã sản phẩm/đường dẫn có trong danh sách):
 ${catalogJson}
 
 YÊU CẦU NỘI DUNG:
-- title: hấp dẫn, không clickbait thô
-- excerpt: 2–3 câu hook
-- slug: latin, lowercase, dấu gạch ngang, không dấu tiếng Việt
-- contentMarkdown: bài đầy đủ markdown với ## intro, ## xu hướng/ý chính, ## cách phối, ## Shop The Look (bullet sản phẩm), ## FAQ ngắn
-- hashtags: 5–8 tag không dấu #
-- ctaText, ctaLink (vd /products)
-- readTimeMinutes: ước lượng
-- seo: metaTitle ≤60 ký tự, metaDescription 140–160 ký tự, keywords 6–10, seoScore 0–100, internalLinks paths (/products, /product/slug...)
-- suggestedProductIds: tối đa 4 id từ catalog
-- suggestedProductSlugs: khớp ids
-- imageSuggestions: 2–3 mô tả ảnh minh họa
-- faqs: 2–4 cặp Q&A
+- Toàn bộ nội dung hiển thị cho người đọc phải viết bằng tiếng Việt tự nhiên; không dùng tiếng Anh nếu có cách diễn đạt tiếng Việt tương đương.
+- title: hấp dẫn, không giật tít quá mức
+- excerpt: 2–3 câu giới thiệu thu hút
+- slug: chữ thường không dấu, các từ nối bằng dấu gạch ngang
+- contentMarkdown: bài đầy đủ markdown với các mục Mở đầu, Xu hướng/ý chính, Cách phối, Sản phẩm gợi ý (nếu có), Câu hỏi thường gặp
+- hashtags: 5–8 từ khóa tiếng Việt, không kèm dấu #
+- ctaText, ctaLink (ví dụ /products); lời kêu gọi phải viết bằng tiếng Việt
+- readTimeMinutes: thời gian đọc ước lượng
+- suggestedProductIds: tối đa 4 mã sản phẩm từ danh sách
+- suggestedProductSlugs: mã đường dẫn tương ứng với sản phẩm đã chọn
+- imageSuggestions: 2–3 mô tả hình minh họa bằng tiếng Việt
+- faqs: 2–4 cặp câu hỏi và trả lời bằng tiếng Việt
 
 JSON schema:
 {
@@ -82,14 +84,6 @@ JSON schema:
   "ctaText": string,
   "ctaLink": string,
   "readTimeMinutes": number,
-  "seo": {
-    "metaTitle": string,
-    "metaDescription": string,
-    "keywords": string[],
-    "seoScore": number,
-    "internalLinks": string[],
-    "ogImageSuggestion": string
-  },
   "suggestedProductIds": string[],
   "suggestedProductSlugs": string[],
   "imageSuggestions": string[],

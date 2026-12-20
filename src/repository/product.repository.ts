@@ -136,7 +136,17 @@ function buildProductWithRelations(
       return {
         id: v.id,
         price: Number(v.price),
-        percentDiscount: v.percentDiscount,
+        costPrice: Number(v.costPrice) || 0,
+        percentDiscount: Number(v.percentDiscount) || 0,
+        priceFinal: Math.round(
+          (Number(v.price) || 0) *
+            (1 - (Math.min(100, Math.max(0, Number(v.percentDiscount) || 0)) / 100)),
+        ),
+        profit:
+          Math.round(
+            (Number(v.price) || 0) *
+              (1 - (Math.min(100, Math.max(0, Number(v.percentDiscount) || 0)) / 100)),
+          ) - (Number(v.costPrice) || 0),
         isActive: v.isActive,
         deletedAt: v.deletedAt,
         color,

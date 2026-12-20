@@ -91,6 +91,13 @@ export const postGenerateArticle = asyncHandler(
   },
 );
 
+export const postUploadCoverImage = asyncHandler(
+  async (req: AuthRequest, res: Response) => {
+    const result = await blogArticleService.uploadCoverImage(req.file);
+    respondSuccess(res, result);
+  },
+);
+
 /**
  * Tạo bản nháp từ AI
  * @param req - Request
@@ -105,7 +112,10 @@ export const postCreateDraftFromAi = asyncHandler(
     );
     const created = await blogArticleService.createFromAiPayload(
       generated.data,
-      req.body.generation,
+      {
+        ...req.body.generation,
+        coverImageUrl: req.body.coverImageUrl,
+      },
       req.user?.id,
     );
     respondSuccess(res, created, { statusCode: 201 });

@@ -14,12 +14,13 @@ export const UPLOAD_FOLDERS = {
   deliveryProofs: "delivery-proofs",
   coupons: "coupons",
   reviews: "reviews",
+  blogCovers: "blog-covers",
 } as const;
 
 export type UploadFolder = (typeof UPLOAD_FOLDERS)[keyof typeof UPLOAD_FOLDERS];
 
 const LOCAL_UPLOAD_KEY_PATTERN =
-  /^(brands|products|variants|avatars|site-banners|product-sets|delivery-proofs|coupons|reviews)\/[^/]+$/;
+  /^(brands|products|variants|avatars|site-banners|product-sets|delivery-proofs|coupons|reviews|blog-covers)\/[^/]+$/;
 
 export const IMAGE_ALLOWED_EXT = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 export const IMAGE_ALLOWED_MIME = new Set([
@@ -38,6 +39,7 @@ export const SITE_BANNER_MAX_BYTES = 5 * 1024 * 1024;
 export const PRODUCT_SET_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const COUPON_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const REVIEW_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const BLOG_COVER_MAX_BYTES = 5 * 1024 * 1024;
 export const REVIEW_IMAGE_MAX_COUNT = 5;
 
 export const getFileExtension = (originalname: string): string =>

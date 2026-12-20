@@ -103,7 +103,8 @@
         answered_by = #{answeredBy},
         answered_at = NOW(),
         updated_at = NOW()
-    WHERE product_question_id = #{id} AND status = 'pending'
+    WHERE product_question_id = #{id}
+      AND status IN ('pending', 'answered')
     RETURNING product_question_id AS "id", status, answer,
               answered_at AS "answeredAt"
   </update>
@@ -112,6 +113,17 @@
     UPDATE product_question
     SET status = 'hidden', updated_at = NOW()
     WHERE product_question_id = #{id} AND status != 'hidden'
+    RETURNING product_question_id AS "id", status
+  </update>
+
+  <update id="unhide">
+    UPDATE product_question
+    SET status = CASE
+          WHEN answer IS NOT NULL AND BTRIM(answer) != '' THEN 'answered'
+          ELSE 'pending'
+        END,
+        updated_at = NOW()
+    WHERE product_question_id = #{id} AND status = 'hidden'
     RETURNING product_question_id AS "id", status
   </update>
 

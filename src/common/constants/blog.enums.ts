@@ -9,7 +9,6 @@ export type ArticleStatus = (typeof ArticleStatus)[keyof typeof ArticleStatus];
 
 /** Blog content type values used by blog module. */
 export const BlogContentType = {
-  seo_article: 'seo_article',
   fashion_blog: 'fashion_blog',
   trend_article: 'trend_article',
   product_marketing: 'product_marketing',

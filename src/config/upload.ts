@@ -3,6 +3,7 @@ import multer from "multer";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import {
   AVATAR_MAX_BYTES,
+  BLOG_COVER_MAX_BYTES,
   BRAND_LOGO_MAX_BYTES,
   ensureUploadDirectory,
   getFileExtension,
@@ -114,6 +115,12 @@ export const uploadDeliveryProof = multer({
 export const uploadCouponImage = multer({
   storage: diskStorageFor(UPLOAD_FOLDERS.coupons),
   limits: { fileSize: COUPON_IMAGE_MAX_BYTES, files: 1 },
+  fileFilter: imageFileFilter,
+});
+
+export const uploadBlogCoverImage = multer({
+  storage: diskStorageFor(UPLOAD_FOLDERS.blogCovers),
+  limits: { fileSize: BLOG_COVER_MAX_BYTES, files: 1 },
   fileFilter: imageFileFilter,
 });
 

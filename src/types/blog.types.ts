@@ -1,15 +1,16 @@
-import type { ArticleStatus, BlogContentType } from '../common/constants/blog.enums';
+import type { ArticleStatus } from '../common/constants/blog.enums';
 
 export type BlogGenerateInput = {
   topic: string;
   tone: string;
   audience: string;
-  contentType: BlogContentType;
+  contentType: string;
   language?: string;
   season?: string;
   gender?: string;
   style?: string;
   length?: 'short' | 'medium' | 'long';
+  productIds?: string[];
 };
 
 export type BlogAiGeneratedPayload = {
@@ -21,14 +22,6 @@ export type BlogAiGeneratedPayload = {
   ctaText: string;
   ctaLink: string;
   readTimeMinutes: number;
-  seo: {
-    metaTitle: string;
-    metaDescription: string;
-    keywords: string[];
-    seoScore: number;
-    internalLinks: string[];
-    ogImageSuggestion?: string;
-  };
   suggestedProductIds: string[];
   suggestedProductSlugs: string[];
   imageSuggestions: string[];
@@ -49,7 +42,7 @@ export type UpsertBlogArticleInput = {
   excerpt: string;
   content: string;
   coverImageUrl?: string | null;
-  contentType?: BlogContentType;
+  contentType?: string;
   tone?: string | null;
   audience?: string | null;
   language?: string;
@@ -64,15 +57,6 @@ export type UpsertBlogArticleInput = {
   ctaLink?: string | null;
   categoryId?: string | null;
   productIds?: string[];
-  seo?: {
-    metaTitle: string;
-    metaDescription: string;
-    keywords?: string[];
-    ogImageUrl?: string | null;
-    canonicalUrl?: string | null;
-    seoScore?: number | null;
-    internalLinks?: string[];
-  };
   tagNames?: string[];
   isFeatured?: boolean;
   featuredSortOrder?: number;

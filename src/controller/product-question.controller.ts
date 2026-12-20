@@ -77,3 +77,11 @@ export const hideProductQuestion = asyncHandler(
     respondSuccess(res, result);
   },
 );
+
+export const unhideProductQuestion = asyncHandler(
+  async (req: Request, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "question id");
+    const result = await productQuestionService.unhide(id);
+    respondSuccess(res, result);
+  },
+);

@@ -3,7 +3,6 @@ import { selectOne, selectList, execute } from "../config/sql-mapper";
 import { ArticleStatus } from "../common/constants/blog.enums";
 import type {
   BlogArticleEntity,
-  BlogSeoEntity,
   FeaturedArticleEntity,
   BlogTagEntity,
   BlogCategoryEntity,
@@ -38,21 +37,25 @@ type ProductRefWithProduct = BlogProductRefEntity & {
 
 type ArticleWithRelations = BlogArticleEntity & {
   category: BlogCategoryEntity | null;
-  seo: BlogSeoEntity | null;
   featured: FeaturedArticleEntity | null;
   tags?: BlogTagEntity[];
   productRefs?: ProductRefWithProduct[];
 };
 
 async function enrichArticleLight(article: BlogArticleEntity): Promise<ArticleWithRelations> {
-  const [category, seo, featured] = await Promise.all([
+  const [category, featured, productRefs] = await Promise.all([
     article.categoryId
       ? selectOne<BlogCategoryEntity>(NS, "findCategoryById", { id: article.categoryId }).catch(() => null)
       : Promise.resolve(null),
-    selectOne<BlogSeoEntity>(NS, "findSeoByArticleId", { articleId: article.id }),
     selectOne<FeaturedArticleEntity>(NS, "findFeaturedByArticleId", { articleId: article.id }),
+    selectList<BlogProductRefEntity>(NS, "findProductRefsByArticleId", { articleId: article.id }),
   ]);
-  return { ...article, category: category ?? null, seo: seo ?? null, featured: featured ?? null };
+  return {
+    ...article,
+    category: category ?? null,
+    featured: featured ?? null,
+    productRefs: productRefs.map((ref) => ({ ...ref, product: null })),
+  };
 }
 
 async function enrichArticleFull(article: BlogArticleEntity): Promise<ArticleWithRelations> {
@@ -205,20 +208,6 @@ export const blogRepository = {
     }
   },
 
-  upsertSeo(articleId: string, data: Partial<BlogSeoEntity>) {
-    return execute(NS, "upsertSeo", {
-      articleId,
-      metaTitle: data.metaTitle ?? "",
-      metaDescription: data.metaDescription ?? "",
-      ogImageUrl: data.ogImageUrl ?? null,
-      keywords: data.keywords ?? [],
-      canonicalUrl: data.canonicalUrl ?? null,
-      schemaJson: data.schemaJson ? JSON.stringify(data.schemaJson) : null,
-      seoScore: data.seoScore ?? null,
-      internalLinks: data.internalLinks ?? [],
-    });
-  },
-
   upsertFeatured(articleId: string, sortOrder: number) {
     return execute(NS, "upsertFeatured", { articleId, sortOrder });
   },
@@ -259,7 +248,11 @@ export const blogRepository = {
     return selectList<TrendingKeywordEntity>(NS, "listTrendingKeywords", { limit });
   },
 
-  findProductsForAi(limit = 30) {
+  findProductsForAi(limit = 30, productIds?: string[]) {
+    const productFilter = productIds?.length
+      ? "AND p.product_id = ANY($2)"
+      : "";
+    const params = productIds?.length ? [limit, productIds] : [limit];
     return pool.query<{
       id: string; name: string; slug: string; description: string;
       gender: string | null; styles: string[]; seasons: string[];
@@ -272,9 +265,10 @@ export const blogRepository = {
        JOIN category cat ON p.category_id = cat.category_id
        JOIN brand br ON p.brand_id = br.brand_id
        WHERE p.is_active = true AND p.deleted_at IS NULL
+       ${productFilter}
        ORDER BY p.rating DESC
        LIMIT $1`,
-      [limit],
+      params,
     ).then((r) => r.rows.map((row) => {
       const { categoryName, brandName, ...rest } = row as typeof row & { categoryName: string; brandName: string };
       return { ...rest, category: { name: categoryName }, brand: { name: brandName } };

@@ -17,6 +17,8 @@ export type VariantWithRelations = VariantEntity & {
   product?: Pick<ProductEntity, "id" | "name" | "slug"> | null;
   images: VariantImageEntity[];
   sizes: (VariantSizeEntity & { size: SizeEntity })[];
+  priceFinal: number;
+  profit: number;
 };
 
 async function fetchVariantFull(id: string): Promise<VariantWithRelations | null> {
@@ -43,7 +45,27 @@ async function enrichVariant(v: VariantEntity): Promise<VariantWithRelations> {
       size: { id: row.sizeId, value: row.sizeValue, description: row.sizeDescription, type: row.sizeType } as SizeEntity,
     }))),
   ]);
-  return { ...v, color, product, images, sizes };
+  const price = Number(v.price) || 0;
+  const costPrice = Number(v.costPrice) || 0;
+  const percentDiscount = Math.min(
+    100,
+    Math.max(0, Number(v.percentDiscount) || 0),
+  );
+  const priceFinal = Math.round(price * (1 - percentDiscount / 100));
+  const profit = priceFinal - costPrice;
+
+  return {
+    ...v,
+    price,
+    costPrice,
+    percentDiscount,
+    priceFinal,
+    profit,
+    color,
+    product,
+    images,
+    sizes,
+  };
 }
 
 export const variantRepository = {

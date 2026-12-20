@@ -13,9 +13,11 @@ import {
   deleteArticle,
   getBlogCategories,
   getContentTypes,
+  postUploadCoverImage,
 } from '../controller/blog.controller';
 import { authenticate } from '../middleware/auth.middleware';
 import { requireAdmin } from '../middleware/role.middleware';
+import { uploadBlogCoverImage } from '../config/upload';
 
 const router = Router();
 
@@ -34,6 +36,11 @@ admin.put('/articles/:id', putUpdateArticle);
 admin.delete('/articles/:id', deleteArticle);
 admin.post('/articles/generate', postGenerateArticle);
 admin.post('/articles/generate-draft', postCreateDraftFromAi);
+admin.post(
+  '/articles/cover-image',
+  uploadBlogCoverImage.single('image'),
+  postUploadCoverImage,
+);
 admin.post('/articles/:id/regenerate', postRegenerateArticle);
 admin.get('/categories', getBlogCategories);
 admin.get('/content-types', getContentTypes);

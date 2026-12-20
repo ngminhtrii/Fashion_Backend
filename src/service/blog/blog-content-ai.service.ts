@@ -14,13 +14,7 @@ import { AppError } from "../../exceptions/app-error";
 const inFlight = new Map<string, Promise<BlogAiGeneratedPayload>>();
 
 function requestKey(input: BlogGenerateInput): string {
-  return JSON.stringify({
-    topic: input.topic,
-    tone: input.tone,
-    audience: input.audience,
-    contentType: input.contentType,
-    length: input.length,
-  });
+  return JSON.stringify(input);
 }
 
 export const blogContentAiService = {
@@ -28,18 +22,40 @@ export const blogContentAiService = {
     rawInput: BlogGenerateInput,
     adminUserId?: string,
   ): Promise<BlogAiGeneratedPayload> {
+    if (
+      rawInput.productIds !== undefined &&
+      !Array.isArray(rawInput.productIds)
+    ) {
+      throw new AppError("Danh sách sản phẩm không hợp lệ", 400);
+    }
+    const requestedProductIds = (rawInput.productIds ?? []).map((id) =>
+      typeof id === "string" ? id.trim() : "",
+    );
+    if (requestedProductIds.some((id) => !id)) {
+      throw new AppError("Danh sách sản phẩm không hợp lệ", 400);
+    }
+    const productIds = [...new Set(requestedProductIds)];
+    if (productIds.length > 4) {
+      throw new AppError("Bạn chỉ có thể chọn tối đa 4 sản phẩm", 400);
+    }
+
     const input: BlogGenerateInput = {
       ...rawInput,
       topic: sanitizePromptInput(rawInput.topic, 300),
       tone: sanitizePromptInput(rawInput.tone, 80),
       audience: sanitizePromptInput(rawInput.audience, 120),
+      contentType: sanitizePromptInput(rawInput.contentType, 80),
       style: rawInput.style
         ? sanitizePromptInput(rawInput.style, 80)
         : undefined,
+      productIds,
     };
 
     if (!input.topic) {
       throw new AppError("Chủ đề bài viết không hợp lệ", 400);
+    }
+    if (!input.contentType) {
+      throw new AppError("Loại bài viết không hợp lệ", 400);
     }
 
     const key = requestKey(input);
@@ -59,7 +75,13 @@ export const blogContentAiService = {
   ): Promise<BlogAiGeneratedPayload> {
     geminiService.assertAvailable();
 
-    const products = await blogRepository.findProductsForAi(30);
+    const products = await blogRepository.findProductsForAi(
+      input.productIds?.length ? 4 : 30,
+      input.productIds,
+    );
+    if (input.productIds?.length && products.length !== input.productIds.length) {
+      throw new AppError("Một hoặc nhiều sản phẩm đã chọn không còn khả dụng", 400);
+    }
     const catalog = products.map((p) => ({
       id: p.id,
       slug: p.slug,
@@ -84,11 +106,9 @@ export const blogContentAiService = {
       const parsed = blogAiOutputSchema.parse(raw);
 
       const allowedIds = new Set(products.map((p) => p.id));
-      const validIds = pickValidProductIds(
-        parsed.suggestedProductIds,
-        allowedIds,
-        4,
-      );
+      const validIds = input.productIds?.length
+        ? input.productIds.filter((id) => allowedIds.has(id))
+        : pickValidProductIds(parsed.suggestedProductIds, allowedIds, 4);
 
       const normalizedSlug =
         slugify(parsed.slug, { lower: true, strict: true }) ||

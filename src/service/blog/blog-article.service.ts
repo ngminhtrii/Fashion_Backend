@@ -4,6 +4,10 @@ import { blogRepository } from "../../repository/blog.repository";
 import { blogContentAiService } from "./blog-content-ai.service";
 import { sanitizeArticleContent } from "../../common/utils/sanitize-content.util";
 import { buildPagination } from "../../common/utils/response";
+import {
+  finalizeLocalUpload,
+  UPLOAD_FOLDERS,
+} from "../../common/utils/file-storage";
 import type {
   BlogArticleListQuery,
   BlogGenerateInput,
@@ -58,7 +62,6 @@ const toAdminDetail = (
   regenerateCount: row.regenerateCount,
   categoryId: row.categoryId,
   category: row.category,
-  seo: row.seo,
   productIds: (row.productRefs ?? []).map((r) => r.productId),
   products: (row.productRefs ?? []).map((r) => ({
     id: r.product?.id ?? "",
@@ -114,7 +117,6 @@ export const blogArticleService = {
         publishedAt: r.publishedAt?.toISOString() ?? null,
         updatedAt: r.updatedAt.toISOString(),
         category: r.category,
-        seoScore: r.seo?.seoScore ?? null,
         productCount: r.productRefs?.length ?? 0,
         isFeatured: Boolean(r.featured),
       })),
@@ -132,6 +134,19 @@ export const blogArticleService = {
   async generateWithAi(input: BlogGenerateInput, adminUserId?: string) {
     const generated = await blogContentAiService.generate(input, adminUserId);
     return { data: generated, message: "Đã tạo nội dung từ AI thành công" };
+  },
+
+  async uploadCoverImage(file?: Express.Multer.File) {
+    if (!file) throw new AppError("Vui lòng chọn ảnh bìa", 400);
+    const uploaded = await finalizeLocalUpload(
+      file,
+      UPLOAD_FOLDERS.blogCovers,
+      `blog-cover-${Date.now().toString(36)}`,
+    );
+    return {
+      data: { url: uploaded.url },
+      message: "Đã tải ảnh bìa lên thành công",
+    };
   },
 
   async createFromInput(input: UpsertBlogArticleInput, authorId?: string) {
@@ -178,7 +193,7 @@ export const blogArticleService = {
 
   async createFromAiPayload(
     generated: Awaited<ReturnType<typeof blogContentAiService.generate>>,
-    meta: BlogGenerateInput,
+    meta: BlogGenerateInput & { coverImageUrl?: string | null },
     authorId?: string,
   ) {
     return this.createFromInput(
@@ -187,6 +202,7 @@ export const blogArticleService = {
         slug: generated.slug,
         excerpt: generated.excerpt,
         content: generated.contentMarkdown,
+        coverImageUrl: meta.coverImageUrl,
         contentType: meta.contentType,
         tone: meta.tone,
         audience: meta.audience,
@@ -199,13 +215,6 @@ export const blogArticleService = {
         ctaText: generated.ctaText,
         ctaLink: generated.ctaLink,
         productIds: generated.suggestedProductIds,
-        seo: {
-          metaTitle: generated.seo.metaTitle,
-          metaDescription: generated.seo.metaDescription,
-          keywords: generated.seo.keywords,
-          seoScore: generated.seo.seoScore,
-          internalLinks: generated.seo.internalLinks,
-        },
         status: ArticleStatus.draft,
       },
       authorId,
@@ -284,24 +293,21 @@ export const blogArticleService = {
       hashtags: generated.hashtags,
       ctaText: generated.ctaText,
       ctaLink: generated.ctaLink,
+      contentType: input.contentType,
+      tone: input.tone,
+      audience: input.audience,
+      language: input.language,
+      season: input.season,
+      gender: input.gender,
+      style: input.style,
       generatedByAi: true,
       regenerateCount: (existing.regenerateCount ?? 0) + 1,
     });
 
-    await blogRepository.upsertSeo(id, {
-      metaTitle: generated.seo.metaTitle,
-      metaDescription: generated.seo.metaDescription,
-      keywords: generated.seo.keywords,
-      seoScore: generated.seo.seoScore,
-      internalLinks: generated.seo.internalLinks,
-    });
-
-    if (generated.suggestedProductIds.length) {
-      await blogRepository.replaceProductRefs(
-        id,
-        generated.suggestedProductIds,
-      );
-    }
+    await blogRepository.replaceProductRefs(
+      id,
+      generated.suggestedProductIds,
+    );
 
     const full = await blogRepository.findById(id);
     return {
@@ -329,17 +335,6 @@ export const blogArticleService = {
   },
 
   async applyRelations(articleId: string, input: UpsertBlogArticleInput) {
-    if (input.seo) {
-      await blogRepository.upsertSeo(articleId, {
-        metaTitle: input.seo.metaTitle,
-        metaDescription: input.seo.metaDescription,
-        keywords: input.seo.keywords ?? [],
-        ogImageUrl: input.seo.ogImageUrl ?? null,
-        canonicalUrl: input.seo.canonicalUrl ?? null,
-        seoScore: input.seo.seoScore ?? null,
-        internalLinks: input.seo.internalLinks ?? [],
-      });
-    }
     if (input.productIds) {
       await blogRepository.replaceProductRefs(articleId, input.productIds);
     }

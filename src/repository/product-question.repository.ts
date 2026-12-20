@@ -106,4 +106,8 @@ export const productQuestionRepository = {
   hide(id: string) {
     return selectOne<{ id: string; status: ProductQuestionStatus }>(NS, "hide", { id });
   },
+
+  unhide(id: string) {
+    return selectOne<{ id: string; status: ProductQuestionStatus }>(NS, "unhide", { id });
+  },
 };

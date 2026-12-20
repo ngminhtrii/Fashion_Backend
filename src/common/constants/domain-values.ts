@@ -53,7 +53,6 @@ export type CancelRequestStatus = "pending" | "approved" | "rejected";
 export type ArticleStatus = "draft" | "published" | "archived";
 
 export type BlogContentType =
-  | "seo_article"
   | "fashion_blog"
   | "trend_article"
   | "product_marketing"

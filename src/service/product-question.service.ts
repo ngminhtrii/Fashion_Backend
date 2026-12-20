@@ -82,18 +82,18 @@ export const productQuestionService = {
   async answer(id: string, answer: string, adminId: string) {
     const existing = await productQuestionRepository.findById(id);
     if (!existing) throw new AppError(ErrorMessages.QUESTION_NOT_FOUND, 404);
-    if (existing.status === PRODUCT_QUESTION_STATUS.ANSWERED) {
-      throw new AppError(ErrorMessages.QUESTION_ALREADY_ANSWERED, 400);
-    }
     if (existing.status === PRODUCT_QUESTION_STATUS.HIDDEN) {
       throw new AppError(ErrorMessages.QUESTION_ALREADY_HIDDEN, 400);
     }
 
     const updated = await productQuestionRepository.answer(id, answer, adminId);
-    if (!updated) throw new AppError(ErrorMessages.QUESTION_ALREADY_ANSWERED, 400);
+    if (!updated) throw new AppError(ErrorMessages.QUESTION_NOT_FOUND, 404);
     return {
       data: updated,
-      message: SuccessMessages.QUESTION_ANSWERED,
+      message:
+        existing.status === PRODUCT_QUESTION_STATUS.ANSWERED
+          ? "Đã cập nhật câu trả lời"
+          : SuccessMessages.QUESTION_ANSWERED,
       statusCode: 200,
     };
   },
@@ -110,6 +110,22 @@ export const productQuestionService = {
     return {
       data: updated,
       message: SuccessMessages.QUESTION_HIDDEN,
+      statusCode: 200,
+    };
+  },
+
+  async unhide(id: string) {
+    const existing = await productQuestionRepository.findById(id);
+    if (!existing) throw new AppError(ErrorMessages.QUESTION_NOT_FOUND, 404);
+    if (existing.status !== PRODUCT_QUESTION_STATUS.HIDDEN) {
+      throw new AppError(ErrorMessages.QUESTION_STATUS_INVALID, 400);
+    }
+
+    const updated = await productQuestionRepository.unhide(id);
+    if (!updated) throw new AppError(ErrorMessages.QUESTION_STATUS_INVALID, 400);
+    return {
+      data: updated,
+      message: "Đã hiện lại câu hỏi",
       statusCode: 200,
     };
   },

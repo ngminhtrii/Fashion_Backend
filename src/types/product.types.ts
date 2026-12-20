@@ -58,7 +58,10 @@ type VariantSizeItem = {
 type ProductVariantItem = {
   id: string;
   price: number;
+  costPrice: number;
   percentDiscount: number;
+  priceFinal: number;
+  profit: number;
   isActive: boolean;
   deletedAt: Date | null;
   color: {

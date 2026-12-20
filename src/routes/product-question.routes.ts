@@ -6,6 +6,7 @@ import {
   answerProductQuestion,
   hideProductQuestion,
   listAdminQuestions,
+  unhideProductQuestion,
 } from "../controller/product-question.controller";
 import { answerProductQuestionSchema } from "../dto/product-question/product-question.schemas";
 
@@ -15,5 +16,6 @@ router.use(authenticate, requireAdmin);
 router.get("/", listAdminQuestions);
 router.patch("/:id/answer", validateBody(answerProductQuestionSchema), answerProductQuestion);
 router.patch("/:id/hide", hideProductQuestion);
+router.patch("/:id/unhide", unhideProductQuestion);
 
 export default router;
