@@ -20,7 +20,9 @@ app.use(
     crossOriginResourcePolicy: { policy: "cross-origin" },
   }),
 );
-app.use("/uploads", express.static(getUploadRoot()));
+if (env.localUploadsServingEnabled) {
+  app.use("/uploads", express.static(getUploadRoot()));
+}
 app.use(
   cors({
     origin: env.clientUrl,

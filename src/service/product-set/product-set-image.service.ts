@@ -1,7 +1,9 @@
 import path from "path";
 import {
-  deleteLocalUploadFile,
-  finalizeLocalUploads,
+  deleteStoredUpload,
+  finalizeStoredUploads,
+} from "../../common/utils/cloudinary-storage";
+import {
   slugifyFilenameBase,
   UPLOAD_FOLDERS,
 } from "../../common/utils/file-storage";
@@ -131,7 +133,7 @@ export const productSetImageService = {
     const set = await productSetRepository.findActiveById(setId);
     if (!set) throw new AppError(ErrorMessages.PRODUCT_SET_NOT_FOUND, 404);
 
-    const finalized = await finalizeLocalUploads(
+    const finalized = await finalizeStoredUploads(
       files,
       UPLOAD_FOLDERS.productSets,
       (index, file) => {
@@ -184,7 +186,7 @@ export const productSetImageService = {
     }
 
     if (image.public_id) {
-      await deleteLocalUploadFile(image.public_id);
+      await deleteStoredUpload(image.public_id);
     }
     await productSetRepository.deleteImageById(setId, imageId);
     await refreshCover(setId);

@@ -1,10 +1,9 @@
 import {
-  applyLocalUploadFieldsToFile,
-  deleteLocalUploadFile,
+  deleteStoredUpload,
   deleteUploadedFile,
-  finalizeLocalUpload,
-  UPLOAD_FOLDERS,
-} from "../common/utils/file-storage";
+  finalizeStoredUpload,
+} from "../common/utils/cloudinary-storage";
+import { UPLOAD_FOLDERS } from "../common/utils/file-storage";
 import { AppError } from "../exceptions/app-error";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { SuccessMessages } from "../common/constants/success-messages.vi";
@@ -27,23 +26,36 @@ export const imageService = {
     }
 
     const user = await requireUserWithAvatar(userId);
-    const fields = await finalizeLocalUpload(
+    const uploaded = await finalizeStoredUpload(
       file,
       UPLOAD_FOLDERS.avatars,
       `user-${userId.slice(0, 8)}-avatar`,
     );
-    const uploaded = applyLocalUploadFieldsToFile(file, fields);
 
     try {
-      await deleteLocalUploadFile(user.avatarPublicId);
       await imageRepository.updateAvatar(
         userId,
         uploaded.path,
         uploaded.filename,
       );
     } catch (err) {
-      await deleteUploadedFile(uploaded);
+      try {
+        await deleteUploadedFile(uploaded);
+      } catch (cleanupError) {
+        console.error(
+          "Could not remove the new avatar after update failure:",
+          cleanupError,
+        );
+      }
       throw err;
+    }
+
+    if (user.avatarPublicId) {
+      try {
+        await deleteStoredUpload(user.avatarPublicId);
+      } catch (error) {
+        console.error("Could not remove the replaced avatar:", error);
+      }
     }
 
     return {
@@ -58,8 +70,12 @@ export const imageService = {
       throw new AppError(ErrorMessages.NO_AVATAR, 400);
     }
 
-    await deleteLocalUploadFile(user.avatarPublicId);
     await imageRepository.clearAvatar(userId);
+    try {
+      await deleteStoredUpload(user.avatarPublicId);
+    } catch (error) {
+      console.error("Could not remove the deleted avatar:", error);
+    }
 
     return { data: null, message: SuccessMessages.AVATAR_DELETED };
   },

@@ -2,11 +2,11 @@ import { Response } from "express";
 import { AppError } from "../exceptions/app-error";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { asyncHandler } from "../common/utils/async-handler";
+import { UPLOAD_FOLDERS } from "../common/utils/file-storage";
 import {
-  UPLOAD_FOLDERS,
   deleteUploadedFile,
-  finalizeLocalUpload,
-} from "../common/utils/file-storage";
+  finalizeStoredUpload,
+} from "../common/utils/cloudinary-storage";
 import { AuthRequest } from "../middleware/auth.middleware";
 import { orderService } from "../service/order.service";
 import {
@@ -198,7 +198,7 @@ export const markDelivered = asyncHandler(
     }
     try {
       const proofUrl = file
-        ? (await finalizeLocalUpload(file, UPLOAD_FOLDERS.deliveryProofs, `delivery-${id}`)).url
+        ? (await finalizeStoredUpload(file, UPLOAD_FOLDERS.deliveryProofs, `delivery-${id}`)).path
         : undefined;
       const result = await orderService.markDelivered(
         id,
@@ -209,7 +209,7 @@ export const markDelivered = asyncHandler(
       );
       respondSuccess(res, result);
     } catch (error) {
-      await deleteUploadedFile(file, UPLOAD_FOLDERS.deliveryProofs);
+      await deleteUploadedFile(file);
       throw error;
     }
   },
@@ -359,7 +359,7 @@ export const shipperAcceptOrder = asyncHandler(
       throw new AppError(ErrorMessages.ORDER_PICKUP_PROOF_REQUIRED, 400);
     }
     try {
-      const uploaded = await finalizeLocalUpload(
+      const uploaded = await finalizeStoredUpload(
         file,
         UPLOAD_FOLDERS.deliveryProofs,
         `pickup-${id}`,
@@ -369,11 +369,11 @@ export const shipperAcceptOrder = asyncHandler(
         req.user!.id,
         req.user!.role,
         note,
-        uploaded.url,
+        uploaded.path,
       );
       respondSuccess(res, result);
     } catch (error) {
-      await deleteUploadedFile(file, UPLOAD_FOLDERS.deliveryProofs);
+      await deleteUploadedFile(file);
       throw error;
     }
   },

@@ -1,10 +1,10 @@
 import { SLUG_MODEL } from "../common/constants/slug.constants";
 import { generateSlugFromName } from "../common/utils/slug";
 import {
-  deleteLocalUploadFile,
+  deleteStoredUpload,
   finalizeBrandLogoUpload,
-  resolveBrandLogoBasename,
-} from "../common/utils/file-storage";
+} from "../common/utils/cloudinary-storage";
+import { resolveBrandLogoBasename } from "../common/utils/file-storage";
 import { AppError } from "../exceptions/app-error";
 import { toCreateBrandParam } from "../dto/brand/param/create-brand.param";
 import { toUpdateBrandParam } from "../dto/brand/param/update-brand.param";
@@ -153,26 +153,40 @@ export const brandService = {
     const uploadedLogo = await finalizeBrandLogoUpload(logoFile, logoBasename);
     const oldLogoPublicId = brand.logo_public_id;
 
-    try {
-      const updatedBrand = await brandRepository.update(
-        toUpdateBrandParam(brandId, {
-          logoUrl: uploadedLogo.logoUrl,
-          logoPublicId: uploadedLogo.logoPublicId,
-        }),
-      );
-      if (!updatedBrand) {
-        throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 500);
+    const updatedBrand = await brandRepository.update(
+      toUpdateBrandParam(brandId, {
+        logoUrl: uploadedLogo.logoUrl,
+        logoPublicId: uploadedLogo.logoPublicId,
+      }),
+    ).catch(async (error) => {
+      try {
+        await deleteStoredUpload(uploadedLogo.logoPublicId);
+      } catch (cleanupError) {
+        console.error(
+          "Could not remove the new brand logo after update failure:",
+          cleanupError,
+        );
       }
-      await deleteLocalUploadFile(oldLogoPublicId);
-      return {
-        data: toBrandResponse(updatedBrand),
-        message: SuccessMessages.BRAND_LOGO_UPLOADED_SUCCESSFULLY,
-        statusCode: 200,
-      };
-    } catch (error) {
-      await deleteLocalUploadFile(uploadedLogo.logoPublicId);
       throw error;
+    });
+    if (!updatedBrand) {
+      await deleteStoredUpload(uploadedLogo.logoPublicId);
+      throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 500);
     }
+
+    if (oldLogoPublicId) {
+      try {
+        await deleteStoredUpload(oldLogoPublicId);
+      } catch (error) {
+        console.error("Could not remove the replaced brand logo:", error);
+      }
+    }
+
+    return {
+      data: toBrandResponse(updatedBrand),
+      message: SuccessMessages.BRAND_LOGO_UPLOADED_SUCCESSFULLY,
+      statusCode: 200,
+    };
   },
 
   async removeBrandLogo(brandId: string): Promise<BrandSuccessResponse> {
@@ -184,8 +198,6 @@ export const brandService = {
       throw new AppError(ErrorMessages.BRAND_NO_LOGO, 400);
     }
 
-    await deleteLocalUploadFile(brand.logo_public_id);
-
     const updatedBrand = await brandRepository.update(
       toUpdateBrandParam(brandId, {
         logoUrl: null,
@@ -194,6 +206,11 @@ export const brandService = {
     );
     if (!updatedBrand) {
       throw new AppError(ErrorMessages.BRAND_NOT_FOUND, 500);
+    }
+    try {
+      await deleteStoredUpload(brand.logo_public_id);
+    } catch (error) {
+      console.error("Could not remove the brand logo:", error);
     }
     return {
       data: toBrandResponse(updatedBrand),

@@ -1,6 +1,7 @@
 import {
-  applyLocalUploadFieldsToFile,
-  finalizeLocalUpload,
+  finalizeStoredUpload,
+} from "../common/utils/cloudinary-storage";
+import {
   slugifyFilenameBase,
   UPLOAD_FOLDERS,
 } from "../common/utils/file-storage";
@@ -19,12 +20,11 @@ export const adminUploadService = {
       path.parse(file.originalname).name,
       "banner",
     );
-    const fields = await finalizeLocalUpload(
+    const uploaded = await finalizeStoredUpload(
       file,
       UPLOAD_FOLDERS.siteBanners,
       basename,
     );
-    const uploaded = applyLocalUploadFieldsToFile(file, fields);
 
     return {
       data: { url: uploaded.path, publicId: uploaded.filename },

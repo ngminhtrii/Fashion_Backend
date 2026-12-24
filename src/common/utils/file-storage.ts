@@ -94,110 +94,6 @@ export const slugifyFilenameBase = (
   return slug.slice(0, 60);
 };
 
-/**
- * Chọn tên file duy nhất
- * @param directory - Thư mục
- * @param base - Tên file
- * @param ext - Phần mở rộng
- * @returns Tên file duy nhất
- */
-export const pickUniqueFilename = (
-  directory: string,
-  base: string,
-  ext: string,
-): string => {
-  const safeExt = ext.startsWith(".") ? ext : `.${ext}`;
-  let name = `${base}${safeExt}`;
-  let n = 1;
-  while (fs.existsSync(path.join(directory, name))) {
-    name = `${base}-${n}${safeExt}`;
-    n += 1;
-  }
-  return name;
-};
-
-export type LocalUploadFields = { url: string; publicId: string };
-
-/**
- * Xây dựng trường logo thương hiệu
- * @param folder - Thư mục
- * @param filename - Tên file
- * @returns Trường logo thương hiệu
- */
-export const buildLocalUploadFields = (
-  folder: UploadFolder,
-  filename: string,
-): LocalUploadFields => {
-  const publicId = `${folder}/${filename}`;
-  const base = env.apiPublicUrl.replace(/\/$/, "");
-  return { url: `${base}/uploads/${publicId}`, publicId };
-};
-
-/**
- * Đổi tên file tạm multer sang tên cuối và trả về url / publicId (storage key)
- * @param file - File
- * @param folder - Thư mục
- * @param basename - Tên file
- * @returns Trường logo thương hiệu
- */
-export const finalizeLocalUpload = async (
-  file: Express.Multer.File,
-  folder: UploadFolder,
-  basename: string,
-): Promise<LocalUploadFields> => {
-  const dir = ensureUploadDirectory(folder);
-  const ext = getFileExtension(file.originalname);
-  const finalName = pickUniqueFilename(dir, basename, ext);
-  const currentPath = path.join(dir, file.filename);
-  const finalPath = path.join(dir, finalName);
-  if (file.filename !== finalName) {
-    await fsPromises.rename(currentPath, finalPath);
-    file.filename = finalName;
-  }
-  return buildLocalUploadFields(folder, file.filename);
-};
-
-/**
- * Áp dụng trường logo thương hiệu vào file
- * @param file - File
- * @param fields - Trường logo thương hiệu
- * @returns File đã áp dụng trường logo thương hiệu
- */
-export const applyLocalUploadFieldsToFile = (
-  file: Express.Multer.File,
-  fields: LocalUploadFields,
-): Express.Multer.File & { path: string; filename: string } => {
-  Object.assign(file, { path: fields.url, filename: fields.publicId });
-  return file as Express.Multer.File & { path: string; filename: string };
-};
-
-/**
- * Kết thúc upload nhiều file
- * @param files - Các file
- * @param folder - Thư mục
- * @param basenameFor - Hàm xử lý tên file
- * @returns Các file đã kết thúc upload
- */
-export const finalizeLocalUploads = async (
-  files: Express.Multer.File[],
-  folder: UploadFolder,
-  basenameFor: (index: number, file: Express.Multer.File) => string,
-): Promise<Array<Express.Multer.File & { path: string; filename: string }>> => {
-  const results: Array<
-    Express.Multer.File & { path: string; filename: string }
-  > = [];
-  for (let i = 0; i < files.length; i += 1) {
-    const file = files[i];
-    const fields = await finalizeLocalUpload(
-      file,
-      folder,
-      basenameFor(i, file),
-    );
-    results.push(applyLocalUploadFieldsToFile(file, fields));
-  }
-  return results;
-};
-
 export type BrandLogoBasenameInput = {
   name?: string;
   slug?: string;
@@ -228,52 +124,6 @@ export const resolveBrandLogoBasename = ({
 };
 
 /**
- * Kết thúc upload logo thương hiệu
- * @param file - File logo
- * @param basename - Tên file logo
- * @returns Trường logo thương hiệu
- */
-export const finalizeBrandLogoUpload = async (
-  file: Express.Multer.File,
-  basename: string,
-): Promise<{ logoUrl: string; logoPublicId: string }> => {
-  const { url, publicId } = await finalizeLocalUpload(
-    file,
-    UPLOAD_FOLDERS.brands,
-    basename,
-  );
-  return { logoUrl: url, logoPublicId: publicId };
-};
-
-/**
- * Xóa file vừa upload
- * @param file - File
- * @param folder - Thư mục
- * @returns void
- */
-export const deleteUploadedFile = async (
-  file?: Express.Multer.File | null,
-  folder?: UploadFolder,
-): Promise<void> => {
-  if (!file?.filename) return;
-  const key = file.filename.includes("/")
-    ? file.filename
-    : folder
-      ? `${folder}/${file.filename}`
-      : file.filename;
-  await deleteLocalUploadFile(key);
-};
-
-/**
- * Xóa file logo thương hiệu
- * @param file - File logo
- * @returns void
- */
-export const deleteUploadedBrandLogoFile = (
-  file?: Express.Multer.File | null,
-): Promise<void> => deleteUploadedFile(file, UPLOAD_FOLDERS.brands);
-
-/**
  * Xóa file vừa upload
  * @param storageKey - Storage key
  * @returns void
@@ -285,7 +135,11 @@ export const deleteLocalUploadFile = async (
   const root = getUploadRoot();
   const absolute = path.resolve(root, storageKey);
   if (!absolute.startsWith(`${root}${path.sep}`)) return;
-  await fsPromises.unlink(absolute).catch(() => undefined);
+  try {
+    await fsPromises.unlink(absolute);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
 };
 
 /**

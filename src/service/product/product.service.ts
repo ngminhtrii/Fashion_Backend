@@ -1,7 +1,9 @@
 import path from "path";
 import {
-  deleteLocalUploadFile,
-  finalizeLocalUploads,
+  deleteStoredUpload,
+  finalizeStoredUploads,
+} from "../../common/utils/cloudinary-storage";
+import {
   slugifyFilenameBase,
   UPLOAD_FOLDERS,
 } from "../../common/utils/file-storage";
@@ -112,7 +114,7 @@ export const productService = {
 
     let finalizedFiles: UploadedProductFile[] | undefined;
     if (files?.length) {
-      finalizedFiles = await finalizeLocalUploads(
+      finalizedFiles = await finalizeStoredUploads(
         files,
         UPLOAD_FOLDERS.products,
         (index, file) => {
@@ -143,7 +145,7 @@ export const productService = {
     } catch (err) {
       if (finalizedFiles?.length) {
         await Promise.all(
-          finalizedFiles.map((f) => deleteLocalUploadFile(f.filename)),
+          finalizedFiles.map((f) => deleteStoredUpload(f.filename)),
         );
       }
       throw err;

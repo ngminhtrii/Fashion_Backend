@@ -41,7 +41,9 @@ function prepareShownProducts(
 ): { products: ShownProduct[]; attachments: Attachment[] } {
   const attachments: Attachment[] = [];
   const products = rows.map((row, index) => {
-    const localPath = resolveLocalUploadFile(row.imageUrl);
+    const localPath = env.localUploadsServingEnabled
+      ? resolveLocalUploadFile(row.imageUrl)
+      : null;
     let imageSrc = row.imageUrl;
     if (localPath) {
       const cid = `product-${index}`;

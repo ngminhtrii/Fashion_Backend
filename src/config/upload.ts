@@ -1,11 +1,11 @@
 import { randomUUID } from "crypto";
+import type { Request, RequestHandler, Response } from "express";
 import multer from "multer";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import {
   AVATAR_MAX_BYTES,
   BLOG_COVER_MAX_BYTES,
   BRAND_LOGO_MAX_BYTES,
-  ensureUploadDirectory,
   getFileExtension,
   isBrandLogoExtensionAllowed,
   isBrandLogoMimeTypeAllowed,
@@ -17,10 +17,12 @@ import {
   REVIEW_IMAGE_MAX_BYTES,
   REVIEW_IMAGE_MAX_COUNT,
   SITE_BANNER_MAX_BYTES,
-  UPLOAD_FOLDERS,
   VARIANT_IMAGE_MAX_BYTES,
-  type UploadFolder,
 } from "../common/utils/file-storage";
+import {
+  deleteTemporaryUpload,
+  getTemporaryUploadDirectory,
+} from "../common/utils/upload-temp";
 
 const createImageFileFilter =
   (
@@ -48,24 +50,73 @@ const brandLogoFileFilter = createImageFileFilter(
   ErrorMessages.BRAND_LOGO_INVALID_TYPE,
 );
 
-const diskStorageFor = (folder: UploadFolder) =>
+const diskStorageFor = () =>
   multer.diskStorage({
     destination: (_req, _file, cb) =>
-      cb(null, ensureUploadDirectory(folder)),
+      cb(null, getTemporaryUploadDirectory()),
     filename: (_req, file, cb) => {
       const ext = getFileExtension(file.originalname);
       cb(null, `tmp-${randomUUID()}${ext}`);
     },
   });
 
-export const uploadBrandLogo = multer({
-  storage: diskStorageFor(UPLOAD_FOLDERS.brands),
+const registerTemporaryFileCleanup = (req: Request, res: Response): void => {
+  const files: Express.Multer.File[] = [];
+  if (req.file) files.push(req.file);
+  if (Array.isArray(req.files)) {
+    files.push(...req.files);
+  } else if (req.files) {
+    Object.values(req.files).forEach((fieldFiles) => files.push(...fieldFiles));
+  }
+  const temporaryPaths = files.map((file) => file.path);
+
+  let started = false;
+  const cleanup = (): void => {
+    if (started) return;
+    started = true;
+    void Promise.all(
+      temporaryPaths.map(async (filePath) => {
+        try {
+          await deleteTemporaryUpload(filePath);
+        } catch (error) {
+          console.error("Could not remove a temporary image upload:", error);
+        }
+      }),
+    );
+  };
+  res.once("finish", cleanup);
+  res.once("close", cleanup);
+};
+
+const withTemporaryFileCleanup = (
+  middleware: RequestHandler,
+): RequestHandler =>
+  (req, res, next) =>
+    middleware(req, res, (error) => {
+      registerTemporaryFileCleanup(req, res);
+      next(error);
+    });
+
+const createImageUpload = (
+  options: multer.Options,
+): {
+  single: (fieldName: string) => RequestHandler;
+  array: (fieldName: string, maxCount?: number) => RequestHandler;
+} => {
+  const upload = multer({ ...options, storage: diskStorageFor() });
+  return {
+    single: (fieldName) => withTemporaryFileCleanup(upload.single(fieldName)),
+    array: (fieldName, maxCount) =>
+      withTemporaryFileCleanup(upload.array(fieldName, maxCount)),
+  };
+};
+
+export const uploadBrandLogo = createImageUpload({
   limits: { fileSize: BRAND_LOGO_MAX_BYTES, files: 1 },
   fileFilter: brandLogoFileFilter,
 });
 
-export const uploadAvatar = multer({
-  storage: diskStorageFor(UPLOAD_FOLDERS.avatars),
+export const uploadAvatar = createImageUpload({
   limits: { fileSize: AVATAR_MAX_BYTES, files: 1 },
   fileFilter: imageFileFilter,
 });
@@ -82,50 +133,42 @@ export const uploadProductImportFile = multer({
   },
 });
 
-export const uploadProductImages = multer({
-  storage: diskStorageFor(UPLOAD_FOLDERS.products),
+export const uploadProductImages = createImageUpload({
   limits: { fileSize: PRODUCT_IMAGE_MAX_BYTES },
   fileFilter: imageFileFilter,
 });
 
-export const uploadVariantImages = multer({
-  storage: diskStorageFor(UPLOAD_FOLDERS.variants),
+export const uploadVariantImages = createImageUpload({
   limits: { fileSize: VARIANT_IMAGE_MAX_BYTES },
   fileFilter: imageFileFilter,
 });
 
-export const uploadSiteBanner = multer({
-  storage: diskStorageFor(UPLOAD_FOLDERS.siteBanners),
+export const uploadSiteBanner = createImageUpload({
   limits: { fileSize: SITE_BANNER_MAX_BYTES, files: 1 },
   fileFilter: imageFileFilter,
 });
 
-export const uploadProductSetImages = multer({
-  storage: diskStorageFor(UPLOAD_FOLDERS.productSets),
+export const uploadProductSetImages = createImageUpload({
   limits: { fileSize: PRODUCT_SET_IMAGE_MAX_BYTES },
   fileFilter: imageFileFilter,
 });
 
-export const uploadDeliveryProof = multer({
-  storage: diskStorageFor(UPLOAD_FOLDERS.deliveryProofs),
+export const uploadDeliveryProof = createImageUpload({
   limits: { fileSize: PRODUCT_IMAGE_MAX_BYTES, files: 1 },
   fileFilter: imageFileFilter,
 });
 
-export const uploadCouponImage = multer({
-  storage: diskStorageFor(UPLOAD_FOLDERS.coupons),
+export const uploadCouponImage = createImageUpload({
   limits: { fileSize: COUPON_IMAGE_MAX_BYTES, files: 1 },
   fileFilter: imageFileFilter,
 });
 
-export const uploadBlogCoverImage = multer({
-  storage: diskStorageFor(UPLOAD_FOLDERS.blogCovers),
+export const uploadBlogCoverImage = createImageUpload({
   limits: { fileSize: BLOG_COVER_MAX_BYTES, files: 1 },
   fileFilter: imageFileFilter,
 });
 
-export const uploadReviewImages = multer({
-  storage: diskStorageFor(UPLOAD_FOLDERS.reviews),
+export const uploadReviewImages = createImageUpload({
   limits: { fileSize: REVIEW_IMAGE_MAX_BYTES, files: REVIEW_IMAGE_MAX_COUNT },
   fileFilter: imageFileFilter,
 });

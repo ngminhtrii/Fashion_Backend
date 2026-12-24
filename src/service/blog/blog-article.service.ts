@@ -5,7 +5,9 @@ import { blogContentAiService } from "./blog-content-ai.service";
 import { sanitizeArticleContent } from "../../common/utils/sanitize-content.util";
 import { buildPagination } from "../../common/utils/response";
 import {
-  finalizeLocalUpload,
+  finalizeStoredUpload,
+} from "../../common/utils/cloudinary-storage";
+import {
   UPLOAD_FOLDERS,
 } from "../../common/utils/file-storage";
 import type {
@@ -138,13 +140,13 @@ export const blogArticleService = {
 
   async uploadCoverImage(file?: Express.Multer.File) {
     if (!file) throw new AppError("Vui lòng chọn ảnh bìa", 400);
-    const uploaded = await finalizeLocalUpload(
+    const uploaded = await finalizeStoredUpload(
       file,
       UPLOAD_FOLDERS.blogCovers,
       `blog-cover-${Date.now().toString(36)}`,
     );
     return {
-      data: { url: uploaded.url },
+      data: { url: uploaded.path },
       message: "Đã tải ảnh bìa lên thành công",
     };
   },

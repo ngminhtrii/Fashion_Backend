@@ -18,6 +18,14 @@ export const env = {
   uploadDir:
     process.env.UPLOAD_DIR?.trim() ||
     path.join(process.cwd(), 'uploads'),
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME?.trim() || '',
+    apiKey: process.env.CLOUDINARY_API_KEY?.trim() || '',
+    apiSecret: process.env.CLOUDINARY_API_SECRET?.trim() || '',
+  },
+  localUploadsServingEnabled: ['true', '1', 'yes'].includes(
+    process.env.LOCAL_UPLOADS_SERVING_ENABLED?.trim().toLowerCase() ?? '',
+  ),
   isProduction: process.env.NODE_ENV === 'production',
   rateLimitEnabled: parseRateLimitEnabled(),
   geminiApiKey: process.env.GEMINI_API_KEY?.trim() ?? '',

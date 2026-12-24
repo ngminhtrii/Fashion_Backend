@@ -11,8 +11,10 @@ import type {
 } from "../dto/coupon/coupon.schemas";
 import { applyCouponDiscount } from "../common/utils/coupon-discount.util";
 import {
-  deleteLocalUploadFile,
-  finalizeLocalUpload,
+  deleteStoredUpload,
+  finalizeStoredUpload,
+} from "../common/utils/cloudinary-storage";
+import {
   slugifyFilenameBase,
   UPLOAD_FOLDERS,
 } from "../common/utils/file-storage";
@@ -124,13 +126,13 @@ export const couponService = {
     let imageUrl: string | null = null;
     let imagePublicId: string | null = null;
     if (imageFile) {
-      const uploaded = await finalizeLocalUpload(
+      const uploaded = await finalizeStoredUpload(
         imageFile,
         UPLOAD_FOLDERS.coupons,
         `coupon-${slugifyFilenameBase(input.code, "coupon")}`,
       );
-      imageUrl = uploaded.url;
-      imagePublicId = uploaded.publicId;
+      imageUrl = uploaded.path;
+      imagePublicId = uploaded.filename;
     }
 
     try {
@@ -156,7 +158,14 @@ export const couponService = {
         statusCode: 201,
       };
     } catch (error) {
-      await deleteLocalUploadFile(imagePublicId);
+      try {
+        await deleteStoredUpload(imagePublicId);
+      } catch (cleanupError) {
+        console.error(
+          "Could not remove the coupon image after creation failure:",
+          cleanupError,
+        );
+      }
       throw error;
     }
   },
@@ -178,29 +187,41 @@ export const couponService = {
     const patch = buildCouponUpdateInput(input);
     let uploadedPublicId: string | null = null;
     if (imageFile) {
-      const uploaded = await finalizeLocalUpload(
+      const uploaded = await finalizeStoredUpload(
         imageFile,
         UPLOAD_FOLDERS.coupons,
         `coupon-${slugifyFilenameBase(existing.code, "coupon")}`,
       );
-      patch.imageUrl = uploaded.url;
-      patch.imagePublicId = uploaded.publicId;
-      uploadedPublicId = uploaded.publicId;
+      patch.imageUrl = uploaded.path;
+      patch.imagePublicId = uploaded.filename;
+      uploadedPublicId = uploaded.filename;
     }
 
-    try {
-      const coupon = await couponRepository.update(
+    const coupon = await couponRepository
+      .update(
         id,
         patch as Parameters<typeof couponRepository.update>[1],
-      );
-      if (uploadedPublicId && existing.imagePublicId) {
-        await deleteLocalUploadFile(existing.imagePublicId);
+      )
+      .catch(async (error) => {
+        try {
+          await deleteStoredUpload(uploadedPublicId);
+        } catch (cleanupError) {
+          console.error(
+            "Could not remove the new coupon image after update failure:",
+            cleanupError,
+          );
+        }
+        throw error;
+      });
+
+    if (uploadedPublicId && existing.imagePublicId) {
+      try {
+        await deleteStoredUpload(existing.imagePublicId);
+      } catch (error) {
+        console.error("Could not remove the replaced coupon image:", error);
       }
-      return { data: coupon, message: SuccessMessages.COUPON_UPDATED };
-    } catch (error) {
-      await deleteLocalUploadFile(uploadedPublicId);
-      throw error;
     }
+    return { data: coupon, message: SuccessMessages.COUPON_UPDATED };
   },
 
   /**

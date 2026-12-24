@@ -1,7 +1,9 @@
 import path from "path";
 import {
-  deleteLocalUploadFile,
-  finalizeLocalUploads,
+  deleteStoredUpload,
+  finalizeStoredUploads,
+} from "../common/utils/cloudinary-storage";
+import {
   slugifyFilenameBase,
   UPLOAD_FOLDERS,
 } from "../common/utils/file-storage";
@@ -205,7 +207,7 @@ export const variantService = {
     const existing = await variantRepository.findActiveByIdPlain(id);
     if (!existing) throw new AppError(ErrorMessages.VARIANT_NOT_FOUND, 404);
 
-    const finalized = await finalizeLocalUploads(
+    const finalized = await finalizeStoredUploads(
       files,
       UPLOAD_FOLDERS.variants,
       (index, file) => {
@@ -250,7 +252,7 @@ export const variantService = {
     const image = await variantRepository.findImage(variantId, imageId);
     if (!image) throw new AppError(ErrorMessages.IMAGE_NOT_FOUND, 404);
 
-    await deleteLocalUploadFile(image.publicId);
+    await deleteStoredUpload(image.publicId);
     await variantRepository.deleteImage(imageId);
 
     if (image.isMain) {

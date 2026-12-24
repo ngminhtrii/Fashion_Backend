@@ -1,7 +1,9 @@
 import path from "path";
 import {
-  deleteLocalUploadFile,
-  finalizeLocalUploads,
+  deleteStoredUpload,
+  finalizeStoredUploads,
+} from "../../common/utils/cloudinary-storage";
+import {
   slugifyFilenameBase,
   UPLOAD_FOLDERS,
 } from "../../common/utils/file-storage";
@@ -12,7 +14,7 @@ const finalizeProductFiles = async (
   files: Express.Multer.File[],
   productId: string,
 ) =>
-  finalizeLocalUploads(files, UPLOAD_FOLDERS.products, (index, file) => {
+  finalizeStoredUploads(files, UPLOAD_FOLDERS.products, (index, file) => {
     const base = slugifyFilenameBase(
       path.parse(file.originalname).name,
       "product-image",
@@ -77,7 +79,7 @@ export const productImageService = {
     const image = await productRepository.findImageById(productId, imageId);
     if (!image) return;
 
-    await deleteLocalUploadFile(image.publicId as string);
+    await deleteStoredUpload(image.publicId as string);
     await productRepository.deleteImage(imageId);
 
     if (!image.isMain) return;
