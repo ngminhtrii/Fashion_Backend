@@ -27,6 +27,31 @@ describe("HTTP API (supertest)", () => {
     expect(Array.isArray(res.body.errors)).toBe(true);
   });
 
+  it("POST /api/v1/auth/login rejects invalid email format with 400", async () => {
+    const res = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email: "not-an-email", password: "secret" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+  });
+
+  it("POST /api/v1/auth/register rejects weak payload with 400", async () => {
+    const res = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ name: "A", email: "bad", password: "123" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.success).toBe(false);
+  });
+
+  it("GET /api/v1/auth/me returns 401 without token", async () => {
+    const res = await request(app).get("/api/v1/auth/me");
+
+    expect(res.status).toBe(401);
+    expect(res.body.success).toBe(false);
+  });
+
   it("POST /api/v1/auth/login rejects unknown user when DB is available", async () => {
     if (process.env.RUN_DB_INTEGRATION_TESTS !== "true") {
       return;

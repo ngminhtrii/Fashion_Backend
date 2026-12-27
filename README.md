@@ -54,6 +54,13 @@ Pipeline GitHub Actions (`.github/workflows/ci.yml`): `npm ci` → `build` → `
 
 Biến `RUN_DB_INTEGRATION_TESTS=true` bật thêm test đăng nhập sai tài khoản (401).
 
+## Docker (PostgreSQL local)
+
+```bash
+docker compose up -d postgres
+```
+
 ## Tài liệu kỹ thuật
 
 - [docs/DATA_ACCESS.md](docs/DATA_ACCESS.md) — lớp repository / MyBatis XML
+- [docs/TESTING.md](docs/TESTING.md) — tầng kiểm thử và lệnh test
