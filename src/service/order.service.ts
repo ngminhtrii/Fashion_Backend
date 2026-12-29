@@ -14,6 +14,13 @@ import {
   ORDER_STATUS_LABEL,
   shippingStatusForOrder,
 } from "../common/constants/order-status";
+import { ORDER_HISTORY_STATUS } from "../common/constants/order-history-status";
+import {
+  enrichOrderStatusHistoryNotes,
+  resolveShipperDisplayName,
+  shipperAssignmentHistoryNote,
+  shipperReassignmentHistoryNote,
+} from "../common/utils/order-status-history-notes";
 import { couponService } from "./coupon.service";
 import { paymentService } from "../modules/payment/payment.service";
 import {
@@ -588,8 +595,15 @@ async function executeAssignShipper(
   if (order.shipperId === shipperId) {
     throw new AppError(ErrorMessages.ORDER_SHIPPER_ALREADY_ASSIGNED, 400);
   }
-  await loadActiveShipper(shipperId);
+  const shipper = await loadActiveShipper(shipperId);
+  const newShipperName = shipper.name?.trim() || null;
   if (isPendingReassignment) {
+    const previousName = await resolveShipperDisplayName(order.shipperId);
+    const historyNote = shipperReassignmentHistoryNote(
+      newShipperName,
+      previousName,
+      note,
+    );
     await orderRepository.runTransaction(async (tx) => {
       await orderRepository.updateOrder(tx, orderId, {
         shipperId,
@@ -598,7 +612,7 @@ async function executeAssignShipper(
       await orderRepository.createOrderStatusHistory(tx, {
         orderId,
         status: ORDER_STATUS.AWAITING_SHIPPER,
-        note: note ?? `Đổi người giao hàng từ #${order.shipperId} sang #${shipperId}`,
+        note: historyNote,
         updatedById: adminUserId,
       });
     });
@@ -609,7 +623,7 @@ async function executeAssignShipper(
     from: order.status as OrderStatus,
     to: ORDER_STATUS.AWAITING_SHIPPER,
     actorId: adminUserId,
-    note: note ?? `Phân công người giao hàng #${shipperId}`,
+    note: shipperAssignmentHistoryNote(newShipperName, note),
     extra: { shipperId, assignedAt: new Date() },
   });
 }
@@ -773,6 +787,11 @@ export const orderService = {
     };
     const order = await orderRepository.findOrderByIdForDetail(where, isAdmin);
     if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+    if (order.statusHistory?.length) {
+      order.statusHistory = await enrichOrderStatusHistoryNotes(
+        order.statusHistory,
+      );
+    }
     return {
       data: mapPublicOrder(order),
       message: SuccessMessages.ORDER_RETRIEVED,
@@ -1380,8 +1399,8 @@ export const orderService = {
       });
       await orderRepository.createOrderStatusHistory(tx, {
         orderId,
-        status: ORDER_STATUS.DELIVERED,
-        note: `Khách gửi yêu cầu trả hàng: ${input.description}`,
+        status: ORDER_HISTORY_STATUS.RETURN_REQUESTED,
+        note: input.description,
         updatedById: userId,
       });
       return req;
@@ -1448,8 +1467,8 @@ export const orderService = {
       if (status === "approved") {
         await orderRepository.createOrderStatusHistory(tx, {
           orderId: returnReq.orderId,
-          status: ORDER_STATUS.DELIVERED,
-          note: `Duyệt yêu cầu trả hàng${adminResponse ? `: ${adminResponse}` : ""}`,
+          status: ORDER_HISTORY_STATUS.RETURN_APPROVED,
+          note: adminResponse ?? undefined,
           updatedById: adminUserId,
         });
       } else {
@@ -1458,8 +1477,8 @@ export const orderService = {
         });
         await orderRepository.createOrderStatusHistory(tx, {
           orderId: returnReq.orderId,
-          status: ORDER_STATUS.DELIVERED,
-          note: `Từ chối yêu cầu trả hàng${adminResponse ? `: ${adminResponse}` : ""}`,
+          status: ORDER_HISTORY_STATUS.RETURN_REJECTED,
+          note: adminResponse ?? undefined,
           updatedById: adminUserId,
         });
       }
@@ -1557,6 +1576,12 @@ export const orderService = {
     await orderRepository.runTransaction(async (tx) => {
       await orderRepository.updateReturnRequest(tx, requestId, {
         customerReturnTracking,
+      });
+      await orderRepository.createOrderStatusHistory(tx, {
+        orderId: returnReq.orderId,
+        status: ORDER_HISTORY_STATUS.RETURN_TRACKING,
+        note: customerReturnTracking,
+        updatedById: userId,
       });
     });
     return {
