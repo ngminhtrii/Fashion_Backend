@@ -19,6 +19,11 @@ import {
   toChatProductSummary,
 } from "../../mapper/ai-product.mapper";
 import { ExtractedIntent } from "../../types/ai/intent.types";
+import {
+  productConsultationService,
+  type ChatPageContext,
+} from "./product-consultation.service";
+import type { FitAssessment } from "../../common/utils/size-fit.util";
 
 const CHAT_HISTORY_LIMIT = 12;
 
@@ -52,6 +57,7 @@ export const aiChatService = {
       message: parsed.message,
       userId,
       guestId: parsed.guestId,
+      pageContext: parsed.pageContext,
     });
     return { data, message: SuccessMessages.AI_CHAT_REPLY_GENERATED };
   },
@@ -89,6 +95,7 @@ export const aiChatService = {
     message: string;
     userId?: string;
     guestId?: string;
+    pageContext?: ChatPageContext;
   }): Promise<ChatReply> {
     const message = options.message.trim();
     if (!message) throw new AppError(ErrorMessages.CHAT_MESSAGE_REQUIRED, 400);
@@ -117,7 +124,12 @@ export const aiChatService = {
 
     const { intent, source: intentSource } =
       await intentExtractorService.extract(message);
-    const toolContext = await this.buildToolContext(intent, options.userId);
+    const toolContext = await this.buildToolContext(
+      intent,
+      message,
+      options.userId,
+      options.pageContext,
+    );
     const reply = await aiResponseService.generateChatReply({
       message,
       historyText,
@@ -125,6 +137,7 @@ export const aiChatService = {
       toolData: toolContext.text,
       products: toolContext.searchResult?.products ?? [],
       userId: options.userId,
+      fitAssessment: toolContext.fitAssessment,
     });
 
     await aiRepository.createChatMessage({
@@ -190,7 +203,12 @@ export const aiChatService = {
     return session;
   },
 
-  async buildToolContext(intent: ExtractedIntent, userId?: string) {
+  async buildToolContext(
+    intent: ExtractedIntent,
+    userMessage: string,
+    userId?: string,
+    pageContext?: ChatPageContext,
+  ) {
     const parts: string[] = [];
     const metadata: Record<string, unknown> = { intent: intent.intent };
     let products: ChatReply["products"];
@@ -198,6 +216,34 @@ export const aiChatService = {
       | Awaited<ReturnType<typeof productSearchService.search>>
       | undefined;
     let searchMeta: Record<string, unknown> | undefined;
+    let fitAssessment: FitAssessment | null | undefined;
+
+    const shouldLoadProduct =
+      Boolean(pageContext?.productId) && intent.intent !== "order_status";
+
+    if (shouldLoadProduct && pageContext) {
+      const consultation = await productConsultationService.loadForChat(
+        pageContext,
+        userMessage,
+      );
+      if (consultation) {
+        parts.push(`PRODUCT_ON_PAGE:\n${JSON.stringify(consultation.product)}`);
+        metadata.productId = consultation.product.id;
+        if (consultation.fitAssessment) {
+          fitAssessment = consultation.fitAssessment;
+          parts.push(
+            `FIT_ASSESSMENT:\n${JSON.stringify(consultation.fitAssessment)}`,
+          );
+        }
+        products = [
+          {
+            id: consultation.product.id,
+            name: consultation.product.name,
+            slug: consultation.product.slug,
+          },
+        ];
+      }
+    }
 
     if (intent.intent === "support") {
       parts.push(`FAQ:\n${AI_STORE_FAQ}`);
@@ -249,6 +295,7 @@ export const aiChatService = {
       products,
       searchResult,
       searchMeta,
+      fitAssessment,
     };
   },
 };

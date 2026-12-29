@@ -56,6 +56,8 @@ const parseIntent = (raw?: string): AiIntent => {
   if (/order|don|đơn/.test(token)) return "order_status";
   if (/faq|support|policy|chinh sach|chính sách/.test(token)) return "support";
   if (/outfit|phoi|phối|combo|set/.test(token)) return "outfit_recommendation";
+  if (/consult|tu van|tư vấn|size|fit|product_consultation/.test(token))
+    return "product_consultation";
   if (/search|product|san pham|sản phẩm/.test(token)) return "product_search";
   return "casual_chat";
 };
@@ -98,7 +100,18 @@ export const fallbackIntentFromMessage = (message: string): ExtractedIntent => {
   if (/đơn|order|mã đơn/.test(lower)) {
     return { ...CASUAL_CHAT_INTENT, intent: "order_status", keywords: message };
   }
-  if (/giao|ship|đổi|trả|thanh toán|vnpay|cod|size|chính sách/.test(lower)) {
+  if (
+    /cao|nặng|kg|cm|vừa|chật|rộng|cỡ|mặc.*size|size.*vừa|1m\d|đang chọn|sản phẩm này|món này/.test(
+      lower,
+    )
+  ) {
+    return {
+      ...CASUAL_CHAT_INTENT,
+      intent: "product_consultation",
+      keywords: message.trim(),
+    };
+  }
+  if (/giao|ship|đổi|trả|thanh toán|vnpay|cod|chính sách/.test(lower)) {
     return { ...CASUAL_CHAT_INTENT, intent: "support", keywords: message };
   }
   if (/tìm|áo|quần|giày|váy|túi|mũ|outfit|phối/.test(lower)) {

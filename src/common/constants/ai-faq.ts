@@ -13,7 +13,7 @@ export const AI_STORE_FAQ = `
 - Liên hệ hotline hoặc chat hỗ trợ kèm mã đơn.
 
 ## Kích cỡ
-- Mỗi danh mục (quần áo, giày, mũ, túi, thắt lưng) có bảng size riêng trên trang chi tiết sản phẩm.
+- Mỗi danh mục có bảng size trên trang chi tiết; chat AI ước lượng vừa/chật/rộng khi khách cho số đo (cao/cân) hoặc đang xem sản phẩm.
 
 ## Khuyến mãi
 - Mã giảm giá áp dụng tại bước thanh toán nếu đủ điều kiện (giá trị đơn tối thiểu, hạn dùng).

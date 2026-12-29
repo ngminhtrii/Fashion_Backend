@@ -1,6 +1,7 @@
 export const AI_INTENTS = [
   'product_search',
   'outfit_recommendation',
+  'product_consultation',
   'support',
   'casual_chat',
   'order_status',

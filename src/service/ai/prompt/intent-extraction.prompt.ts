@@ -4,7 +4,8 @@ Nhiệm vụ: đọc tin nhắn khách và trả JSON hợp lệ duy nhất — 
 Các intent:
 - product_search: tìm/mua/xem sản phẩm cụ thể
 - outfit_recommendation: gợi ý phối đồ, set outfit, mặc đi đâu
-- support: chính sách giao hàng, đổi trả, thanh toán, size
+- product_consultation: hỏi size có vừa không, số đo (cao/nặng), chất liệu/form, so sánh size, sản phẩm đang xem
+- support: chính sách giao hàng, đổi trả, thanh toán (không hỏi size cụ thể một sản phẩm)
 - order_status: tra cứu đơn hàng (khi khách hỏi đơn/mã đơn)
 - casual_chat: chào hỏi, cảm ơn, không liên quan shop
 

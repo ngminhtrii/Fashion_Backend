@@ -4,6 +4,7 @@ import { AIRecommendationResponse } from "../../types/ai/product-search.types";
 import { toChatProductSummary } from "../../mapper/ai-product.mapper";
 import { ProductSearchHit } from "../../types/ai/product-search.types";
 import { buildChatResponseSystemPrompt } from "./prompt/chat-response.prompt";
+import type { FitAssessment } from "../../common/utils/size-fit.util";
 
 export const aiResponseService = {
   /**
@@ -19,12 +20,16 @@ export const aiResponseService = {
     products: ProductSearchHit[];
     userId?: string;
     aiUnavailable?: boolean;
+    fitAssessment?: FitAssessment | null;
   }): Promise<AIRecommendationResponse> {
-    const suggestions = [
-      "Tìm áo oversize nam",
-      "Gợi ý đồ đi cafe",
-      "Chính sách đổi trả",
-    ];
+    const suggestions =
+      options.fitAssessment?.followUpSuggestions?.length
+        ? options.fitAssessment.followUpSuggestions
+        : [
+            "Tìm áo oversize nam",
+            "Gợi ý đồ đi cafe",
+            "Chính sách đổi trả",
+          ];
 
     if (options.aiUnavailable || !geminiService.isAvailable()) {
       return {
@@ -33,6 +38,7 @@ export const aiResponseService = {
           options.message,
           options.userId,
           false,
+          options.fitAssessment,
         ),
         suggestions,
       };
@@ -65,6 +71,7 @@ USER: ${options.message}`;
             options.message,
             options.userId,
             true,
+            options.fitAssessment,
           ),
           suggestions,
         };
@@ -86,7 +93,15 @@ USER: ${options.message}`;
     message: string,
     userId?: string,
     quotaExceeded = false,
+    fitAssessment?: FitAssessment | null,
   ): string {
+    if (fitAssessment?.headline) {
+      const extra = fitAssessment.detail ? `\n\n${fitAssessment.detail}` : "";
+      const tail = quotaExceeded
+        ? "\n\n(Hạn mức AI tạm hết — đây là ước lượng tự động của shop.)"
+        : "";
+      return `${fitAssessment.headline}${extra}${tail}`;
+    }
     if (toolData.includes("ORDER_STATUS: Khách chưa đăng nhập")) {
       return "Quý khách vui lòng đăng nhập để shop tra cứu trạng thái đơn hàng nhé.";
     }
