@@ -4,7 +4,10 @@ import type { OrderStatus, PaymentStatus, PaymentMethod } from "../common/consta
 import { orderRepository } from "../repository/order.repository";
 import { userRepository } from "../repository/user.repository";
 import { generateOrderCode } from "../common/utils/order-code";
-import { calcShippingFee } from "../common/constants/order.constants";
+import {
+  calcShippingFee,
+  RETURN_REQUEST_WINDOW_DAYS,
+} from "../common/constants/order.constants";
 import {
   ADMIN_ASSIGNABLE_STATUSES,
   ORDER_STATUS,
@@ -478,6 +481,17 @@ async function cancelPendingOrder(
  * @param reason Lý do hủy
  * @returns Promise<{ data: { id: string }; message: string; statusCode: number }>
  */
+function assertWithinReturnWindow(deliveredAt: Date | null) {
+  if (!deliveredAt) {
+    throw new AppError(ErrorMessages.ORDER_RETURN_NOT_DELIVERED, 400);
+  }
+  const deadline = new Date(deliveredAt);
+  deadline.setDate(deadline.getDate() + RETURN_REQUEST_WINDOW_DAYS);
+  if (Date.now() > deadline.getTime()) {
+    throw new AppError(ErrorMessages.ORDER_RETURN_WINDOW_EXPIRED, 400);
+  }
+}
+
 async function submitCancelRequest(
   orderId: string,
   userId: string,
@@ -802,10 +816,13 @@ export const orderService = {
    * @param userId ID người dùng
    * @returns Promise<{ data: { id: string }; message: string; statusCode: number }>
    */
-  async listUserCancelRequests(userId: string) {
-    const data = await orderRepository.findUserCancelRequests(userId);
+  async listUserCancelRequests(userId: string, status?: string) {
+    let rows = await orderRepository.findUserCancelRequests(userId);
+    if (status && status !== "all") {
+      rows = rows.filter((row) => row.status === status);
+    }
     return {
-      data,
+      data: { cancelRequests: rows },
       message: SuccessMessages.ORDER_CANCEL_REQUESTS_RETRIEVED,
     };
   },
@@ -1235,10 +1252,11 @@ export const orderService = {
     if (params.status) {
       where.status = params.status;
     }
-    const [requests, total] = await Promise.all([
-      orderRepository.findManyCancelRequests(where, params.skip, params.limit),
-      orderRepository.countCancelRequests(where),
-    ]);
+    const [requests, total] = await orderRepository.findManyCancelRequests(
+      where,
+      params.skip,
+      params.limit,
+    );
     return {
       data: requests,
       total,
@@ -1322,6 +1340,228 @@ export const orderService = {
         status === "approved"
           ? SuccessMessages.ORDER_CANCEL_REQUEST_APPROVED
           : SuccessMessages.ORDER_CANCEL_REQUEST_REJECTED,
+    };
+  },
+
+  async submitReturnRequest(
+    orderId: string,
+    userId: string,
+    input: { reasonCategory: string; description: string },
+  ) {
+    const order = await orderRepository.findOrderFirst({ id: orderId, userId });
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+    if (order.status !== ORDER_STATUS.DELIVERED) {
+      throw new AppError(ErrorMessages.ORDER_RETURN_NOT_DELIVERED, 400);
+    }
+    if (
+      order.paymentStatus === "refunded" ||
+      order.paymentStatus === "partial_refund"
+    ) {
+      throw new AppError(ErrorMessages.ORDER_RETURN_ALREADY_REFUNDED, 400);
+    }
+    if (order.paymentStatus !== "paid") {
+      throw new AppError(ErrorMessages.ORDER_RETURN_PAYMENT_REQUIRED, 400);
+    }
+    assertWithinReturnWindow(order.deliveredAt);
+    const existing = await orderRepository.findReturnRequestByOrderId(orderId);
+    if (existing) {
+      throw new AppError(ErrorMessages.ORDER_RETURN_REQUEST_EXISTS, 409);
+    }
+
+    const request = await orderRepository.runTransaction(async (tx) => {
+      const req = await orderRepository.createReturnRequest(tx, {
+        orderId,
+        userId,
+        reasonCategory: input.reasonCategory,
+        description: input.description,
+      });
+      await orderRepository.updateOrder(tx, orderId, {
+        hasReturnRequest: true,
+      });
+      await orderRepository.createOrderStatusHistory(tx, {
+        orderId,
+        status: ORDER_STATUS.DELIVERED,
+        note: `Khách gửi yêu cầu trả hàng: ${input.description}`,
+        updatedById: userId,
+      });
+      return req;
+    });
+
+    return {
+      data: request,
+      message: SuccessMessages.ORDER_RETURN_REQUEST_SUBMITTED,
+      statusCode: 201,
+    };
+  },
+
+  async listUserReturnRequests(userId: string) {
+    const returnRequests =
+      await orderRepository.findUserReturnRequests(userId);
+    return {
+      data: { returnRequests },
+      message: SuccessMessages.ORDER_RETURN_REQUESTS_RETRIEVED,
+    };
+  },
+
+  async listAdminReturnRequests(params: {
+    skip: number;
+    limit: number;
+    status?: string;
+  }) {
+    const where: { status?: string } = {};
+    if (params.status) where.status = params.status;
+    const [requests, total] = await orderRepository.findManyReturnRequests(
+      where,
+      params.skip,
+      params.limit,
+    );
+    return {
+      data: requests,
+      total,
+      message: SuccessMessages.LIST_RETRIEVED_SUCCESSFULLY,
+    };
+  },
+
+  async processReturnRequest(
+    requestId: string,
+    adminUserId: string,
+    body: { status: "approved" | "rejected"; adminResponse?: string },
+  ) {
+    const { status, adminResponse } = body;
+    const returnReq = await orderRepository.findReturnRequestById(requestId);
+    if (!returnReq) {
+      throw new AppError(ErrorMessages.RETURN_REQUEST_NOT_FOUND, 404);
+    }
+    if (returnReq.status !== "pending") {
+      throw new AppError(ErrorMessages.RETURN_REQUEST_PROCESSED, 400);
+    }
+    const order = await orderRepository.findOrderById(returnReq.orderId);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+
+    await orderRepository.runTransaction(async (tx) => {
+      const resolvedAt = status === "rejected" ? new Date() : null;
+      await orderRepository.updateReturnRequest(tx, requestId, {
+        status,
+        adminResponse: adminResponse ?? null,
+        resolvedAt,
+      });
+      if (status === "approved") {
+        await orderRepository.createOrderStatusHistory(tx, {
+          orderId: returnReq.orderId,
+          status: ORDER_STATUS.DELIVERED,
+          note: `Duyệt yêu cầu trả hàng${adminResponse ? `: ${adminResponse}` : ""}`,
+          updatedById: adminUserId,
+        });
+      } else {
+        await orderRepository.updateOrder(tx, returnReq.orderId, {
+          hasReturnRequest: false,
+        });
+        await orderRepository.createOrderStatusHistory(tx, {
+          orderId: returnReq.orderId,
+          status: ORDER_STATUS.DELIVERED,
+          note: `Từ chối yêu cầu trả hàng${adminResponse ? `: ${adminResponse}` : ""}`,
+          updatedById: adminUserId,
+        });
+      }
+    });
+
+    return {
+      data: null,
+      message:
+        status === "approved"
+          ? SuccessMessages.ORDER_RETURN_REQUEST_APPROVED
+          : SuccessMessages.ORDER_RETURN_REQUEST_REJECTED,
+    };
+  },
+
+  async completePostDeliveryReturn(
+    requestId: string,
+    adminUserId: string,
+    note?: string,
+  ) {
+    const returnReq = await orderRepository.findReturnRequestById(requestId);
+    if (!returnReq) {
+      throw new AppError(ErrorMessages.RETURN_REQUEST_NOT_FOUND, 404);
+    }
+    if (returnReq.status !== "approved") {
+      throw new AppError(ErrorMessages.RETURN_REQUEST_NOT_APPROVED, 400);
+    }
+    const order = await orderRepository.findOrderById(returnReq.orderId);
+    if (!order) throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+    if (order.status !== ORDER_STATUS.DELIVERED) {
+      throw new AppError(ErrorMessages.ORDER_INVALID_STATE, 400);
+    }
+    if (order.paymentStatus !== "paid") {
+      throw new AppError(ErrorMessages.ORDER_REFUND_PAID_ONLY, 400);
+    }
+
+    assertPaymentStatusTransition(order.paymentStatus as PaymentStatus, "refunded");
+
+    await transitionOrder({
+      orderId: returnReq.orderId,
+      from: order.status as OrderStatus,
+      to: ORDER_STATUS.REFUNDED,
+      actorId: adminUserId,
+      note: note ?? "Hoàn tất trả hàng sau giao — ghi nhận hoàn tiền",
+      extra: { paymentStatus: "refunded" },
+      after: async (tx) => {
+        await tx.query(
+          `INSERT INTO order_payment_history (order_id, status, method, amount) VALUES ($1, $2, $3, $4)`,
+          [
+            returnReq.orderId,
+            "refunded",
+            order.paymentMethod,
+            order.totalAfterDiscountAndShipping,
+          ],
+        );
+        await restoreInventoryIfDeducted(
+          tx,
+          returnReq.orderId,
+          order.inventoryDeducted,
+        );
+        await releaseCouponOnCancel(tx, order.couponId, {
+          userId: order.userId,
+          resetUserCoupon: true,
+        });
+        await orderRepository.updateReturnRequest(tx, requestId, {
+          status: "completed",
+          resolvedAt: new Date(),
+        });
+        await orderRepository.updateOrder(tx, returnReq.orderId, {
+          hasReturnRequest: false,
+        });
+      },
+    });
+
+    return {
+      data: null,
+      message: SuccessMessages.ORDER_RETURN_COMPLETED,
+    };
+  },
+
+  async updateReturnTracking(
+    requestId: string,
+    userId: string,
+    customerReturnTracking: string,
+  ) {
+    const returnReq = await orderRepository.findReturnRequestById(requestId);
+    if (!returnReq) {
+      throw new AppError(ErrorMessages.RETURN_REQUEST_NOT_FOUND, 404);
+    }
+    if (returnReq.userId !== userId) {
+      throw new AppError(ErrorMessages.ORDER_NOT_FOUND, 404);
+    }
+    if (returnReq.status !== "approved") {
+      throw new AppError(ErrorMessages.RETURN_REQUEST_TRACKING_INVALID, 400);
+    }
+    await orderRepository.runTransaction(async (tx) => {
+      await orderRepository.updateReturnRequest(tx, requestId, {
+        customerReturnTracking,
+      });
+    });
+    return {
+      data: null,
+      message: SuccessMessages.ORDER_RETURN_TRACKING_UPDATED,
     };
   },
 

@@ -14,6 +14,10 @@ import {
   cancelOrderBodySchema,
   updateOrderStatusBodySchema,
   processCancelRequestBodySchema,
+  submitReturnRequestBodySchema,
+  processReturnRequestBodySchema,
+  completeReturnRequestBodySchema,
+  updateReturnTrackingBodySchema,
   confirmOrderBodySchema,
   updateShippingStatusBodySchema,
   markDeliveryFailedBodySchema,
@@ -121,7 +125,45 @@ export const cancelOrder = asyncHandler(
  */
 export const getUserCancelRequests = asyncHandler(
   async (req: AuthRequest, res: Response): Promise<void> => {
-    const result = await orderService.listUserCancelRequests(req.user!.id);
+    const result = await orderService.listUserCancelRequests(
+      req.user!.id,
+      firstQueryString(req.query.status),
+    );
+    respondSuccess(res, result);
+  },
+);
+
+export const submitReturnRequest = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const id = readPathParam(req.params.id, "order id");
+    const body = submitReturnRequestBodySchema.parse(req.body);
+    const result = await orderService.submitReturnRequest(
+      id,
+      req.user!.id,
+      body,
+    );
+    respondSuccess(res, result, { statusCode: result.statusCode });
+  },
+);
+
+export const getUserReturnRequests = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const result = await orderService.listUserReturnRequests(req.user!.id);
+    respondSuccess(res, result);
+  },
+);
+
+export const updateReturnTracking = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const requestId = readPathParam(req.params.requestId, "request id");
+    const { customerReturnTracking } = updateReturnTrackingBodySchema.parse(
+      req.body,
+    );
+    const result = await orderService.updateReturnTracking(
+      requestId,
+      req.user!.id,
+      customerReturnTracking,
+    );
     respondSuccess(res, result);
   },
 );
@@ -464,6 +506,49 @@ export const processCancelRequest = asyncHandler(
       requestId,
       req.user!.id,
       body,
+    );
+    respondSuccess(res, result);
+  },
+);
+
+export const getReturnRequests = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const { page, limit, skip } = getPaginationParams(req);
+    const result = await orderService.listAdminReturnRequests({
+      skip,
+      limit,
+      status: firstQueryString(req.query.status),
+    });
+    paginatedResponse(
+      res,
+      result.data,
+      buildPagination(page, limit, result.total),
+      result.message,
+    );
+  },
+);
+
+export const processReturnRequest = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const requestId = readPathParam(req.params.requestId, "request id");
+    const body = processReturnRequestBodySchema.parse(req.body);
+    const result = await orderService.processReturnRequest(
+      requestId,
+      req.user!.id,
+      body,
+    );
+    respondSuccess(res, result);
+  },
+);
+
+export const completePostDeliveryReturn = asyncHandler(
+  async (req: AuthRequest, res: Response): Promise<void> => {
+    const requestId = readPathParam(req.params.requestId, "request id");
+    const { note } = completeReturnRequestBodySchema.parse(req.body ?? {});
+    const result = await orderService.completePostDeliveryReturn(
+      requestId,
+      req.user!.id,
+      note,
     );
     respondSuccess(res, result);
   },

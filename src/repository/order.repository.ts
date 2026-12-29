@@ -8,6 +8,7 @@ import type {
   OrderPaymentHistoryEntity,
   PaymentTransactionEntity,
   CancelRequestEntity,
+  ReturnRequestEntity,
   AddressEntity,
   VariantSizeEntity,
 } from "../types/entities";
@@ -41,10 +42,11 @@ export type OrderWithItems = OrderEntity & {
   paymentHistory?: OrderPaymentHistoryEntity[];
   paymentTransactions?: PaymentTransactionEntity[];
   cancelRequest?: CancelRequestEntity | null;
+  returnRequest?: ReturnRequestEntity | null;
 };
 
 async function assembleOrderFull(order: OrderEntity, isAdmin: boolean): Promise<OrderWithItems> {
-  const [items, statusHistory, paymentHistory, paymentTransactions, cancelRequest, user, shipper] = await Promise.all([
+  const [items, statusHistory, paymentHistory, paymentTransactions, cancelRequest, returnRequest, user, shipper] = await Promise.all([
     pool.query<OrderItemEntity>(
       `SELECT order_item_id AS "id", order_id AS "orderId", variant_id AS "variantId",
               size_id AS "sizeId", product_name AS "productName", quantity, price, image
@@ -119,6 +121,15 @@ async function assembleOrderFull(order: OrderEntity, isAdmin: boolean): Promise<
        FROM cancel_request WHERE order_id = $1 LIMIT 1`,
       [order.id]
     ).then((r) => r.rows[0] ?? null),
+    pool.query<ReturnRequestEntity>(
+      `SELECT return_request_id AS "id", order_id AS "orderId", user_id AS "userId",
+              reason_category AS "reasonCategory", description,
+              status, admin_response AS "adminResponse",
+              customer_return_tracking AS "customerReturnTracking",
+              resolved_at AS "resolvedAt", created_at AS "createdAt", updated_at AS "updatedAt"
+       FROM return_request WHERE order_id = $1 LIMIT 1`,
+      [order.id],
+    ).then((r) => r.rows[0] ?? null),
     isAdmin
       ? pool.query<{ id: string; name: string; email: string; phone?: string }>(
           `SELECT user_id AS "id", name, email, phone FROM "user" WHERE user_id = $1 LIMIT 1`,
@@ -140,6 +151,7 @@ async function assembleOrderFull(order: OrderEntity, isAdmin: boolean): Promise<
     paymentHistory,
     paymentTransactions,
     cancelRequest,
+    returnRequest,
     user,
     shipper,
   };
@@ -263,12 +275,40 @@ export const orderRepository = {
   },
 
   async findUserCancelRequests(userId: string) {
-    const rows = await selectList<CancelRequestEntity & {
-      orderCode: string; orderStatus: string; orderTotal: number;
-    }>(NS, "findUserCancelRequests", { userId });
+    const rows = await selectList<
+      CancelRequestEntity & {
+        orderCode: string;
+        orderStatus: string;
+        orderTotal: number;
+        orderPaymentMethod?: string;
+        orderPaymentStatus?: string;
+        orderCreatedAt?: Date;
+      }
+    >(NS, "findUserCancelRequests", { userId });
+    const paymentMethodLabel = (method: unknown) =>
+      String(method).toLowerCase() === "vnpay" ? "VNPAY" : "COD";
     return rows.map((r) => ({
-      ...r,
-      order: { id: r.orderId, code: r.orderCode, status: r.orderStatus, totalAfterDiscountAndShipping: r.orderTotal },
+      id: r.id,
+      orderId: r.orderId,
+      userId: r.userId,
+      reason: r.reason,
+      status: r.status,
+      adminResponse: r.adminResponse,
+      resolvedAt: r.resolvedAt,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
+      order: {
+        id: r.orderId,
+        code: r.orderCode,
+        status: r.orderStatus,
+        totalAfterDiscountAndShipping: r.orderTotal,
+        createdAt: r.orderCreatedAt,
+        payment: {
+          method: paymentMethodLabel(r.orderPaymentMethod),
+          paymentStatus: r.orderPaymentStatus ?? "unpaid",
+        },
+      },
+      user: { name: "", email: "" },
     }));
   },
 
@@ -282,18 +322,37 @@ export const orderRepository = {
       selectList<CancelRequestEntity & Record<string, unknown>>(NS, "findManyCancelRequests", param),
       selectOne<{ count: string }>(NS, "countCancelRequests", param),
     ]);
+    const paymentMethodLabel = (method: unknown) =>
+      String(method).toLowerCase() === "vnpay" ? "VNPAY" : "COD";
     const items = rows.map((r) => ({
-      id: r.id, orderId: r.orderId, userId: r.userId, reason: r.reason,
-      status: r.status, adminResponse: r.adminResponse, resolvedAt: r.resolvedAt,
-      createdAt: r.createdAt, updatedAt: r.updatedAt,
+      id: r.id,
+      orderId: r.orderId,
+      userId: r.userId,
+      reason: r.reason,
+      status: r.status,
+      adminResponse: r.adminResponse,
+      resolvedAt: r.resolvedAt,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
       order: {
-        id: r.orderId, code: r.orderCode, status: r.orderStatus,
+        id: r.orderId,
+        code: r.orderCode,
+        status: r.orderStatus,
         totalAfterDiscountAndShipping: r.orderTotal,
-        paymentMethod: r.orderPaymentMethod, paymentStatus: r.orderPaymentStatus,
         createdAt: r.orderCreatedAt,
+        payment: {
+          method: paymentMethodLabel(r.orderPaymentMethod),
+          paymentStatus: String(r.orderPaymentStatus ?? "unpaid"),
+        },
         user: { name: r.userName, email: r.userEmail },
       },
-      user: { id: r.userId, name: r.userName, email: r.userEmail, phone: r.userPhone, avatarUrl: r.userAvatarUrl },
+      user: {
+        id: r.userId,
+        name: r.userName,
+        email: r.userEmail,
+        phone: r.userPhone,
+        avatarUrl: r.userAvatarUrl,
+      },
     }));
     return [items, Number(cnt?.count ?? 0)] as [typeof items, number];
   },
@@ -305,6 +364,92 @@ export const orderRepository = {
 
   findCancelRequestById(id: string) {
     return selectOne<CancelRequestEntity>(NS, "findCancelRequestById", { id });
+  },
+
+  findReturnRequestByOrderId(orderId: string) {
+    return selectOne<ReturnRequestEntity>(NS, "findReturnRequestByOrderId", {
+      orderId,
+    });
+  },
+
+  findReturnRequestById(id: string) {
+    return selectOne<ReturnRequestEntity>(NS, "findReturnRequestById", { id });
+  },
+
+  async findUserReturnRequests(userId: string) {
+    const rows = await selectList<
+      ReturnRequestEntity & {
+        orderCode: string;
+        orderStatus: string;
+        orderTotal: number;
+      }
+    >(NS, "findUserReturnRequests", { userId });
+    return rows.map((r) => ({
+      ...r,
+      order: {
+        id: r.orderId,
+        code: r.orderCode,
+        status: r.orderStatus,
+        totalAfterDiscountAndShipping: r.orderTotal,
+      },
+    }));
+  },
+
+  async findManyReturnRequests(
+    where: { status?: string },
+    skip: number,
+    limit: number,
+  ) {
+    const param = { status: where.status ?? null, limit, offset: skip };
+    const [rows, cnt] = await Promise.all([
+      selectList<ReturnRequestEntity & Record<string, unknown>>(
+        NS,
+        "findManyReturnRequests",
+        param,
+      ),
+      selectOne<{ count: string }>(NS, "countReturnRequests", param),
+    ]);
+    const paymentMethodLabel = (method: unknown) =>
+      String(method).toLowerCase() === "vnpay" ? "VNPAY" : "COD";
+    const items = rows.map((r) => ({
+      id: r.id,
+      orderId: r.orderId,
+      userId: r.userId,
+      reasonCategory: r.reasonCategory,
+      description: r.description,
+      status: r.status,
+      adminResponse: r.adminResponse,
+      customerReturnTracking: r.customerReturnTracking,
+      resolvedAt: r.resolvedAt,
+      createdAt: r.createdAt,
+      updatedAt: r.updatedAt,
+      order: {
+        id: r.orderId,
+        code: r.orderCode,
+        status: r.orderStatus,
+        totalAfterDiscountAndShipping: r.orderTotal,
+        payment: {
+          method: paymentMethodLabel(r.orderPaymentMethod),
+          paymentStatus: r.orderPaymentStatus,
+        },
+        createdAt: r.orderCreatedAt,
+        user: { name: r.userName, email: r.userEmail },
+      },
+      user: {
+        id: r.userId,
+        name: r.userName,
+        email: r.userEmail,
+        phone: r.userPhone,
+        avatarUrl: r.userAvatarUrl,
+      },
+    }));
+    return [items, Number(cnt?.count ?? 0)] as [typeof items, number];
+  },
+
+  countReturnRequests(where: { status?: string }) {
+    return selectOne<{ count: string }>(NS, "countReturnRequests", {
+      status: where.status ?? null,
+    }).then((r) => Number(r?.count ?? 0));
   },
 
   findOrderEligibleForRepay(id: string, userId: string) {
@@ -470,7 +615,9 @@ export const orderRepository = {
       paymentTransactionId: "payment_transaction_id", paidAt: "paid_at",
       deliveredAt: "delivered_at", confirmedAt: "confirmed_at", shippingAt: "shipping_at",
       cancelledAt: "cancelled_at", cancelReason: "cancel_reason",
-      hasCancelRequest: "has_cancel_request", inventoryDeducted: "inventory_deducted",
+      hasCancelRequest: "has_cancel_request",
+      hasReturnRequest: "has_return_request",
+      inventoryDeducted: "inventory_deducted",
       shipperId: "shipper_id", assignedAt: "assigned_at", pickedUpAt: "picked_up_at",
       pickupProofUrl: "pickup_proof_url", deliveryProofUrl: "delivery_proof_url",
       deliveryFailedAt: "delivery_failed_at", deliveryFailReason: "delivery_fail_reason",
@@ -579,6 +726,58 @@ export const orderRepository = {
     if (data.resolvedAt !== undefined) { setClauses.push(`resolved_at = $${idx++}`); values.push(data.resolvedAt); }
     values.push(id);
     return tx.query(`UPDATE cancel_request SET ${setClauses.join(", ")} WHERE cancel_request_id = $${idx}`, values);
+  },
+
+  createReturnRequest(
+    tx: PoolClient,
+    data: {
+      orderId: string;
+      userId: string;
+      reasonCategory: string;
+      description: string;
+    },
+  ) {
+    return tx
+      .query<ReturnRequestEntity>(
+        `INSERT INTO return_request (
+           order_id, user_id, reason_category, description, status, updated_at
+         )
+         VALUES ($1, $2, $3, $4, 'pending', NOW())
+         RETURNING return_request_id AS "id", order_id AS "orderId", user_id AS "userId",
+                   reason_category AS "reasonCategory", description,
+                   status, admin_response AS "adminResponse",
+                   customer_return_tracking AS "customerReturnTracking",
+                   resolved_at AS "resolvedAt", created_at AS "createdAt", updated_at AS "updatedAt"`,
+        [data.orderId, data.userId, data.reasonCategory, data.description],
+      )
+      .then((r) => r.rows[0]);
+  },
+
+  updateReturnRequest(tx: PoolClient, id: string, data: Record<string, unknown>) {
+    const setClauses: string[] = ["updated_at = NOW()"];
+    const values: unknown[] = [];
+    let idx = 1;
+    if (data.status) {
+      setClauses.push(`status = $${idx++}`);
+      values.push(data.status);
+    }
+    if (data.adminResponse !== undefined) {
+      setClauses.push(`admin_response = $${idx++}`);
+      values.push(data.adminResponse);
+    }
+    if (data.customerReturnTracking !== undefined) {
+      setClauses.push(`customer_return_tracking = $${idx++}`);
+      values.push(data.customerReturnTracking);
+    }
+    if (data.resolvedAt !== undefined) {
+      setClauses.push(`resolved_at = $${idx++}`);
+      values.push(data.resolvedAt);
+    }
+    values.push(id);
+    return tx.query(
+      `UPDATE return_request SET ${setClauses.join(", ")} WHERE return_request_id = $${idx}`,
+      values,
+    );
   },
 
   async updateOrderPaymentAndHistory(

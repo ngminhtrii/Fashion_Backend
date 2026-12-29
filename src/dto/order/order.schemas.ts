@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RETURN_REASON_CATEGORY_VALUES } from '../../common/constants/order.constants';
 
 export const createOrderSchema = z.object({
   addressId: z.string().min(1),
@@ -72,4 +73,24 @@ export const refundOrderBodySchema = z.object({
 export const processCancelRequestBodySchema = z.object({
   status: z.enum(['approved', 'rejected']),
   adminResponse: z.string().optional(),
+});
+
+export const submitReturnRequestBodySchema = z.object({
+  reasonCategory: z.enum(
+    RETURN_REASON_CATEGORY_VALUES as [string, ...string[]],
+  ),
+  description: z.string().min(10).max(1000),
+});
+
+export const processReturnRequestBodySchema = z.object({
+  status: z.enum(['approved', 'rejected']),
+  adminResponse: z.string().max(500).optional(),
+});
+
+export const completeReturnRequestBodySchema = z.object({
+  note: z.string().max(500).optional(),
+});
+
+export const updateReturnTrackingBodySchema = z.object({
+  customerReturnTracking: z.string().min(3).max(200),
 });

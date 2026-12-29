@@ -50,6 +50,12 @@ export type CouponStatus = "active" | "inactive" | "expired" | "archived";
 
 export type CancelRequestStatus = "pending" | "approved" | "rejected";
 
+export type ReturnRequestStatus =
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "completed";
+
 export type ArticleStatus = "draft" | "published" | "archived";
 
 export type BlogContentType =

@@ -1,0 +1,9 @@
+databaseChangeLog:
+  - changeSet:
+      id: return-request-20261230100000
+      author: fashion.backend
+      changes:
+        - sqlFile:
+            path: sql/create_return_request_20261230100000.sql
+            relativeToChangelogFile: true
+            splitStatements: true

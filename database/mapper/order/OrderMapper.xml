@@ -22,6 +22,7 @@
     o.payment_method AS "paymentMethod", o.payment_status AS "paymentStatus",
     o.payment_transaction_id AS "paymentTransactionId",
     o.paid_at AS "paidAt", o.has_cancel_request AS "hasCancelRequest",
+    o.has_return_request AS "hasReturnRequest",
     o.cancel_reason AS "cancelReason", o.cancelled_at AS "cancelledAt",
     o.delivered_at AS "deliveredAt", o.confirmed_at AS "confirmedAt",
     o.shipping_at AS "shippingAt",
@@ -122,6 +123,7 @@
       <if test="cancelledAt != null">, cancelled_at = #{cancelledAt}</if>
       <if test="cancelReason != null">, cancel_reason = #{cancelReason}</if>
       <if test="hasCancelRequest != null">, has_cancel_request = #{hasCancelRequest}</if>
+      <if test="hasReturnRequest != null">, has_return_request = #{hasReturnRequest}</if>
       <if test="inventoryDeducted != null">, inventory_deducted = #{inventoryDeducted}</if>
       <if test="shipperId != null">, shipper_id = #{shipperId}</if>
       <if test="assignedAt != null">, assigned_at = #{assignedAt}</if>
@@ -247,7 +249,10 @@
            cr.reason, cr.status, cr.admin_response AS "adminResponse",
            cr.resolved_at AS "resolvedAt", cr.created_at AS "createdAt", cr.updated_at AS "updatedAt",
            o.code AS "orderCode", o.status AS "orderStatus",
-           o.total_after_discount_and_shipping AS "orderTotal"
+           o.total_after_discount_and_shipping AS "orderTotal",
+           o.payment_method AS "orderPaymentMethod",
+           o.payment_status AS "orderPaymentStatus",
+           o.created_at AS "orderCreatedAt"
     FROM cancel_request cr
     JOIN "order" o ON cr.order_id = o.order_id
     WHERE cr.user_id = #{userId}
@@ -296,6 +301,71 @@
       <if test="resolvedAt != null">, resolved_at = #{resolvedAt}</if>
     WHERE cancel_request_id = #{id}
   </update>
+
+  <!-- Return request (sau khi nhận hàng) -->
+  <select id="findReturnRequestByOrderId">
+    SELECT return_request_id AS "id", order_id AS "orderId", user_id AS "userId",
+           reason_category AS "reasonCategory", description,
+           status, admin_response AS "adminResponse",
+           customer_return_tracking AS "customerReturnTracking",
+           resolved_at AS "resolvedAt", created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM return_request
+    WHERE order_id = #{orderId}
+    LIMIT 1
+  </select>
+
+  <select id="findReturnRequestById">
+    SELECT return_request_id AS "id", order_id AS "orderId", user_id AS "userId",
+           reason_category AS "reasonCategory", description,
+           status, admin_response AS "adminResponse",
+           customer_return_tracking AS "customerReturnTracking",
+           resolved_at AS "resolvedAt", created_at AS "createdAt", updated_at AS "updatedAt"
+    FROM return_request
+    WHERE return_request_id = #{id}
+    LIMIT 1
+  </select>
+
+  <select id="findUserReturnRequests">
+    SELECT rr.return_request_id AS "id", rr.order_id AS "orderId", rr.user_id AS "userId",
+           rr.reason_category AS "reasonCategory", rr.description,
+           rr.status, rr.admin_response AS "adminResponse",
+           rr.customer_return_tracking AS "customerReturnTracking",
+           rr.resolved_at AS "resolvedAt", rr.created_at AS "createdAt", rr.updated_at AS "updatedAt",
+           o.code AS "orderCode", o.status AS "orderStatus",
+           o.total_after_discount_and_shipping AS "orderTotal"
+    FROM return_request rr
+    JOIN "order" o ON rr.order_id = o.order_id
+    WHERE rr.user_id = #{userId}
+    ORDER BY rr.created_at DESC
+  </select>
+
+  <select id="findManyReturnRequests">
+    SELECT rr.return_request_id AS "id", rr.order_id AS "orderId", rr.user_id AS "userId",
+           rr.reason_category AS "reasonCategory", rr.description,
+           rr.status, rr.admin_response AS "adminResponse",
+           rr.customer_return_tracking AS "customerReturnTracking",
+           rr.resolved_at AS "resolvedAt", rr.created_at AS "createdAt", rr.updated_at AS "updatedAt",
+           o.code AS "orderCode", o.status AS "orderStatus",
+           o.total_after_discount_and_shipping AS "orderTotal",
+           o.payment_method AS "orderPaymentMethod",
+           o.payment_status AS "orderPaymentStatus",
+           o.created_at AS "orderCreatedAt",
+           u.name AS "userName", u.email AS "userEmail",
+           u.phone AS "userPhone", u.avatar_url AS "userAvatarUrl"
+    FROM return_request rr
+    JOIN "order" o ON rr.order_id = o.order_id
+    LEFT JOIN "user" u ON rr.user_id = u.user_id
+    WHERE 1=1
+      <if test="status != null"> AND rr.status = #{status}</if>
+    ORDER BY rr.created_at DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countReturnRequests">
+    SELECT COUNT(*) FROM return_request rr
+    WHERE 1=1
+      <if test="status != null"> AND rr.status = #{status}</if>
+  </select>
 
   <!-- Address lookup for order creation -->
   <select id="findAddressForUser">

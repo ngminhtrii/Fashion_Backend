@@ -248,6 +248,7 @@ export interface OrderEntity {
   paymentTransactionId: string | null;
   paidAt: Date | null;
   hasCancelRequest: boolean;
+  hasReturnRequest: boolean;
   cancelReason: string | null;
   cancelledAt: Date | null;
   deliveredAt: Date | null;
@@ -308,6 +309,20 @@ export interface CancelRequestEntity {
   reason: string;
   status: string;
   adminResponse: string | null;
+  resolvedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ReturnRequestEntity {
+  id: string;
+  orderId: string;
+  userId: string;
+  reasonCategory: string;
+  description: string;
+  status: string;
+  adminResponse: string | null;
+  customerReturnTracking: string | null;
   resolvedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
