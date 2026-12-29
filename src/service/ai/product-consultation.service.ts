@@ -62,7 +62,7 @@ export const productConsultationService = {
     const sizeRows = await pool
       .query<{
         sizeId: string;
-        sizeValue: number;
+        sizeValue: string;
         sizeDescription: string | null;
         stock: number;
       }>(

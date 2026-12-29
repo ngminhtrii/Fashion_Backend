@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import multer from "multer";
-import { ZodError } from "zod";
+import { ZodError, type ZodIssue } from "zod";
 import { AppError } from "../exceptions/app-error";
 import { ErrorMessages } from "../common/constants/error-messages.vi";
 import { env } from "../config/env";
@@ -12,6 +12,34 @@ interface DbError extends Error {
   code?: string;
   meta?: { target?: string[] };
 }
+
+const formatZodIssueMessage = (issue: ZodIssue): string => {
+  const field = issue.path.length ? issue.path.join(".") : "dữ liệu";
+  const label =
+    field === "value"
+      ? "Giá trị size"
+      : field === "description"
+        ? "Mô tả"
+        : field === "type"
+          ? "Loại danh mục"
+          : field;
+
+  switch (issue.code) {
+    case "invalid_type":
+      return `${label}: dữ liệu không đúng định dạng.`;
+    case "too_small":
+      return issue.message.includes("string")
+        ? `${label}: ${issue.message}`
+        : `${label}: quá ngắn hoặc thiếu.`;
+    case "too_big":
+      return `${label}: vượt quá độ dài cho phép.`;
+    default:
+      if (issue.message.startsWith("Expected")) {
+        return `${label}: dữ liệu không hợp lệ.`;
+      }
+      return issue.message;
+  }
+};
 
 /**
  * Middleware để xử lý lỗi
@@ -28,7 +56,7 @@ export const errorMiddleware = (
       message: "Dữ liệu không hợp lệ",
       errors: err.errors.map((e) => ({
         field: e.path.join("."),
-        message: e.message,
+        message: formatZodIssueMessage(e),
       })),
     });
     return;

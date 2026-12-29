@@ -36,18 +36,21 @@ const letterIndex = (label: string): number => {
 };
 
 const normalizeSizeLabel = (
-  value: number,
+  value: string | number,
   description: string | null,
 ): string => {
+  const raw = String(value).trim();
+  if (/^(XXS|XS|S|M|L|XL|XXL|2XL|3XL)$/i.test(raw)) return raw.toUpperCase();
   if (description) {
     const m = description.match(/\b(XXS|XS|S|M|L|XL|XXL|2XL|3XL)\b/i);
     if (m) return m[1].toUpperCase();
   }
-  if (value >= 0 && value <= 10 && Number.isInteger(value)) {
+  const num = Number(raw);
+  if (Number.isInteger(num) && num >= 0 && num <= 10) {
     const map = ["", "XS", "S", "M", "L", "XL", "XXL", "2XL", "3XL"];
-    if (map[value]) return map[value];
+    if (map[num]) return map[num];
   }
-  return String(value);
+  return raw;
 };
 
 const parseHeightRangeFromDescription = (
@@ -160,7 +163,7 @@ export const buildFitAssessment = (options: {
 
   const catalog = options.sizes.map((s) => ({
     ...s,
-    label: normalizeSizeLabel(Number(s.label) || 0, s.description),
+    label: normalizeSizeLabel(s.label, s.description),
   }));
 
   let recommended = recommendLetterSize(
@@ -257,7 +260,7 @@ function buildFollowUps(
   verdict: FitVerdict,
 ): string[] {
   const labels = catalog.map((s) =>
-    normalizeSizeLabel(Number(s.label) || 0, s.description),
+    normalizeSizeLabel(s.label, s.description),
   );
   const idx = letterIndex(askedLabel);
   const out: string[] = [];

@@ -8,7 +8,7 @@ export type ImportProductWrite = ImportProductDraft & { slug: string };
 
 type CategoryRow = { id: string; name: string; type: string };
 type NamedRow = { id: string; name: string };
-type SizeRow = { id: string; value: number; type: string };
+type SizeRow = { id: string; value: string; type: string };
 
 const isUniqueViolation = (error: unknown): boolean =>
   typeof error === "object" &&
@@ -49,7 +49,7 @@ export const productImportRepository = {
       colors: colors.rows,
       sizes: sizes.rows.map((row) => ({
         ...row,
-        value: Number(row.value),
+        value: String(row.value).trim(),
       })),
     };
   },

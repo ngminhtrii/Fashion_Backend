@@ -16,7 +16,7 @@ export type CartItemWithRelations = CartItemEntity & {
     product?: { id: string; name: string; slug: string } | null;
     images?: { url: string; isMain: boolean }[];
   } | null;
-  size?: { id: string; value: number; type: string; description: string | null } | null;
+  size?: { id: string; value: string; type: string; description: string | null } | null;
 };
 
 export type CartWithItems = CartEntity & { items: CartItemWithRelations[] };

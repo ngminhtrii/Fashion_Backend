@@ -41,7 +41,7 @@ type VariantSizeRow = {
   quantity: number;
   sku: string | null;
   isSizeAvailable: boolean;
-  sizeValue: number;
+  sizeValue: string;
   sizeDescription: string | null;
   sizeType: string;
 };

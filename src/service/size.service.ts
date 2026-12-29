@@ -6,7 +6,7 @@ import type { SizeUpdateInput } from "../dto/size/size.schemas";
 import { sizeRepository } from "../repository/size.repository";
 
 async function assertSizeValueAvailable(
-  value: number,
+  value: string,
   type: string,
   excludeId?: string,
 ) {
@@ -120,9 +120,14 @@ export const sizeService = {
    */
   async createSize(input: SizeCreateInput) {
     const type = input.type.trim();
-    await assertSizeValueAvailable(input.value, type);
+    const value = input.value.trim();
+    await assertSizeValueAvailable(value, type);
 
-    const createdSize = await sizeRepository.create({ ...input, type });
+    const createdSize = await sizeRepository.create({
+      value,
+      type,
+      description: input.description?.trim() || null,
+    });
     return {
       data: createdSize,
       message: SuccessMessages.SIZE_CREATED_SUCCESSFULLY,
@@ -149,9 +154,9 @@ export const sizeService = {
     }
 
     const updatedSize = await sizeRepository.update(id, {
-      ...(input.value !== undefined && { value: input.value }),
+      ...(input.value !== undefined && { value: input.value.trim() }),
       ...(input.description !== undefined && {
-        description: input.description,
+        description: input.description?.trim() || null,
       }),
       ...(input.type !== undefined && { type: nextType }),
     });

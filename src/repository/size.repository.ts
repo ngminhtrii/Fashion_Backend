@@ -31,7 +31,7 @@ export const sizeRepository = {
     return selectOne<SizeEntity>("SizeMapper", "findTrashedById", { id });
   },
 
-  findActiveByValueAndType(value: number, type: string, excludeId?: string) {
+  findActiveByValueAndType(value: string, type: string, excludeId?: string) {
     return selectOne<SizeEntity>("SizeMapper", "findActiveByValueAndType", {
       value,
       type,
@@ -39,7 +39,7 @@ export const sizeRepository = {
     });
   },
 
-  findTrashedByValueAndType(value: number, type: string, excludeId?: string) {
+  findTrashedByValueAndType(value: string, type: string, excludeId?: string) {
     return selectOne<SizeEntity>("SizeMapper", "findTrashedByValueAndType", {
       value,
       type,
@@ -47,7 +47,7 @@ export const sizeRepository = {
     });
   },
 
-  create(data: { value: number; description?: string | null; type: string }) {
+  create(data: { value: string; description?: string | null; type: string }) {
     return selectOne<SizeEntity>("SizeMapper", "create", {
       value: data.value,
       description: data.description ?? null,
@@ -55,7 +55,7 @@ export const sizeRepository = {
     });
   },
 
-  update(id: string, data: { value?: number; description?: string | null; type?: string }) {
+  update(id: string, data: { value?: string; description?: string | null; type?: string }) {
     return selectOne<SizeEntity>("SizeMapper", "update", {
       id,
       value: data.value ?? null,

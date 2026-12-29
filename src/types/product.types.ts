@@ -51,7 +51,7 @@ type ProductImageItem = {
 };
 
 type VariantSizeItem = {
-  size: { id: string; value: number };
+  size: { id: string; value: string };
   quantity: number;
 };
 

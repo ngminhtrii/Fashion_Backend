@@ -15,9 +15,9 @@ const catalogs: ImportCatalogs = {
     { id: "color-trang", name: "Trắng" },
   ],
   sizes: [
-    { id: "size-m", value: 2, type: "ao" },
-    { id: "size-l", value: 3, type: "ao" },
-    { id: "size-quan", value: 29, type: "quan" },
+    { id: "size-m", value: "2", type: "ao" },
+    { id: "size-l", value: "3", type: "ao" },
+    { id: "size-quan", value: "29", type: "quan" },
   ],
   existingProductCodes: [1000],
   existingSkus: ["OLD-SKU"],

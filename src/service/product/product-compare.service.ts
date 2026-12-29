@@ -136,7 +136,7 @@ const buildProduct = (product: ProductDetail): BuiltProduct => {
   );
   const colors: CompareColor[] = [];
   const seenColors = new Set<string>();
-  const sizes = new Map<number, string>();
+  const sizes = new Map<string, string>();
   for (const variant of variants) {
     if (!seenColors.has(variant.color.id)) {
       seenColors.add(variant.color.id);
@@ -170,7 +170,9 @@ const buildProduct = (product: ProductDetail): BuiltProduct => {
     stockStatus: summary.stockStatus,
     colors,
     sizeLabels: [...sizes.entries()]
-      .sort((a, b) => a[0] - b[0])
+      .sort((a, b) =>
+        String(a[0]).localeCompare(String(b[0]), "vi", { numeric: true }),
+      )
       .map(([, label]) => label),
     styles: product.styles ?? [],
     fits: product.fits ?? [],

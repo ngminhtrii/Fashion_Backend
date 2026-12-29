@@ -32,7 +32,7 @@ async function enrichVariant(v: VariantEntity): Promise<VariantWithRelations> {
     pool.query<ColorEntity>(`SELECT color_id AS "id", name, code, colors, type FROM color WHERE color_id = $1`, [(v as unknown as { colorId: string }).colorId]).then((r) => r.rows[0] ?? null),
     pool.query<Pick<ProductEntity, "id" | "name" | "slug">>(`SELECT product_id AS "id", name, slug FROM product WHERE product_id = $1`, [(v as unknown as { productId: string }).productId]).then((r) => r.rows[0] ?? null),
     pool.query<VariantImageEntity>(`SELECT variant_image_id AS "id", variant_id AS "variantId", url, public_id AS "publicId", is_main AS "isMain", display_order AS "displayOrder" FROM variant_image WHERE variant_id = $1 ORDER BY display_order ASC`, [v.id]).then((r) => r.rows),
-    pool.query<VariantSizeEntity & { sizeValue: number; sizeDescription: string | null; sizeType: string; sizeSizeId: string }>(
+    pool.query<VariantSizeEntity & { sizeValue: string; sizeDescription: string | null; sizeType: string; sizeSizeId: string }>(
       `SELECT vs.variant_size_id AS "id", vs.variant_id AS "variantId", vs.size_id AS "sizeId",
               vs.quantity, vs.sku, vs.is_size_available AS "isSizeAvailable",
               s.value AS "sizeValue", s.description AS "sizeDescription", s.type AS "sizeType"

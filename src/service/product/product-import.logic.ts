@@ -48,7 +48,7 @@ export type ImportCatalogs = {
   categories: { id: string; name: string; type: string }[];
   brands: { id: string; name: string }[];
   colors: { id: string; name: string }[];
-  sizes: { id: string; value: number; type: string }[];
+  sizes: { id: string; value: string; type: string }[];
   existingProductCodes: number[];
   existingSkus: string[];
 };

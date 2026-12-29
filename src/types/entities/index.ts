@@ -106,7 +106,7 @@ export interface ColorEntity {
 
 export interface SizeEntity {
   id: string;
-  value: number;
+  value: string;
   description: string | null;
   type: string;
   deletedAt: Date | null;

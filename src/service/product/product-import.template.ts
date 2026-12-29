@@ -76,7 +76,11 @@ export const buildProductImportTemplate = async (): Promise<Buffer> => {
   applyHeader(sizes, ["Giá trị", "Loại", "Ghi chú"]);
   catalogs.sizes
     .slice()
-    .sort((a, b) => a.type.localeCompare(b.type) || a.value - b.value)
+    .sort(
+      (a, b) =>
+        a.type.localeCompare(b.type) ||
+        String(a.value).localeCompare(String(b.value), "vi", { numeric: true }),
+    )
     .forEach((size) => sizes.addRow([size.value, size.type, ""]));
 
   const buffer = await workbook.xlsx.writeBuffer();
